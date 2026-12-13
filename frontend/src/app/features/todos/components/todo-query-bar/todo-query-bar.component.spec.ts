@@ -28,6 +28,8 @@ describe('TodoQueryBarComponent', () => {
       status: DEFAULT_TODO_QUERY.status,
       priority: DEFAULT_TODO_QUERY.priority,
       deadline: DEFAULT_TODO_QUERY.deadline,
+      categoryId: null,
+      tagId: null,
       sortBy: DEFAULT_TODO_QUERY.sortBy,
       sortDirection: DEFAULT_TODO_QUERY.sortDirection,
     });
@@ -106,5 +108,27 @@ describe('TodoQueryBarComponent', () => {
     resetBtn?.click();
 
     expect(resetCount).toBe(1);
+  });
+
+  it('emits updated categoryId and tagId when category or tag filter changes', () => {
+    const fixture = TestBed.createComponent(TodoQueryBarComponent);
+    fixture.componentRef.setInput('categories', [{ id: 1, name: 'Work', color: '#3b82f6' }]);
+    fixture.componentRef.setInput('tags', [{ id: 2, name: 'Urgent', color: '#ef4444' }]);
+    fixture.detectChanges();
+
+    const emitted: TodoQueryParameters[] = [];
+    fixture.componentInstance.queryChange.subscribe((value) => emitted.push(value));
+
+    const categorySelect = fixture.nativeElement.querySelector('#todo-category-filter') as HTMLSelectElement;
+    categorySelect.value = '1';
+    categorySelect.dispatchEvent(new Event('change'));
+
+    const tagSelect = fixture.nativeElement.querySelector('#todo-tag-filter') as HTMLSelectElement;
+    tagSelect.value = '2';
+    tagSelect.dispatchEvent(new Event('change'));
+
+    expect(emitted.length).toBe(2);
+    expect(emitted[0].categoryId).toBe(1);
+    expect(emitted[1].tagId).toBe(2);
   });
 });

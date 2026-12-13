@@ -438,6 +438,7 @@ describe('TodoMockService', () => {
           id: 1,
           title: 'Fresh todo',
           description: '',
+          priority: 'medium',
           isCompleted: false,
           createdAt: '2026-12-13T07:00:00Z',
           deadline: null,

@@ -156,6 +156,8 @@ describe('TodoFormComponent', () => {
           description: 'Include migration summary',
           deadline: expectedDeadlineIso,
           priority: 'medium',
+          categoryId: null,
+          tagIds: [],
         },
         formValue: {
           title: '  Draft release notes  ',
@@ -163,6 +165,8 @@ describe('TodoFormComponent', () => {
           deadline: parseDeadlineInput(localDeadline),
           priority: 'medium',
           isCompleted: false,
+          categoryId: null,
+          tagIds: [],
         },
       });
     });
@@ -188,6 +192,8 @@ describe('TodoFormComponent', () => {
           description: '',
           deadline: null,
           priority: 'high',
+          categoryId: null,
+          tagIds: [],
         });
       }
     });
@@ -215,6 +221,8 @@ describe('TodoFormComponent', () => {
           description: '',
           deadline: selectedDate.toISOString(),
           priority: 'medium',
+          categoryId: null,
+          tagIds: [],
         });
       }
     });
@@ -304,6 +312,8 @@ describe('TodoFormComponent', () => {
           isCompleted: true,
           deadline: null,
           priority: 'low',
+          categoryId: null,
+          tagIds: [],
         });
       }
     });

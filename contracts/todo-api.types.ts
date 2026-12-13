@@ -13,6 +13,10 @@ export const TODO_API_ROUTES = {
   subtaskById: (todoId: number, subtaskId: number): string => `/api/todos/${todoId}/subtasks/${subtaskId}`,
   subtaskCompletion: (todoId: number, subtaskId: number): string => `/api/todos/${todoId}/subtasks/${subtaskId}/completion`,
   statistics: '/api/todos/statistics',
+  categories: '/api/categories',
+  categoryById: (id: number): string => `/api/categories/${id}`,
+  tags: '/api/tags',
+  tagById: (id: number): string => `/api/tags/${id}`,
 } as const;
 
 export const TODO_VALIDATION_LIMITS = {
@@ -21,6 +25,11 @@ export const TODO_VALIDATION_LIMITS = {
   titleMaxLength: 200,
   descriptionMaxLength: 2000,
   searchMaxLength: 200,
+  categoryNameMinLength: 1,
+  categoryNameMaxLength: 100,
+  tagNameMinLength: 1,
+  tagNameMaxLength: 100,
+  colorMaxLength: 20,
 } as const;
 
 export const API_ERROR_CODES = {
@@ -28,6 +37,9 @@ export const API_ERROR_CODES = {
   invalidRequest: 'INVALID_REQUEST',
   todoNotFound: 'TODO_NOT_FOUND',
   subtaskNotFound: 'SUBTASK_NOT_FOUND',
+  categoryNotFound: 'CATEGORY_NOT_FOUND',
+  tagNotFound: 'TAG_NOT_FOUND',
+  conflict: 'CONFLICT',
   unsupportedMediaType: 'UNSUPPORTED_MEDIA_TYPE',
   internalServerError: 'INTERNAL_SERVER_ERROR',
 } as const;
@@ -38,6 +50,7 @@ export const API_ERROR_TYPES = {
   validationFailed: 'https://todo-app.contracts/errors/validation-failed',
   invalidRequest: 'https://todo-app.contracts/errors/invalid-request',
   notFound: 'https://todo-app.contracts/errors/not-found',
+  conflict: 'https://todo-app.contracts/errors/conflict',
   unsupportedMediaType: 'https://todo-app.contracts/errors/unsupported-media-type',
   internalServerError: 'https://todo-app.contracts/errors/internal-server-error',
 } as const;
@@ -81,6 +94,38 @@ export interface HealthStatusResponse {
   timestampUtc: IsoUtcDateTimeString;
 }
 
+export interface CategoryDto {
+  id: number;
+  name: string;
+  color: string;
+}
+
+export interface CreateCategoryRequest {
+  name: string;
+  color: string;
+}
+
+export interface UpdateCategoryRequest {
+  name: string;
+  color: string;
+}
+
+export interface TagDto {
+  id: number;
+  name: string;
+  color: string;
+}
+
+export interface CreateTagRequest {
+  name: string;
+  color: string;
+}
+
+export interface UpdateTagRequest {
+  name: string;
+  color: string;
+}
+
 export interface TodoItemDto {
   id: number;
   title: string;
@@ -89,6 +134,9 @@ export interface TodoItemDto {
   createdAt: IsoUtcDateTimeString;
   deadline: IsoUtcDateTimeString | null;
   priority: TodoPriority;
+  categoryId?: number | null;
+  category?: CategoryDto | null;
+  tags?: TagDto[];
 }
 
 export interface CreateTodoRequest {
@@ -96,6 +144,8 @@ export interface CreateTodoRequest {
   description?: string | null;
   deadline?: IsoUtcDateTimeString | null;
   priority?: TodoPriority | null;
+  categoryId?: number | null;
+  tagIds?: number[];
 }
 
 export interface UpdateTodoRequest {
@@ -104,6 +154,8 @@ export interface UpdateTodoRequest {
   isCompleted: boolean;
   deadline?: IsoUtcDateTimeString | null;
   priority?: TodoPriority | null;
+  categoryId?: number | null;
+  tagIds?: number[];
 }
 
 export interface UpdateTodoCompletionRequest {
@@ -146,6 +198,8 @@ export interface TodoQueryParameters {
   deadlineTo?: IsoUtcDateTimeString;
   sortBy?: TodoSortField;
   sortDirection?: SortDirection;
+  categoryId?: number | null;
+  tagId?: number | null;
 }
 
 export interface TodoListResponse {

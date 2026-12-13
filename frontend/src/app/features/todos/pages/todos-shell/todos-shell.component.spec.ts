@@ -187,16 +187,23 @@ describe('TodosShellComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
 
     const initialCount = compiled.querySelectorAll('.todo-item').length;
-    const firstToggle = compiled.querySelector<HTMLButtonElement>('.action-btn--toggle');
-    expect(firstToggle?.textContent?.trim()).toBe('Complete');
+    const activeRow = Array.from(compiled.querySelectorAll('.todo-item')).find(
+      (row) => row.querySelector('.action-btn--toggle')?.textContent?.trim() === 'Complete'
+    );
+    expect(activeRow).toBeDefined();
+    const title = activeRow?.querySelector('.todo-title')?.textContent;
+    const todoToggle = () =>
+      Array.from(compiled.querySelectorAll('.todo-item'))
+        .find((row) => row.querySelector('.todo-title')?.textContent === title)
+        ?.querySelector<HTMLButtonElement>('.action-btn--toggle');
 
-    firstToggle?.click();
+    todoToggle()?.click();
     fixture.detectChanges();
-    expect(compiled.querySelector<HTMLButtonElement>('.action-btn--toggle')?.textContent?.trim()).toBe('Reopen');
+    expect(todoToggle()?.textContent?.trim()).toBe('Reopen');
 
-    compiled.querySelector<HTMLButtonElement>('.action-btn--toggle')?.click();
+    todoToggle()?.click();
     fixture.detectChanges();
-    expect(compiled.querySelector<HTMLButtonElement>('.action-btn--toggle')?.textContent?.trim()).toBe('Complete');
+    expect(todoToggle()?.textContent?.trim()).toBe('Complete');
 
     compiled.querySelector<HTMLButtonElement>('.action-btn--delete')?.click();
     fixture.detectChanges();

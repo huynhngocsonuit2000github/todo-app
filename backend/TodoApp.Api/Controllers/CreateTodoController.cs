@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using TodoApp.Api.Contracts;
 using TodoApp.Api.Entities;
 using TodoApp.Api.Persistence;
@@ -9,6 +10,7 @@ namespace TodoApp.Api.Controllers;
 /// Handles creation of new Todo items (<c>POST /api/todos</c>).
 /// </summary>
 [ApiController]
+[TodoValidationProblemFilter]
 [Route(TodoApiRoutes.Todos)]
 public sealed class CreateTodoController : ControllerBase
 {
@@ -62,7 +64,23 @@ public sealed class CreateTodoController : ControllerBase
 
         if (!ModelState.IsValid)
         {
-            return ValidationProblem(ModelState);
+            return BadRequest(CreateValidationErrorFromModelState());
+        }
+
+        if (request.CategoryId.HasValue)
+        {
+            var categoryExists = await _dbContext.Categories
+                .AnyAsync(c => c.Id == request.CategoryId.Value, cancellationToken);
+            if (!categoryExists)
+            {
+                return BadRequest(ApiValidationErrorResponse.Create(
+                    new Dictionary<string, string[]>
+                    {
+                        ["categoryId"] = [$"Category {request.CategoryId.Value} was not found."]
+                    },
+                    Request?.Path.Value,
+                    HttpContext?.TraceIdentifier));
+            }
         }
 
         var createdAtUtc = _timeProvider.GetUtcNow().UtcDateTime;
@@ -76,11 +94,65 @@ public sealed class CreateTodoController : ControllerBase
             IsCompleted = false,
             CreatedAt = createdAtUtc,
             Deadline = normalizedDeadline,
-            Priority = priority
+            Priority = priority,
+            CategoryId = request.CategoryId
         };
+
+        if (request.TagIds is { Count: > 0 })
+        {
+            if (request.TagIds.Any(id => id < TodoContractConstants.MinId))
+            {
+                return BadRequest(ApiValidationErrorResponse.Create(
+                    new Dictionary<string, string[]>
+                    {
+                        ["tagIds"] = ["All tagIds must be positive integers."]
+                    },
+                    Request?.Path.Value,
+                    HttpContext?.TraceIdentifier));
+            }
+
+            var distinctTagIds = request.TagIds.Distinct().ToList();
+            var existingTagIds = await _dbContext.Tags
+                .Where(tag => distinctTagIds.Contains(tag.Id))
+                .Select(tag => tag.Id)
+                .ToListAsync(cancellationToken);
+
+            if (existingTagIds.Count != distinctTagIds.Count)
+            {
+                var missingIds = distinctTagIds.Except(existingTagIds);
+                return BadRequest(ApiValidationErrorResponse.Create(
+                    new Dictionary<string, string[]>
+                    {
+                        ["tagIds"] = [$"Tag(s) not found: {string.Join(", ", missingIds)}."]
+                    },
+                    Request?.Path.Value,
+                    HttpContext?.TraceIdentifier));
+            }
+
+            foreach (var tagId in existingTagIds)
+            {
+                todo.TodoTags.Add(new TodoTag { TagId = tagId });
+            }
+        }
 
         _dbContext.Todos.Add(todo);
         await _dbContext.SaveChangesAsync(cancellationToken);
+
+        var category = todo.CategoryId.HasValue
+            ? await _dbContext.Categories
+                .AsNoTracking()
+                .Where(c => c.Id == todo.CategoryId.Value)
+                .Select(c => new CategoryDto(c.Id, c.Name, c.Color))
+                .FirstOrDefaultAsync(cancellationToken)
+            : null;
+
+        var tags = todo.TodoTags.Count > 0
+            ? await _dbContext.TodoTags
+                .AsNoTracking()
+                .Where(tt => tt.TodoId == todo.Id)
+                .Select(tt => new TagDto(tt.Tag.Id, tt.Tag.Name, tt.Tag.Color))
+                .ToListAsync(cancellationToken)
+            : new List<TagDto>();
 
         var response = new TodoItemDto(
             Id: todo.Id,
@@ -89,8 +161,27 @@ public sealed class CreateTodoController : ControllerBase
             IsCompleted: todo.IsCompleted,
             CreatedAt: TodoDeadlineConventions.NormalizeToUtc(todo.CreatedAt),
             Deadline: TodoDeadlineConventions.NormalizeToUtc(todo.Deadline),
-            Priority: todo.Priority);
+            Priority: todo.Priority,
+            CategoryId: todo.CategoryId,
+            Category: category,
+            Tags: tags);
 
         return Created(TodoApiRoutes.TodoById(todo.Id), response);
+    }
+
+    private ApiValidationErrorResponse CreateValidationErrorFromModelState()
+    {
+        var errors = ModelState
+            .Where(entry => entry.Value?.Errors.Count > 0)
+            .ToDictionary(
+                entry => string.IsNullOrEmpty(entry.Key)
+                    ? string.Empty
+                    : char.ToLowerInvariant(entry.Key[0]) + entry.Key[1..],
+                entry => entry.Value!.Errors.Select(e => e.ErrorMessage).ToArray());
+
+        return ApiValidationErrorResponse.Create(
+            errors,
+            Request?.Path.Value,
+            HttpContext?.TraceIdentifier);
     }
 }

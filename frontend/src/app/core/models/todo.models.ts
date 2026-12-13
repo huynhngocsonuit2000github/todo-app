@@ -11,13 +11,17 @@ import type {
   ApiErrorCode,
   ApiErrorResponse,
   ApiValidationErrorResponse,
+  CategoryDto,
+  CreateCategoryRequest,
   CreateSubtaskRequest,
+  CreateTagRequest,
   CreateTodoRequest,
   HealthStatusResponse,
   IsoUtcDateTimeString,
   SortDirection,
   SubtaskItemDto,
   SubtaskListResponse,
+  TagDto,
   TodoCompletionFilter,
   TodoDeadlineFilter,
   TodoDeadlineStatus,
@@ -28,8 +32,10 @@ import type {
   TodoQueryParameters,
   TodoSortField,
   TodoStatisticsDto,
+  UpdateCategoryRequest,
   UpdateSubtaskCompletionRequest,
   UpdateSubtaskRequest,
+  UpdateTagRequest,
   UpdateTodoCompletionRequest,
   UpdateTodoRequest,
 } from '../contracts/todo-contracts';
@@ -46,13 +52,17 @@ export type {
   ApiErrorCode,
   ApiErrorResponse,
   ApiValidationErrorResponse,
+  CategoryDto,
+  CreateCategoryRequest,
   CreateSubtaskRequest,
+  CreateTagRequest,
   CreateTodoRequest,
   HealthStatusResponse,
   IsoUtcDateTimeString,
   SortDirection,
   SubtaskItemDto,
   SubtaskListResponse,
+  TagDto,
   TodoCompletionFilter,
   TodoDeadlineFilter,
   TodoDeadlineStatus,
@@ -63,8 +73,10 @@ export type {
   TodoQueryParameters,
   TodoSortField,
   TodoStatisticsDto,
+  UpdateCategoryRequest,
   UpdateSubtaskCompletionRequest,
   UpdateSubtaskRequest,
+  UpdateTagRequest,
   UpdateTodoCompletionRequest,
   UpdateTodoRequest,
 };
@@ -82,6 +94,9 @@ export interface TodoItem {
   readonly deadline: Date | null;
   readonly deadlineStatus: TodoDeadlineStatus;
   readonly priority: TodoPriority;
+  readonly categoryId?: number | null;
+  readonly category?: CategoryDto | null;
+  readonly tags?: readonly TagDto[];
 }
 
 /**
@@ -93,6 +108,8 @@ export interface TodoFormValue {
   deadline: Date | IsoUtcDateTimeString | null;
   priority?: TodoPriority;
   isCompleted?: boolean;
+  categoryId?: number | null;
+  tagIds?: number[];
 }
 
 /**
@@ -107,6 +124,8 @@ export interface NormalizedTodoQuery {
   readonly deadlineTo: IsoUtcDateTimeString | null;
   readonly sortBy: TodoSortField;
   readonly sortDirection: SortDirection;
+  readonly categoryId?: number | null;
+  readonly tagId?: number | null;
 }
 
 export const DEFAULT_TODO_QUERY: NormalizedTodoQuery = {
@@ -181,6 +200,14 @@ export interface TodoApiService {
   ): Observable<TodoItemDto>;
   deleteTodo(id: number): Observable<void>;
   getStatistics(): Observable<TodoStatisticsDto>;
+  listCategories(): Observable<CategoryDto[]>;
+  createCategory(request: CreateCategoryRequest): Observable<CategoryDto>;
+  updateCategory(id: number, request: UpdateCategoryRequest): Observable<CategoryDto>;
+  deleteCategory(id: number): Observable<void>;
+  listTags(): Observable<TagDto[]>;
+  createTag(request: CreateTagRequest): Observable<TagDto>;
+  updateTag(id: number, request: UpdateTagRequest): Observable<TagDto>;
+  deleteTag(id: number): Observable<void>;
   getSubtasks(todoId: number): Observable<SubtaskListResponse>;
   createSubtask(
     todoId: number,
@@ -349,6 +376,9 @@ export function mapTodoDtoToModel(
     deadline,
     deadlineStatus: computeTodoDeadlineStatus(dto.deadline, dto.isCompleted, nowUtc),
     priority: dto.priority ?? 'medium',
+    ...(dto.categoryId !== undefined ? { categoryId: dto.categoryId } : {}),
+    ...(dto.category !== undefined ? { category: dto.category } : {}),
+    ...(dto.tags !== undefined ? { tags: dto.tags } : {}),
   };
 }
 
@@ -364,6 +394,9 @@ export function mapTodoModelToDto(item: TodoItem): TodoItemDto {
     createdAt: item.createdAt.toISOString(),
     deadline: item.deadline === null ? null : item.deadline.toISOString(),
     priority: item.priority,
+    ...(item.categoryId !== undefined ? { categoryId: item.categoryId } : {}),
+    ...(item.category !== undefined ? { category: item.category } : {}),
+    ...(item.tags !== undefined ? { tags: [...item.tags] } : {}),
   };
 }
 
@@ -371,13 +404,18 @@ export function mapTodoModelToDto(item: TodoItem): TodoItemDto {
  * Serializes a form value into a CreateTodoRequest matching backend conventions.
  */
 export function toCreateTodoRequest(
-  value: Pick<TodoFormValue, 'title' | 'description' | 'deadline' | 'priority'>
+  value: Pick<
+    TodoFormValue,
+    'title' | 'description' | 'deadline' | 'priority' | 'categoryId' | 'tagIds'
+  >
 ): CreateTodoRequest {
   return {
     title: value.title.trim(),
     description: value.description.trim(),
     deadline: normalizeToUtcIsoString(value.deadline),
     priority: value.priority ?? 'medium',
+    ...(value.categoryId !== undefined ? { categoryId: value.categoryId } : {}),
+    ...(value.tagIds !== undefined ? { tagIds: value.tagIds } : {}),
   };
 }
 
@@ -393,6 +431,8 @@ export function toUpdateTodoRequest(
     isCompleted: value.isCompleted,
     deadline: normalizeToUtcIsoString(value.deadline),
     priority: value.priority ?? 'medium',
+    ...(value.categoryId !== undefined ? { categoryId: value.categoryId } : {}),
+    ...(value.tagIds !== undefined ? { tagIds: value.tagIds } : {}),
   };
 }
 
@@ -437,6 +477,8 @@ export function normalizeTodoQuery(
         : null,
     sortBy: query.sortBy ?? DEFAULT_TODO_QUERY.sortBy,
     sortDirection: query.sortDirection ?? DEFAULT_TODO_QUERY.sortDirection,
+    ...(query.categoryId !== undefined ? { categoryId: query.categoryId } : {}),
+    ...(query.tagId !== undefined ? { tagId: query.tagId } : {}),
   };
 }
 

@@ -22,17 +22,17 @@ public static class DependencyInjection
         services.AddOptions<ApiOptions>()
             .Bind(apiSection);
 
-        var apiOptions = apiSection.Get<ApiOptions>() ?? new ApiOptions();
-        var allowedOrigins = (apiOptions.Cors?.AllowedOrigins ?? Array.Empty<string>())
-            .Where(origin => !string.IsNullOrWhiteSpace(origin))
-            .Select(origin => origin.Trim())
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-
         services.AddCors(options =>
         {
             options.AddPolicy(ApiOptions.CorsPolicyName, policy =>
             {
+                var apiOptions = apiSection.Get<ApiOptions>() ?? new ApiOptions();
+                var allowedOrigins = (apiOptions.Cors?.AllowedOrigins ?? Array.Empty<string>())
+                    .Where(origin => !string.IsNullOrWhiteSpace(origin))
+                    .Select(origin => origin.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
+
                 if (allowedOrigins.Length > 0)
                 {
                     policy.WithOrigins(allowedOrigins)

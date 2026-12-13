@@ -15,7 +15,9 @@ import {
   mapTodoDtoToModel,
 } from '../../../../core/models/todo.models';
 import type {
+  CategoryDto,
   NormalizedTodoQuery,
+  TagDto,
   TodoDeadlineStatus,
   TodoItem,
   TodoItemDto,
@@ -68,6 +70,8 @@ export class TodosShellComponent implements OnInit {
   readonly statistics = signal<TodoStatisticsDto | null>(null);
   readonly statisticsLoading = signal<boolean>(true);
   readonly statisticsError = signal<string | null>(null);
+  readonly categories = signal<readonly CategoryDto[]>([]);
+  readonly tags = signal<readonly TagDto[]>([]);
 
   readonly itemCountLabel = computed(() => {
     const count = this.items().length;
@@ -77,6 +81,25 @@ export class TodosShellComponent implements OnInit {
   ngOnInit(): void {
     this.loadTodos();
     this.loadStatistics();
+    this.loadCategoriesAndTags();
+  }
+
+  private loadCategoriesAndTags(): void {
+    this.todoApi
+      .listCategories()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (cats) => this.categories.set(cats),
+        error: () => this.actionErrorMessage.set('Failed to load categories.'),
+      });
+
+    this.todoApi
+      .listTags()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (tags) => this.tags.set(tags),
+        error: () => this.actionErrorMessage.set('Failed to load tags.'),
+      });
   }
 
   onToggleCompletion(item: TodoItemDto): void {
@@ -140,6 +163,10 @@ export class TodosShellComponent implements OnInit {
       deadline: parameters.deadline ?? current.deadline,
       sortBy: parameters.sortBy ?? current.sortBy,
       sortDirection: parameters.sortDirection ?? current.sortDirection,
+      ...(parameters.categoryId !== undefined
+        ? { categoryId: parameters.categoryId }
+        : {}),
+      ...(parameters.tagId !== undefined ? { tagId: parameters.tagId } : {}),
     }));
     this.loadTodos();
   }
@@ -162,6 +189,8 @@ export class TodosShellComponent implements OnInit {
         deadline: current.deadline,
         sortBy: current.sortBy,
         sortDirection: current.sortDirection,
+        ...(current.categoryId != null ? { categoryId: current.categoryId } : {}),
+        ...(current.tagId != null ? { tagId: current.tagId } : {}),
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({

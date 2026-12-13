@@ -8,20 +8,26 @@ import {
   API_ERROR_TYPES,
   ApiErrorResponse,
   ApiValidationErrorResponse,
+  CategoryDto,
+  CreateCategoryRequest,
   CreateSubtaskRequest,
+  CreateTagRequest,
   CreateTodoRequest,
   HealthStatusResponse,
   SubtaskItemDto,
   SubtaskListResponse,
   TODO_API_ROUTES,
+  TagDto,
   TodoApiError,
   TodoApiService,
   TodoItemDto,
   TodoListResponse,
   TodoQueryParameters,
   TodoStatisticsDto,
+  UpdateCategoryRequest,
   UpdateSubtaskCompletionRequest,
   UpdateSubtaskRequest,
+  UpdateTagRequest,
   UpdateTodoCompletionRequest,
   UpdateTodoRequest,
 } from '../models/todo.models';
@@ -88,6 +94,54 @@ export class TodoHttpService implements TodoApiService {
   getStatistics(): Observable<TodoStatisticsDto> {
     return this.http
       .get<TodoStatisticsDto>(this.buildUrl(TODO_API_ROUTES.statistics))
+      .pipe(catchError((error: unknown) => this.handleError(error)));
+  }
+
+  listCategories(): Observable<CategoryDto[]> {
+    return this.http
+      .get<CategoryDto[]>(this.buildUrl(TODO_API_ROUTES.categories))
+      .pipe(catchError((error: unknown) => this.handleError(error)));
+  }
+
+  createCategory(request: CreateCategoryRequest): Observable<CategoryDto> {
+    return this.http
+      .post<CategoryDto>(this.buildUrl(TODO_API_ROUTES.categories), request)
+      .pipe(catchError((error: unknown) => this.handleError(error)));
+  }
+
+  updateCategory(id: number, request: UpdateCategoryRequest): Observable<CategoryDto> {
+    return this.http
+      .put<CategoryDto>(this.buildUrl(TODO_API_ROUTES.categoryById(id)), request)
+      .pipe(catchError((error: unknown) => this.handleError(error)));
+  }
+
+  deleteCategory(id: number): Observable<void> {
+    return this.http
+      .delete<void>(this.buildUrl(TODO_API_ROUTES.categoryById(id)))
+      .pipe(catchError((error: unknown) => this.handleError(error)));
+  }
+
+  listTags(): Observable<TagDto[]> {
+    return this.http
+      .get<TagDto[]>(this.buildUrl(TODO_API_ROUTES.tags))
+      .pipe(catchError((error: unknown) => this.handleError(error)));
+  }
+
+  createTag(request: CreateTagRequest): Observable<TagDto> {
+    return this.http
+      .post<TagDto>(this.buildUrl(TODO_API_ROUTES.tags), request)
+      .pipe(catchError((error: unknown) => this.handleError(error)));
+  }
+
+  updateTag(id: number, request: UpdateTagRequest): Observable<TagDto> {
+    return this.http
+      .put<TagDto>(this.buildUrl(TODO_API_ROUTES.tagById(id)), request)
+      .pipe(catchError((error: unknown) => this.handleError(error)));
+  }
+
+  deleteTag(id: number): Observable<void> {
+    return this.http
+      .delete<void>(this.buildUrl(TODO_API_ROUTES.tagById(id)))
       .pipe(catchError((error: unknown) => this.handleError(error)));
   }
 
@@ -160,6 +214,8 @@ export class TodoHttpService implements TodoApiService {
       ['deadlineTo', query.deadlineTo],
       ['sortBy', query.sortBy],
       ['sortDirection', query.sortDirection],
+      ['categoryId', query.categoryId != null ? String(query.categoryId) : undefined],
+      ['tagId', query.tagId != null ? String(query.tagId) : undefined],
     ];
 
     for (const [key, value] of entries) {

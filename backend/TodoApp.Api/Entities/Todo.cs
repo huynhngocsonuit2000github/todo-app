@@ -22,4 +22,10 @@ public class Todo
     public ICollection<Subtask> Subtasks { get; set; } = new List<Subtask>();
 
     public TodoPriority Priority { get; set; } = TodoPriority.Medium;
+
+    public int? CategoryId { get; set; }
+
+    public Category? Category { get; set; }
+
+    public ICollection<TodoTag> TodoTags { get; set; } = new List<TodoTag>();
 }

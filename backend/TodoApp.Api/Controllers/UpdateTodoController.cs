@@ -48,6 +48,7 @@ public sealed class UpdateTodoController : ControllerBase
         }
 
         var todo = await _dbContext.Todos
+            .Include(item => item.TodoTags)
             .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
 
         if (todo is null)
@@ -57,6 +58,22 @@ public sealed class UpdateTodoController : ControllerBase
                     id,
                     Request.Path.Value,
                     HttpContext.TraceIdentifier));
+        }
+
+        if (request.CategoryId.HasValue)
+        {
+            var categoryExists = await _dbContext.Categories
+                .AnyAsync(c => c.Id == request.CategoryId.Value, cancellationToken);
+            if (!categoryExists)
+            {
+                return BadRequest(ApiValidationErrorResponse.Create(
+                    new Dictionary<string, string[]>
+                    {
+                        ["categoryId"] = [$"Category {request.CategoryId.Value} was not found."]
+                    },
+                    Request?.Path.Value,
+                    HttpContext?.TraceIdentifier));
+            }
         }
 
         // Preserve todo.IsCompleted and todo.CreatedAt; PUT only updates editable metadata.
@@ -69,9 +86,56 @@ public sealed class UpdateTodoController : ControllerBase
             todo.Priority = request.Priority.Value;
         }
 
+        todo.CategoryId = request.CategoryId;
+
+        if (request.TagIds is not null)
+        {
+            if (request.TagIds.Any(id => id < TodoContractConstants.MinId))
+            {
+                return BadRequest(ApiValidationErrorResponse.Create(
+                    new Dictionary<string, string[]>
+                    {
+                        ["tagIds"] = ["All tagIds must be positive integers."]
+                    },
+                    Request?.Path.Value,
+                    HttpContext?.TraceIdentifier));
+            }
+
+            var distinctTagIds = request.TagIds.Distinct().ToHashSet();
+            var existingTagIds = await _dbContext.Tags
+                .Where(tag => distinctTagIds.Contains(tag.Id))
+                .Select(tag => tag.Id)
+                .ToListAsync(cancellationToken);
+
+            if (existingTagIds.Count != distinctTagIds.Count)
+            {
+                var missingIds = distinctTagIds.Except(existingTagIds);
+                return BadRequest(ApiValidationErrorResponse.Create(
+                    new Dictionary<string, string[]>
+                    {
+                        ["tagIds"] = [$"Tag(s) not found: {string.Join(", ", missingIds)}."]
+                    },
+                    Request?.Path.Value,
+                    HttpContext?.TraceIdentifier));
+            }
+
+            todo.TodoTags.Clear();
+            foreach (var tagId in existingTagIds)
+            {
+                todo.TodoTags.Add(new TodoTag { TodoId = todo.Id, TagId = tagId });
+            }
+        }
+
         await _dbContext.SaveChangesAsync(cancellationToken);
 
-        return Ok(MapToDto(todo));
+        var updated = await _dbContext.Todos
+            .AsNoTracking()
+            .Include(item => item.Category)
+            .Include(item => item.TodoTags)
+            .ThenInclude(tt => tt.Tag)
+            .FirstAsync(item => item.Id == todo.Id, cancellationToken);
+
+        return Ok(MapToDto(updated));
     }
 
     private static TodoItemDto MapToDto(Todo todo) =>
@@ -82,7 +146,10 @@ public sealed class UpdateTodoController : ControllerBase
             IsCompleted: todo.IsCompleted,
             CreatedAt: TodoDeadlineConventions.NormalizeToUtc(todo.CreatedAt),
             Deadline: TodoDeadlineConventions.NormalizeToUtc(todo.Deadline),
-            Priority: todo.Priority);
+            Priority: todo.Priority,
+            CategoryId: todo.CategoryId,
+            Category: todo.Category is null ? null : new CategoryDto(todo.Category.Id, todo.Category.Name, todo.Category.Color),
+            Tags: todo.TodoTags.Select(tt => new TagDto(tt.Tag.Id, tt.Tag.Name, tt.Tag.Color)).ToList());
 
     private static ObjectResult CreateProblemResult(ApiErrorResponse error) =>
         new(error)
@@ -102,8 +169,8 @@ internal sealed class TodoValidationProblemFilterAttribute : ActionFilterAttribu
 {
     public TodoValidationProblemFilterAttribute()
     {
-        // Run before ASP.NET Core's ModelStateInvalidFilter (Order = -2000).
-        Order = -3000;
+        // Handle the contract before the framework's unsupported-content-type and invalid-model filters.
+        Order = -4000;
     }
 
     public override void OnActionExecuting(ActionExecutingContext context)

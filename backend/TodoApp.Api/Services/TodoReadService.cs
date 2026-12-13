@@ -30,7 +30,11 @@ public sealed class TodoReadService : ITodoReadService
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        IQueryable<Todo> todosQuery = _dbContext.Todos.AsNoTracking();
+        IQueryable<Todo> todosQuery = _dbContext.Todos
+            .AsNoTracking()
+            .Include(todo => todo.Category)
+            .Include(todo => todo.TodoTags)
+            .ThenInclude(tt => tt.Tag);
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
@@ -52,6 +56,16 @@ public sealed class TodoReadService : ITodoReadService
             TodoPriorityFilter.High => todosQuery.Where(todo => todo.Priority == TodoPriority.High),
             _ => todosQuery
         };
+
+        if (query.CategoryId.HasValue)
+        {
+            todosQuery = todosQuery.Where(todo => todo.CategoryId == query.CategoryId.Value);
+        }
+
+        if (query.TagId.HasValue)
+        {
+            todosQuery = todosQuery.Where(todo => todo.TodoTags.Any(tt => tt.TagId == query.TagId.Value));
+        }
 
         if (query.Deadline == TodoDeadlineFilter.None)
         {
@@ -122,6 +136,9 @@ public sealed class TodoReadService : ITodoReadService
 
         var entity = await _dbContext.Todos
             .AsNoTracking()
+            .Include(todo => todo.Category)
+            .Include(todo => todo.TodoTags)
+            .ThenInclude(tt => tt.Tag)
             .SingleOrDefaultAsync(todo => todo.Id == id, cancellationToken);
 
         return entity is null ? null : MapToDto(entity);
@@ -199,6 +216,9 @@ public sealed class TodoReadService : ITodoReadService
             IsCompleted: todo.IsCompleted,
             CreatedAt: TodoDeadlineConventions.NormalizeToUtc(todo.CreatedAt),
             Deadline: TodoDeadlineConventions.NormalizeToUtc(todo.Deadline),
-            Priority: todo.Priority);
+            Priority: todo.Priority,
+            CategoryId: todo.CategoryId,
+            Category: todo.Category is null ? null : new CategoryDto(todo.Category.Id, todo.Category.Name, todo.Category.Color),
+            Tags: todo.TodoTags.Select(tt => new TagDto(tt.Tag.Id, tt.Tag.Name, tt.Tag.Color)).ToList());
     }
 }

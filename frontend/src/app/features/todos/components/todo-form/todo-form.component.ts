@@ -12,16 +12,19 @@ import {
 import {
   AbstractControl,
   FormBuilder,
+  FormsModule,
   ReactiveFormsModule,
   ValidationErrors,
   ValidatorFn,
 } from '@angular/forms';
 
 import {
+  CategoryDto,
   CreateTodoRequest,
   IsoUtcDateTimeString,
   TODO_PRIORITIES,
   TODO_VALIDATION_LIMITS,
+  TagDto,
   TodoFormValue,
   TodoItem,
   TodoItemDto,
@@ -186,20 +189,25 @@ function optionalDeadlineValidator(
 @Component({
   selector: 'app-todo-form',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [FormsModule, ReactiveFormsModule],
   templateUrl: './todo-form.component.html',
   styleUrl: './todo-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TodoFormComponent implements OnChanges {
   private readonly fb = inject(FormBuilder);
-  private readonly instanceId = ++nextFormInstanceId;
+  readonly instanceId = ++nextFormInstanceId;
 
   @Input() todo: TodoFormEditableItem | null = null;
+  @Input() categories: readonly CategoryDto[] = [];
+  @Input() tags: readonly TagDto[] = [];
   @Input() defaultDeadline: Date | IsoUtcDateTimeString | null = null;
   @Input() submitting = false;
   @Input() serverError: string | null = null;
   @Input() fieldErrors: Record<string, string[]> | null = null;
+
+  readonly selectedCategoryId = signal<number | null>(null);
+  readonly selectedTagIds = signal<number[]>([]);
 
   @Output() readonly save = new EventEmitter<TodoFormSubmitEvent>();
   @Output() readonly cancelled = new EventEmitter<void>();
@@ -336,6 +344,16 @@ export class TodoFormComponent implements OnChanges {
     this.syncFormWithTodo(this.todo);
   }
 
+
+  toggleTag(tagId: number): void {
+    this.selectedTagIds.update((current) =>
+      current.includes(tagId)
+        ? current.filter((id) => id !== tagId)
+        : [...current, tagId]
+    );
+    this.form.markAsDirty();
+  }
+
   clearDeadline(): void {
     this.form.controls.deadline.setValue('');
     this.form.controls.deadline.markAsDirty();
@@ -375,10 +393,14 @@ export class TodoFormComponent implements OnChanges {
           deadline: formValue.deadline,
           priority: raw.priority,
           isCompleted: raw.isCompleted,
+          categoryId: this.selectedCategoryId(),
+          tagIds: this.selectedTagIds(),
         }),
         formValue: {
           ...formValue,
           isCompleted: raw.isCompleted,
+          categoryId: this.selectedCategoryId(),
+          tagIds: this.selectedTagIds(),
         },
       });
       return;
@@ -392,8 +414,14 @@ export class TodoFormComponent implements OnChanges {
         description: formValue.description,
         deadline: formValue.deadline,
         priority: raw.priority,
+        categoryId: this.selectedCategoryId(),
+        tagIds: this.selectedTagIds(),
       }),
-      formValue,
+      formValue: {
+        ...formValue,
+        categoryId: this.selectedCategoryId(),
+        tagIds: this.selectedTagIds(),
+      },
     });
   }
 
@@ -406,6 +434,8 @@ export class TodoFormComponent implements OnChanges {
         deadline: formatDateTimeLocalValue(this.defaultDeadline),
         isCompleted: false,
       });
+      this.selectedCategoryId.set(null);
+      this.selectedTagIds.set([]);
     } else {
       this.form.reset({
         title: todo.title,
@@ -414,6 +444,8 @@ export class TodoFormComponent implements OnChanges {
         deadline: formatDateTimeLocalValue(todo.deadline),
         isCompleted: todo.isCompleted,
       });
+      this.selectedCategoryId.set(todo.categoryId ?? null);
+      this.selectedTagIds.set((todo.tags ?? []).map((t) => t.id));
     }
 
     this.submitted.set(false);

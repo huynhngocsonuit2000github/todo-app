@@ -37,6 +37,8 @@
       <app-todo-query-bar
         [query]="query()"
         [totalCount]="totalCount()"
+        [categories]="categories()"
+        [tags]="tags()"
         (queryChange)="onQueryChange($event)"
         (resetQuery)="onResetQuery()"
       />
@@ -74,6 +76,8 @@
     <aside class="surface-card secondary-panel" aria-label="Todo editor">
       <app-todo-form
         [todo]="editingTodo()"
+        [categories]="categories()"
+        [tags]="tags()"
         [submitting]="saving()"
         [serverError]="formError()"
         [fieldErrors]="formFieldErrors()"

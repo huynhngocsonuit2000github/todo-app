@@ -99,6 +99,18 @@ public sealed record TodoQueryParameters : IValidatableObject
         ErrorMessage = "SortDirection must be one of: asc, desc.")]
     public SortDirection SortDirection { get; init; } = SortDirection.Desc;
 
+    [Range(
+        TodoContractConstants.MinId,
+        int.MaxValue,
+        ErrorMessage = "CategoryId must be a positive integer.")]
+    public int? CategoryId { get; init; }
+
+    [Range(
+        TodoContractConstants.MinId,
+        int.MaxValue,
+        ErrorMessage = "TagId must be a positive integer.")]
+    public int? TagId { get; init; }
+
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (DeadlineFrom.HasValue && DeadlineFrom.Value.Kind == DateTimeKind.Unspecified)

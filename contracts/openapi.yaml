@@ -13,7 +13,7 @@ info:
       - `deadline` is optional (`null` means no deadline). Past deadlines are permitted.
       - Completed todos are never classified as overdue.
     - **Errors**: All error responses use RFC 7807 `application/problem+json` (`ApiErrorResponse` or `ApiValidationErrorResponse`).
-    - **Out of Scope**: Authentication, authorization, multiple users, categories, and reminder notifications.
+    - **Out of Scope**: Authentication, authorization, multiple users, and reminder notifications.
 
 servers:
   - url: http://localhost:5000
@@ -26,6 +26,10 @@ tags:
     description: Operational health and startup metadata endpoints
   - name: Todos
     description: Todo CRUD, completion, query/filtering, and statistics endpoints
+  - name: Categories
+    description: Category CRUD endpoints
+  - name: Tags
+    description: Tag CRUD endpoints
 
 paths:
   /health:
@@ -127,6 +131,22 @@ paths:
             allOf:
               - $ref: '#/components/schemas/SortDirection'
             default: desc
+        - name: categoryId
+          in: query
+          required: false
+          description: Optional category identifier filter.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+        - name: tagId
+          in: query
+          required: false
+          description: Optional tag identifier filter.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
       responses:
         '200':
           description: Filtered list of todos
@@ -432,6 +452,220 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
+  /api/categories:
+    get:
+      tags: [Categories]
+      operationId: listCategories
+      summary: List all categories
+      responses:
+        '200':
+          description: Ordered list of categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CategoryDto'
+    post:
+      tags: [Categories]
+      operationId: createCategory
+      summary: Create a new category
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCategoryRequest'
+      responses:
+        '201':
+          description: Category created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryDto'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '409':
+          description: Duplicate category name
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+
+  /api/categories/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Positive integer identifier of the category.
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [Categories]
+      operationId: getCategoryById
+      summary: Get a category by ID
+      responses:
+        '200':
+          description: Category found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryDto'
+        '404':
+          description: Category not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+    put:
+      tags: [Categories]
+      operationId: updateCategory
+      summary: Update an existing category
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCategoryRequest'
+      responses:
+        '200':
+          description: Category updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryDto'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '404':
+          description: Category not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '409':
+          description: Duplicate category name
+    delete:
+      tags: [Categories]
+      operationId: deleteCategory
+      summary: Delete a category (preserves associated todos with null CategoryId)
+      responses:
+        '204':
+          description: Category deleted successfully
+        '404':
+          description: Category not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+
+  /api/tags:
+    get:
+      tags: [Tags]
+      operationId: listTags
+      summary: List all tags
+      responses:
+        '200':
+          description: Ordered list of tags
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TagDto'
+    post:
+      tags: [Tags]
+      operationId: createTag
+      summary: Create a new tag
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTagRequest'
+      responses:
+        '201':
+          description: Tag created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TagDto'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '409':
+          description: Duplicate tag name
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+
+  /api/tags/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Positive integer identifier of the tag.
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [Tags]
+      operationId: getTagById
+      summary: Get a tag by ID
+      responses:
+        '200':
+          description: Tag found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TagDto'
+        '404':
+          description: Tag not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+    put:
+      tags: [Tags]
+      operationId: updateTag
+      summary: Update an existing tag
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTagRequest'
+      responses:
+        '200':
+          description: Tag updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TagDto'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '404':
+          description: Tag not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '409':
+          description: Duplicate tag name
+    delete:
+      tags: [Tags]
+      operationId: deleteTag
+      summary: Delete a tag (preserves associated todos)
+      responses:
+        '204':
+          description: Tag deleted successfully
+        '404':
+          description: Tag not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+
 components:
   parameters:
     TodoId:
@@ -568,6 +802,118 @@ components:
           example: '2026-12-20T18:00:00.0000000Z'
         priority:
           $ref: '#/components/schemas/TodoPriority'
+        categoryId:
+          type: integer
+          format: int32
+          nullable: true
+        category:
+          allOf:
+            - $ref: '#/components/schemas/CategoryDto'
+          nullable: true
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/TagDto'
+
+    CategoryDto:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - color
+      properties:
+        id:
+          type: integer
+          format: int32
+          minimum: 1
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        color:
+          type: string
+          maxLength: 20
+
+    CreateCategoryRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - color
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        color:
+          type: string
+          maxLength: 20
+
+    UpdateCategoryRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - color
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        color:
+          type: string
+          maxLength: 20
+
+    TagDto:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - color
+      properties:
+        id:
+          type: integer
+          format: int32
+          minimum: 1
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        color:
+          type: string
+          maxLength: 20
+
+    CreateTagRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - color
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        color:
+          type: string
+          maxLength: 20
+
+    UpdateTagRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - color
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        color:
+          type: string
+          maxLength: 20
 
     CreateTodoRequest:
       type: object
@@ -599,6 +945,15 @@ components:
           nullable: true
           description: Optional task priority (`low`, `medium`, `high`); omitted or `null` defaults to `medium`.
           example: medium
+        categoryId:
+          type: integer
+          format: int32
+          nullable: true
+        tagIds:
+          type: array
+          items:
+            type: integer
+            format: int32
 
     UpdateTodoRequest:
       type: object
@@ -635,6 +990,15 @@ components:
           nullable: true
           description: Optional task priority (`low`, `medium`, `high`); omitted or `null` preserves existing priority.
           example: high
+        categoryId:
+          type: integer
+          format: int32
+          nullable: true
+        tagIds:
+          type: array
+          items:
+            type: integer
+            format: int32
 
     UpdateTodoCompletionRequest:
       type: object
@@ -919,6 +1283,10 @@ components:
             - VALIDATION_ERROR
             - INVALID_REQUEST
             - TODO_NOT_FOUND
+            - SUBTASK_NOT_FOUND
+            - CATEGORY_NOT_FOUND
+            - TAG_NOT_FOUND
+            - CONFLICT
             - UNSUPPORTED_MEDIA_TYPE
             - INTERNAL_SERVER_ERROR
             - null

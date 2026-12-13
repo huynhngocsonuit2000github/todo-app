@@ -1,0 +1,120 @@
+<section class="settings-shell">
+  <header class="settings-header">
+    <h1>Categories &amp; Tags</h1>
+    <p>Organize your todos with color-coded categories and flexible tags.</p>
+  </header>
+
+  @if (errorMessage()) {
+    <div class="settings-error" role="alert">{{ errorMessage() }}</div>
+  }
+
+  <div class="settings-grid">
+    <section class="settings-card" aria-labelledby="categories-heading">
+      <h2 id="categories-heading">Categories</h2>
+      <form class="create-form" (ngSubmit)="createCategory()">
+        <input
+          type="text"
+          [(ngModel)]="newCategoryName"
+          name="newCategoryName"
+          placeholder="New category name"
+          maxlength="100"
+          aria-label="New category name"
+        />
+        <input
+          type="color"
+          [(ngModel)]="newCategoryColor"
+          name="newCategoryColor"
+          aria-label="New category color"
+        />
+        <button type="submit" [disabled]="!newCategoryName.trim()">Add</button>
+      </form>
+
+      <ul class="item-list">
+        @for (category of categories(); track category.id) {
+          <li class="item-row">
+            @if (editingCategoryId() === category.id) {
+              <input
+                type="text"
+                [(ngModel)]="editCategoryName"
+                name="editCategoryName"
+                maxlength="100"
+                aria-label="Edit category name"
+              />
+              <input
+                type="color"
+                [(ngModel)]="editCategoryColor"
+                name="editCategoryColor"
+                aria-label="Edit category color"
+              />
+              <button type="button" (click)="saveCategory(category.id)" [disabled]="!editCategoryName.trim()">Save</button>
+              <button type="button" class="secondary" (click)="cancelEditCategory()">Cancel</button>
+            } @else {
+              <span class="color-swatch" [style.background-color]="category.color"></span>
+              <span class="item-name">{{ category.name }}</span>
+              <div class="item-actions">
+                <button type="button" class="secondary" (click)="startEditCategory(category)">Edit</button>
+                <button type="button" class="danger" (click)="deleteCategory(category.id)">Delete</button>
+              </div>
+            }
+          </li>
+        } @empty {
+          <li class="empty-state">No categories yet.</li>
+        }
+      </ul>
+    </section>
+
+    <section class="settings-card" aria-labelledby="tags-heading">
+      <h2 id="tags-heading">Tags</h2>
+      <form class="create-form" (ngSubmit)="createTag()">
+        <input
+          type="text"
+          [(ngModel)]="newTagName"
+          name="newTagName"
+          placeholder="New tag name"
+          maxlength="100"
+          aria-label="New tag name"
+        />
+        <input
+          type="color"
+          [(ngModel)]="newTagColor"
+          name="newTagColor"
+          aria-label="New tag color"
+        />
+        <button type="submit" [disabled]="!newTagName.trim()">Add</button>
+      </form>
+
+      <ul class="item-list">
+        @for (tag of tags(); track tag.id) {
+          <li class="item-row">
+            @if (editingTagId() === tag.id) {
+              <input
+                type="text"
+                [(ngModel)]="editTagName"
+                name="editTagName"
+                maxlength="100"
+                aria-label="Edit tag name"
+              />
+              <input
+                type="color"
+                [(ngModel)]="editTagColor"
+                name="editTagColor"
+                aria-label="Edit tag color"
+              />
+              <button type="button" (click)="saveTag(tag.id)" [disabled]="!editTagName.trim()">Save</button>
+              <button type="button" class="secondary" (click)="cancelEditTag()">Cancel</button>
+            } @else {
+              <span class="color-swatch" [style.background-color]="tag.color"></span>
+              <span class="item-name">{{ tag.name }}</span>
+              <div class="item-actions">
+                <button type="button" class="secondary" (click)="startEditTag(tag)">Edit</button>
+                <button type="button" class="danger" (click)="deleteTag(tag.id)">Delete</button>
+              </div>
+            }
+          </li>
+        } @empty {
+          <li class="empty-state">No tags yet.</li>
+        }
+      </ul>
+    </section>
+  </div>
+</section>

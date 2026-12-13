@@ -22,6 +22,7 @@ public sealed class TodoPersistenceTests : IDisposable
 {
     private const string InitialMigrationId = "20261213072000_InitialCreate";
     private const string AddPriorityMigrationId = "20261213120000_AddTodoPriority";
+    private const string AddCategoriesAndTagsMigrationId = "20261213120500_AddCategoriesAndTags";
     private readonly string _tempDirectory;
 
     public TodoPersistenceTests()
@@ -64,11 +65,12 @@ public sealed class TodoPersistenceTests : IDisposable
 
         Assert.Contains(InitialMigrationId, appliedMigrations);
         Assert.Contains(AddPriorityMigrationId, appliedMigrations);
+        Assert.Contains(AddCategoriesAndTagsMigrationId, appliedMigrations);
         Assert.Empty(pendingMigrations);
         Assert.True(File.Exists(dbPath));
 
         var columns = await GetTableColumnsAsync(connectionString, "Todos");
-        Assert.Equal(7, columns.Count);
+        Assert.Equal(8, columns.Count);
         AssertColumn(columns, "Id", "INTEGER", notNull: true, isPrimaryKey: true);
         AssertColumn(columns, "Title", "TEXT", notNull: true, isPrimaryKey: false);
         AssertColumn(columns, "Description", "TEXT", notNull: true, isPrimaryKey: false);
@@ -76,12 +78,18 @@ public sealed class TodoPersistenceTests : IDisposable
         AssertColumn(columns, "CreatedAt", "TEXT", notNull: true, isPrimaryKey: false);
         AssertColumn(columns, "Deadline", "TEXT", notNull: false, isPrimaryKey: false);
         AssertColumn(columns, "Priority", "INTEGER", notNull: true, isPrimaryKey: false);
+        AssertColumn(columns, "CategoryId", "INTEGER", notNull: false, isPrimaryKey: false);
 
         var indexes = await GetTableIndexesAsync(connectionString, "Todos");
         Assert.Contains("IX_Todos_CreatedAt", indexes);
         Assert.Contains("IX_Todos_Deadline", indexes);
         Assert.Contains("IX_Todos_IsCompleted", indexes);
         Assert.Contains("IX_Todos_Priority", indexes);
+        Assert.Contains("IX_Todos_CategoryId", indexes);
+
+        Assert.True(await TableExistsAsync(connectionString, "Categories"));
+        Assert.True(await TableExistsAsync(connectionString, "Tags"));
+        Assert.True(await TableExistsAsync(connectionString, "TodoTags"));
     }
 
     [Fact]
@@ -122,12 +130,14 @@ public sealed class TodoPersistenceTests : IDisposable
             Assert.Equal("Created under V1 schema", migrated[0].Description);
             Assert.False(migrated[0].IsCompleted);
             Assert.Equal(TodoPriority.Medium, migrated[0].Priority);
+            Assert.Null(migrated[0].CategoryId);
             Assert.NotNull(migrated[0].Deadline);
 
             Assert.Equal("Legacy completed task", migrated[1].Title);
             Assert.Equal("No deadline in V1", migrated[1].Description);
             Assert.True(migrated[1].IsCompleted);
             Assert.Equal(TodoPriority.Medium, migrated[1].Priority);
+            Assert.Null(migrated[1].CategoryId);
             Assert.Null(migrated[1].Deadline);
 
             v2Context.Todos.AddRange(
@@ -176,11 +186,18 @@ public sealed class TodoPersistenceTests : IDisposable
         var migrator = dbContext.GetService<IMigrator>();
         await migrator.MigrateAsync("0");
         Assert.False(await TableExistsAsync(connectionString, "Todos"));
+        Assert.False(await TableExistsAsync(connectionString, "Categories"));
+        Assert.False(await TableExistsAsync(connectionString, "Tags"));
+        Assert.False(await TableExistsAsync(connectionString, "TodoTags"));
 
         await migrator.MigrateAsync();
         Assert.True(await TableExistsAsync(connectionString, "Todos"));
+        Assert.True(await TableExistsAsync(connectionString, "Categories"));
+        Assert.True(await TableExistsAsync(connectionString, "Tags"));
+        Assert.True(await TableExistsAsync(connectionString, "TodoTags"));
         Assert.Contains(InitialMigrationId, await dbContext.Database.GetAppliedMigrationsAsync());
         Assert.Contains(AddPriorityMigrationId, await dbContext.Database.GetAppliedMigrationsAsync());
+        Assert.Contains(AddCategoriesAndTagsMigrationId, await dbContext.Database.GetAppliedMigrationsAsync());
     }
 
     [Fact]

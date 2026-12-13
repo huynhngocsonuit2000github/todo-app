@@ -136,6 +136,41 @@
     }
   </div>
 
+  <div class="field-group">
+    <label class="field-label" [for]="'todo-category-select-' + instanceId">Category</label>
+    <select
+      [id]="'todo-category-select-' + instanceId"
+      class="field-input"
+      [ngModel]="selectedCategoryId()"
+      [ngModelOptions]="{ standalone: true }"
+      (ngModelChange)="selectedCategoryId.set($event)"
+    >
+      <option [ngValue]="null">No category</option>
+      @for (category of categories; track category.id) {
+        <option [ngValue]="category.id">{{ category.name }}</option>
+      }
+    </select>
+  </div>
+
+  @if (tags.length > 0) {
+    <div class="field-group">
+      <span class="field-label">Tags</span>
+      <div class="tag-picker">
+        @for (tag of tags; track tag.id) {
+          <label class="tag-option" [style.border-color]="tag.color">
+            <input
+              type="checkbox"
+              [checked]="selectedTagIds().includes(tag.id)"
+              (change)="toggleTag(tag.id)"
+            />
+            <span class="tag-dot" [style.background-color]="tag.color"></span>
+            <span>{{ tag.name }}</span>
+          </label>
+        }
+      </div>
+    </div>
+  }
+
   @if (isEditMode) {
     <div class="checkbox-field">
       <input
