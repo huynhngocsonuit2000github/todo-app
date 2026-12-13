@@ -25,6 +25,15 @@
             >
               {{ item.isCompleted ? 'Done' : 'Active' }}
             </span>
+            <span
+              class="priority-badge"
+              [class.priority-badge--low]="item.priority === 'low'"
+              [class.priority-badge--medium]="item.priority === 'medium'"
+              [class.priority-badge--high]="item.priority === 'high'"
+              [attr.aria-label]="'Priority: ' + getPriorityLabel(item.priority)"
+            >
+              {{ getPriorityLabel(item.priority) }}
+            </span>
             <h3 class="todo-title">{{ item.title }}</h3>
           </div>
 

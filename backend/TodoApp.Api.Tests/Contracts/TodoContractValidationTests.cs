@@ -34,7 +34,8 @@ public sealed class TodoContractValidationTests
         {
             Title = new string('t', TodoContractConstants.TitleMaxLength),
             Description = new string('d', TodoContractConstants.DescriptionMaxLength),
-            Deadline = new DateTime(2026, 12, 20, 18, 0, 0, DateTimeKind.Utc)
+            Deadline = new DateTime(2026, 12, 20, 18, 0, 0, DateTimeKind.Utc),
+            Priority = TodoPriority.High
         };
 
         Assert.Empty(Validate(minimal));
@@ -200,6 +201,7 @@ public sealed class TodoContractValidationTests
         var invalid = new TodoQueryParameters
         {
             Status = (TodoCompletionFilter)999,
+            Priority = (TodoPriorityFilter)999,
             Deadline = (TodoDeadlineFilter)999,
             SortBy = (TodoSortField)42,
             SortDirection = (SortDirection)99
@@ -208,9 +210,29 @@ public sealed class TodoContractValidationTests
         var errors = Validate(invalid);
 
         Assert.Contains(errors, error => error.MemberNames.Contains(nameof(TodoQueryParameters.Status)));
+        Assert.Contains(errors, error => error.MemberNames.Contains(nameof(TodoQueryParameters.Priority)));
         Assert.Contains(errors, error => error.MemberNames.Contains(nameof(TodoQueryParameters.Deadline)));
         Assert.Contains(errors, error => error.MemberNames.Contains(nameof(TodoQueryParameters.SortBy)));
         Assert.Contains(errors, error => error.MemberNames.Contains(nameof(TodoQueryParameters.SortDirection)));
+    }
+
+    [Fact]
+    public void Requests_UndefinedPriorityEnumValues_FailValidation()
+    {
+        var createErrors = Validate(new CreateTodoRequest
+        {
+            Title = "Valid title",
+            Priority = (TodoPriority)99
+        });
+        var updateErrors = Validate(new UpdateTodoRequest
+        {
+            Title = "Valid title",
+            IsCompleted = false,
+            Priority = (TodoPriority)99
+        });
+
+        Assert.Contains(createErrors, error => error.MemberNames.Contains(nameof(CreateTodoRequest.Priority)));
+        Assert.Contains(updateErrors, error => error.MemberNames.Contains(nameof(UpdateTodoRequest.Priority)));
     }
 
     [Fact]

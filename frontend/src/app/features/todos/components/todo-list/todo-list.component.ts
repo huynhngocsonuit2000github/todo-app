@@ -5,6 +5,7 @@ import { SubtaskChecklistComponent } from '../subtask-checklist/subtask-checklis
 import {
   TodoDeadlineStatus,
   TodoItemDto,
+  TodoPriority,
   computeTodoDeadlineStatus,
 } from '../../../../core/models/todo.models';
 
@@ -90,6 +91,17 @@ export class TodoListComponent {
         return 'Completed';
       case 'none':
         return 'No deadline';
+    }
+  }
+
+  getPriorityLabel(priority: TodoPriority): string {
+    switch (priority) {
+      case 'high':
+        return 'High';
+      case 'medium':
+        return 'Medium';
+      case 'low':
+        return 'Low';
     }
   }
 }

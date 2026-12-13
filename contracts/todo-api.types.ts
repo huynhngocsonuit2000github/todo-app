@@ -44,6 +44,10 @@ export const API_ERROR_TYPES = {
 
 export type TodoCompletionFilter = 'all' | 'active' | 'completed';
 
+export type TodoPriority = 'low' | 'medium' | 'high';
+
+export type TodoPriorityFilter = 'all' | TodoPriority;
+
 export type TodoDeadlineFilter =
   | 'all'
   | 'overdue'
@@ -59,7 +63,12 @@ export type TodoDeadlineStatus =
   | 'dueToday'
   | 'upcoming';
 
-export type TodoSortField = 'createdAt' | 'deadline' | 'title' | 'isCompleted';
+export type TodoSortField =
+  | 'createdAt'
+  | 'deadline'
+  | 'title'
+  | 'isCompleted'
+  | 'priority';
 
 export type SortDirection = 'asc' | 'desc';
 
@@ -79,12 +88,14 @@ export interface TodoItemDto {
   isCompleted: boolean;
   createdAt: IsoUtcDateTimeString;
   deadline: IsoUtcDateTimeString | null;
+  priority: TodoPriority;
 }
 
 export interface CreateTodoRequest {
   title: string;
   description?: string | null;
   deadline?: IsoUtcDateTimeString | null;
+  priority?: TodoPriority | null;
 }
 
 export interface UpdateTodoRequest {
@@ -92,6 +103,7 @@ export interface UpdateTodoRequest {
   description?: string | null;
   isCompleted: boolean;
   deadline?: IsoUtcDateTimeString | null;
+  priority?: TodoPriority | null;
 }
 
 export interface UpdateTodoCompletionRequest {
@@ -128,6 +140,7 @@ export interface SubtaskListResponse {
 export interface TodoQueryParameters {
   search?: string;
   status?: TodoCompletionFilter;
+  priority?: TodoPriorityFilter;
   deadline?: TodoDeadlineFilter;
   deadlineFrom?: IsoUtcDateTimeString;
   deadlineTo?: IsoUtcDateTimeString;

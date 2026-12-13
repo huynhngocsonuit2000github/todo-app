@@ -53,6 +53,7 @@ public sealed class TodoCompletionService : ITodoCompletionService
             Description: todo.Description,
             IsCompleted: todo.IsCompleted,
             CreatedAt: TodoDeadlineConventions.NormalizeToUtc(todo.CreatedAt),
-            Deadline: TodoDeadlineConventions.NormalizeToUtc(todo.Deadline));
+            Deadline: TodoDeadlineConventions.NormalizeToUtc(todo.Deadline),
+            Priority: todo.Priority);
     }
 }

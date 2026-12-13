@@ -12,8 +12,8 @@ This directory defines the canonical REST API specification shared between the A
 
 ## Scope Boundaries
 
-- **Included**: Todo CRUD, completion toggle/update, optional deadlines, search, status/deadline filtering, sorting, aggregate statistics, and health probes.
-- **Explicitly Out of Scope**: Authentication/authorization, multi-user accounts, categories/tags, priority levels, and reminder notifications.
+- **Included**: Todo CRUD, priority management (`low`, `medium`, `high`), completion toggle/update, optional deadlines, search, status/priority/deadline filtering, sorting, aggregate statistics, and health probes.
+- **Explicitly Out of Scope**: Authentication/authorization, multi-user accounts, categories/tags, and reminder notifications.
 
 ---
 
@@ -25,7 +25,7 @@ All routes are lowercase (`LowercaseUrls = true`) and serialize JSON using `came
 | --- | --- | --- | --- | --- |
 | Plain-text health | `GET /health` | None | `200 OK` (`text/plain`: `"Healthy"`) | — |
 | Structured health | `GET /api/health` | None | `200 OK` (`HealthStatusResponse`) | — |
-| List / filter todos | `GET /api/todos` | Query: `search`, `status`, `deadline`, `deadlineFrom`, `deadlineTo`, `sortBy`, `sortDirection` | `200 OK` (`TodoListResponse`) | `400`, `500` |
+| List / filter todos | `GET /api/todos` | Query: `search`, `status`, `priority`, `deadline`, `deadlineFrom`, `deadlineTo`, `sortBy`, `sortDirection` | `200 OK` (`TodoListResponse`) | `400`, `500` |
 | Get todo by ID | `GET /api/todos/{id}` | Path: `id` (int `>= 1`) | `200 OK` (`TodoItemDto`) | `400`, `404`, `500` |
 | Create todo | `POST /api/todos` | Body: `CreateTodoRequest` | `201 Created` (`TodoItemDto` + `Location: /api/todos/{id}`) | `400`, `415`, `500` |
 | Update todo | `PUT /api/todos/{id}` | Path: `id`, Body: `UpdateTodoRequest` | `200 OK` (`TodoItemDto`) | `400`, `404`, `415`, `500` |
@@ -54,6 +54,7 @@ Canonical Todo entity representation matching the required domain fields:
 | `isCompleted` | `bool` | `boolean` | Completion state (`false` on creation). |
 | `createdAt` | `DateTime` | `string` | Server-assigned ISO-8601 UTC timestamp (`Z`), immutable. |
 | `deadline` | `DateTime?` | `string \| null` | Optional ISO-8601 UTC timestamp (`Z`), or `null` when unset. |
+| `priority` | `TodoPriority` | `TodoPriority` | Task priority (`low`, `medium`, `high`); defaults to `medium`. |
 
 ### `CreateTodoRequest` (`POST /api/todos`)
 
@@ -61,13 +62,15 @@ Canonical Todo entity representation matching the required domain fields:
 {
   "title": "Define Todo API contracts",
   "description": "Document DTOs, routes, validation, deadline rules, and errors.",
-  "deadline": "2026-12-20T18:00:00Z"
+  "deadline": "2026-12-20T18:00:00Z",
+  "priority": "medium"
 }
 ```
 
 - `title`: **Required**, non-blank after trimming, length `1..200`.
 - `description`: Optional (`string | null`), max length `2000`; omitted or `null` is normalized to `""`.
 - `deadline`: Optional (`string | null`), ISO-8601 with `Z` or explicit `±HH:MM` offset; normalized to UTC.
+- `priority`: Optional (`low | medium | high | null`); omitted or `null` defaults to `medium`.
 
 ### `UpdateTodoRequest` (`PUT /api/todos/{id}`)
 
@@ -76,7 +79,8 @@ Canonical Todo entity representation matching the required domain fields:
   "title": "Define Todo API contracts",
   "description": "Updated description.",
   "isCompleted": true,
-  "deadline": null
+  "deadline": null,
+  "priority": "high"
 }
 ```
 
@@ -84,6 +88,7 @@ Canonical Todo entity representation matching the required domain fields:
 - `description`: Optional (`string | null`), max length `2000`; omitted or `null` is normalized to `""`.
 - `isCompleted`: **Required** boolean (`null` or omitted fails validation so completion cannot be accidentally reset).
 - `deadline`: Optional (`string | null`); passing `null` clears an existing deadline.
+- `priority`: Optional (`low | medium | high | null`); omitted or `null` preserves existing priority.
 
 ### `UpdateTodoCompletionRequest` (`PATCH /api/todos/{id}/completion`)
 
@@ -106,7 +111,8 @@ Canonical Todo entity representation matching the required domain fields:
       "description": "Document DTOs, routes, validation, deadline rules, and errors.",
       "isCompleted": false,
       "createdAt": "2026-12-13T07:00:00.0000000Z",
-      "deadline": "2026-12-20T18:00:00.0000000Z"
+      "deadline": "2026-12-20T18:00:00.0000000Z",
+      "priority": "medium"
     }
   ],
   "totalCount": 1
@@ -143,10 +149,11 @@ Invariants:
 | --- | --- | --- | --- |
 | `search` | `string` (max 200) | `null` | Trimmed, case-insensitive substring match against `title` or `description`. Empty/whitespace is treated as no search filter. |
 | `status` | `all \| active \| completed` | `all` | Filters by `isCompleted`. |
+| `priority` | `all \| low \| medium \| high` | `all` | Filters by `priority`. |
 | `deadline` | `all \| overdue \| dueToday \| upcoming \| hasDeadline \| none` | `all` | Filters by deadline classification evaluated at current UTC time. |
 | `deadlineFrom` | ISO-8601 UTC/offset string | `null` | Inclusive lower bound on `deadline` (excludes items with `deadline == null`). |
 | `deadlineTo` | ISO-8601 UTC/offset string | `null` | Inclusive upper bound on `deadline` (excludes items with `deadline == null`). Must be `>= deadlineFrom` when both are provided. |
-| `sortBy` | `createdAt \| deadline \| title \| isCompleted` | `createdAt` | Primary sort key. |
+| `sortBy` | `createdAt \| deadline \| title \| isCompleted \| priority` | `createdAt` | Primary sort key. |
 | `sortDirection` | `asc \| desc` | `desc` | Sort direction. |
 
 Sorting tie-breaker and null rules:
@@ -166,7 +173,7 @@ Sorting tie-breaker and null rules:
 | `deadline` | Optional (`null` allowed). When provided, must be a valid ISO-8601 date-time string containing `Z` or an explicit offset (`±HH:MM`). |
 | `search` | Optional, maximum `200` characters. |
 | `deadlineFrom` / `deadlineTo` | Optional valid ISO-8601 timestamps; when both are supplied, `deadlineFrom <= deadlineTo`. |
-| Enums (`status`, `deadline`, `sortBy`, `sortDirection`) | Must match one of the documented `camelCase` enum values; integer values are rejected in JSON payloads. |
+| Enums (`priority`, `status`, `deadline`, `sortBy`, `sortDirection`) | Must match one of the documented `camelCase` enum values; integer values are rejected in JSON payloads. |
 
 ---
 

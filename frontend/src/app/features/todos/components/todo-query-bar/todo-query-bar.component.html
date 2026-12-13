@@ -29,6 +29,20 @@
 
   <div class="query-row controls-row">
     <div class="select-group">
+      <label class="control-label" for="todo-priority-filter">Priority</label>
+      <select
+        id="todo-priority-filter"
+        class="control-select"
+        [value]="query().priority"
+        (change)="onPriorityChange($event)"
+      >
+        @for (priority of priorityFilters; track priority) {
+          <option [value]="priority">{{ priorityLabels[priority] }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="select-group">
       <label class="control-label" for="todo-deadline-filter">Deadline</label>
       <select
         id="todo-deadline-filter"

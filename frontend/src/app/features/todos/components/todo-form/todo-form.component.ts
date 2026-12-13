@@ -20,10 +20,12 @@ import {
 import {
   CreateTodoRequest,
   IsoUtcDateTimeString,
+  TODO_PRIORITIES,
   TODO_VALIDATION_LIMITS,
   TodoFormValue,
   TodoItem,
   TodoItemDto,
+  TodoPriority,
   UpdateTodoRequest,
   parseIso8601Utc,
   toCreateTodoRequest,
@@ -202,6 +204,12 @@ export class TodoFormComponent implements OnChanges {
   @Output() readonly cancelled = new EventEmitter<void>();
 
   readonly validationLimits = TODO_VALIDATION_LIMITS;
+  readonly priorityOptions = TODO_PRIORITIES;
+  readonly priorityLabels: Record<TodoPriority, string> = {
+    low: 'Low',
+    medium: 'Medium',
+    high: 'High',
+  };
   readonly submitted = signal(false);
 
   readonly form = this.fb.group({
@@ -212,6 +220,7 @@ export class TodoFormComponent implements OnChanges {
     description: this.fb.nonNullable.control('', [
       trimmedMaxLengthValidator(TODO_VALIDATION_LIMITS.descriptionMaxLength),
     ]),
+    priority: this.fb.nonNullable.control<TodoPriority>('medium'),
     deadline: this.fb.control<string | Date | null>('', [
       optionalDeadlineValidator,
     ]),
@@ -224,6 +233,8 @@ export class TodoFormComponent implements OnChanges {
   readonly descriptionInputId = `todo-description-${this.instanceId}`;
   readonly descriptionHintId = `todo-description-hint-${this.instanceId}`;
   readonly descriptionErrorId = `todo-description-error-${this.instanceId}`;
+  readonly priorityInputId = `todo-priority-${this.instanceId}`;
+  readonly priorityErrorId = `todo-priority-error-${this.instanceId}`;
   readonly deadlineInputId = `todo-deadline-${this.instanceId}`;
   readonly deadlineHintId = `todo-deadline-hint-${this.instanceId}`;
   readonly deadlineErrorId = `todo-deadline-error-${this.instanceId}`;
@@ -282,6 +293,14 @@ export class TodoFormComponent implements OnChanges {
     });
   }
 
+  get selectedPriority(): TodoPriority {
+    return this.form.controls.priority.value;
+  }
+
+  get priorityErrors(): string[] {
+    return this.collectFieldErrors('priority', () => []);
+  }
+
   get deadlineErrors(): string[] {
     return this.collectFieldErrors('deadline', () => {
       const errors = this.form.controls.deadline.errors;
@@ -333,6 +352,7 @@ export class TodoFormComponent implements OnChanges {
       title: raw.title,
       description: raw.description,
       deadline: parsedDeadline,
+      priority: raw.priority,
       isCompleted: raw.isCompleted,
     };
 
@@ -344,6 +364,7 @@ export class TodoFormComponent implements OnChanges {
           title: formValue.title,
           description: formValue.description,
           deadline: formValue.deadline,
+          priority: raw.priority,
           isCompleted: raw.isCompleted,
         }),
         formValue: {
@@ -361,6 +382,7 @@ export class TodoFormComponent implements OnChanges {
         title: formValue.title,
         description: formValue.description,
         deadline: formValue.deadline,
+        priority: raw.priority,
       }),
       formValue,
     });
@@ -371,6 +393,7 @@ export class TodoFormComponent implements OnChanges {
       this.form.reset({
         title: '',
         description: '',
+        priority: 'medium',
         deadline: '',
         isCompleted: false,
       });
@@ -378,6 +401,7 @@ export class TodoFormComponent implements OnChanges {
       this.form.reset({
         title: todo.title,
         description: todo.description ?? '',
+        priority: todo.priority ?? 'medium',
         deadline: formatDateTimeLocalValue(todo.deadline),
         isCompleted: todo.isCompleted,
       });
@@ -389,7 +413,7 @@ export class TodoFormComponent implements OnChanges {
   }
 
   private collectFieldErrors(
-    fieldName: 'title' | 'description' | 'deadline',
+    fieldName: 'title' | 'description' | 'deadline' | 'priority',
     resolveClientErrors: () => string[]
   ): string[] {
     const control = this.form.controls[fieldName];

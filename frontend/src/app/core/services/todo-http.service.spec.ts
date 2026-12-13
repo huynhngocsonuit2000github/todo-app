@@ -27,6 +27,7 @@ describe('TodoHttpService', () => {
     isCompleted: false,
     createdAt: '2026-12-13T09:00:00.000Z',
     deadline: '2026-12-20T18:00:00.000Z',
+    priority: 'high',
   };
 
   beforeEach(() => {
@@ -53,9 +54,10 @@ describe('TodoHttpService', () => {
       .listTodos({
         search: 'CRUD',
         status: 'active',
+        priority: 'high',
         deadline: 'upcoming',
-        sortBy: 'deadline',
-        sortDirection: 'asc',
+        sortBy: 'priority',
+        sortDirection: 'desc',
       })
       .subscribe((result) => {
         actual = result;
@@ -67,9 +69,10 @@ describe('TodoHttpService', () => {
         request.method === 'GET' &&
         request.params.get('search') === 'CRUD' &&
         request.params.get('status') === 'active' &&
+        request.params.get('priority') === 'high' &&
         request.params.get('deadline') === 'upcoming' &&
-        request.params.get('sortBy') === 'deadline' &&
-        request.params.get('sortDirection') === 'asc'
+        request.params.get('sortBy') === 'priority' &&
+        request.params.get('sortDirection') === 'desc'
     );
     req.flush(response);
 
@@ -96,6 +99,7 @@ describe('TodoHttpService', () => {
         title: sampleTodo.title,
         description: sampleTodo.description,
         deadline: sampleTodo.deadline,
+        priority: sampleTodo.priority,
       })
       .subscribe((result) => {
         actual = result;
@@ -107,6 +111,7 @@ describe('TodoHttpService', () => {
       title: sampleTodo.title,
       description: sampleTodo.description,
       deadline: sampleTodo.deadline,
+      priority: sampleTodo.priority,
     });
     req.flush(sampleTodo);
 
