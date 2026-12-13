@@ -78,7 +78,6 @@ export class TodosShellComponent implements OnInit {
         },
       });
   }
-
   startCreate(): void {
     this.editingTodo.set(null);
     this.clearFormErrors();
