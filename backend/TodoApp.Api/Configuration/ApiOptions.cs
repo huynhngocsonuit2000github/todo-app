@@ -18,5 +18,5 @@ public sealed class ApiOptions
 /// </summary>
 public sealed class CorsSettings
 {
-    public string[] AllowedOrigins { get; set; } = new[] { "http://localhost:4200" };
+    public string[] AllowedOrigins { get; set; } = Array.Empty<string>();
 }

@@ -22,8 +22,10 @@ public static class DependencyInjection
             .Bind(apiSection);
 
         var apiOptions = apiSection.Get<ApiOptions>() ?? new ApiOptions();
-        var allowedOrigins = apiOptions.Cors.AllowedOrigins
+        var allowedOrigins = (apiOptions.Cors?.AllowedOrigins ?? Array.Empty<string>())
             .Where(origin => !string.IsNullOrWhiteSpace(origin))
+            .Select(origin => origin.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
         services.AddCors(options =>
@@ -33,12 +35,6 @@ public static class DependencyInjection
                 if (allowedOrigins.Length > 0)
                 {
                     policy.WithOrigins(allowedOrigins)
-                        .AllowAnyHeader()
-                        .AllowAnyMethod();
-                }
-                else
-                {
-                    policy.AllowAnyOrigin()
                         .AllowAnyHeader()
                         .AllowAnyMethod();
                 }
