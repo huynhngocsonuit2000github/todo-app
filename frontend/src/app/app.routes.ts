@@ -23,6 +23,14 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'settings',
+    title: 'Settings | TodoApp',
+    loadComponent: () =>
+      import('./features/settings/pages/settings-shell/settings-shell.component').then(
+        (m) => m.SettingsShellComponent
+      ),
+  },
+  {
     path: '**',
     redirectTo: 'todos',
   },

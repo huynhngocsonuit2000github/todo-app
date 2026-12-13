@@ -15,4 +15,9 @@ export const SHELL_NAV_ITEMS: readonly ShellNavItem[] = [
     route: '/statistics',
     description: 'View completion rates and deadline summaries',
   },
+  {
+    label: 'Settings',
+    route: '/settings',
+    description: 'Manage categories, tags, and label colors',
+  },
 ] as const;

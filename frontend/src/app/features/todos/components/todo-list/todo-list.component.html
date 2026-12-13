@@ -31,6 +31,31 @@
           @if (item.description) {
             <p class="todo-description">{{ item.description }}</p>
           }
+
+          @if (item.category || (item.tags && item.tags.length > 0)) {
+            <div class="todo-labels">
+              @if (item.category) {
+                <span
+                  class="label-badge label-badge--category"
+                  [style.border-color]="item.category.color"
+                  [style.color]="item.category.color"
+                >
+                  <span class="label-dot" [style.background-color]="item.category.color"></span>
+                  {{ item.category.name }}
+                </span>
+              }
+              @for (tag of item.tags ?? []; track tag.id) {
+                <span
+                  class="label-badge label-badge--tag"
+                  [style.background-color]="tag.color + '20'"
+                  [style.border-color]="tag.color"
+                  [style.color]="tag.color"
+                >
+                  #{{ tag.name }}
+                </span>
+              }
+            </div>
+          }
         </div>
 
         <div class="todo-meta">

@@ -16,4 +16,10 @@ public class Todo
     public DateTime CreatedAt { get; set; }
 
     public DateTime? Deadline { get; set; }
+
+    public int? CategoryId { get; set; }
+
+    public Category? Category { get; set; }
+
+    public ICollection<TodoTag> TodoTags { get; set; } = new List<TodoTag>();
 }

@@ -15,6 +15,12 @@ public class TodoDbContext : DbContext
 
     public DbSet<Todo> Todos => Set<Todo>();
 
+    public DbSet<Category> Categories => Set<Category>();
+
+    public DbSet<Tag> Tags => Set<Tag>();
+
+    public DbSet<TodoTag> TodoTags => Set<TodoTag>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

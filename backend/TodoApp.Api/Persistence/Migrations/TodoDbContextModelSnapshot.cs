@@ -17,10 +17,61 @@ namespace TodoApp.Api.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "8.0.0");
 
+            modelBuilder.Entity("TodoApp.Api.Entities.Category", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Categories");
+                });
+
+            modelBuilder.Entity("TodoApp.Api.Entities.Tag", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Tags");
+                });
+
             modelBuilder.Entity("TodoApp.Api.Entities.Todo", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("CategoryId")
                         .HasColumnType("INTEGER");
 
                     b.Property<DateTime>("CreatedAt")
@@ -44,6 +95,8 @@ namespace TodoApp.Api.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CategoryId");
+
                     b.HasIndex("CreatedAt");
 
                     b.HasIndex("Deadline");
@@ -51,6 +104,65 @@ namespace TodoApp.Api.Persistence.Migrations
                     b.HasIndex("IsCompleted");
 
                     b.ToTable("Todos");
+                });
+
+            modelBuilder.Entity("TodoApp.Api.Entities.TodoTag", b =>
+                {
+                    b.Property<int>("TodoId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TagId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("TodoId", "TagId");
+
+                    b.HasIndex("TagId");
+
+                    b.ToTable("TodoTags");
+                });
+
+            modelBuilder.Entity("TodoApp.Api.Entities.Todo", b =>
+                {
+                    b.HasOne("TodoApp.Api.Entities.Category", "Category")
+                        .WithMany("Todos")
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("TodoApp.Api.Entities.TodoTag", b =>
+                {
+                    b.HasOne("TodoApp.Api.Entities.Tag", "Tag")
+                        .WithMany("TodoTags")
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("TodoApp.Api.Entities.Todo", "Todo")
+                        .WithMany("TodoTags")
+                        .HasForeignKey("TodoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Tag");
+
+                    b.Navigation("Todo");
+                });
+
+            modelBuilder.Entity("TodoApp.Api.Entities.Category", b =>
+                {
+                    b.Navigation("Todos");
+                });
+
+            modelBuilder.Entity("TodoApp.Api.Entities.Tag", b =>
+                {
+                    b.Navigation("TodoTags");
+                });
+
+            modelBuilder.Entity("TodoApp.Api.Entities.Todo", b =>
+                {
+                    b.Navigation("TodoTags");
                 });
 #pragma warning restore 612, 618
         }

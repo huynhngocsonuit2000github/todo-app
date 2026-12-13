@@ -2,9 +2,13 @@ import { InjectionToken, Injectable, inject, signal } from '@angular/core';
 import { Observable, defer, of, throwError } from 'rxjs';
 
 import {
+  CategoryDto,
+  CreateCategoryRequest,
+  CreateTagRequest,
   CreateTodoRequest,
   HealthStatusResponse,
   TODO_API_ROUTES,
+  TagDto,
   TodoApiError,
   TodoApiService,
   TodoItemDto,
@@ -12,6 +16,8 @@ import {
   TodoQueryParameters,
   TodoSortField,
   TodoStatisticsDto,
+  UpdateCategoryRequest,
+  UpdateTagRequest,
   UpdateTodoCompletionRequest,
   UpdateTodoRequest,
   computeTodoCompletionRate,
@@ -115,7 +121,17 @@ export function createDefaultTodoSeed(nowUtc: Date = new Date()): TodoItemDto[] 
 export class TodoMockService implements TodoApiService {
   private readonly clock = inject(TODO_MOCK_CLOCK);
   private readonly itemsSignal = signal<TodoItemDto[]>([]);
+  private readonly categoriesSignal = signal<CategoryDto[]>([
+    { id: 1, name: 'Work', color: '#3b82f6' },
+    { id: 2, name: 'Personal', color: '#10b981' },
+  ]);
+  private readonly tagsSignal = signal<TagDto[]>([
+    { id: 1, name: 'Urgent', color: '#ef4444' },
+    { id: 2, name: 'Quick', color: '#f59e0b' },
+  ]);
   private nextId = 1;
+  private nextCategoryId = 3;
+  private nextTagId = 3;
 
   /** Readonly reactive snapshot of stored Todo DTOs. */
   readonly todos = this.itemsSignal.asReadonly();
@@ -124,9 +140,90 @@ export class TodoMockService implements TodoApiService {
     this.reset();
   }
 
-  /**
-   * Restores the default seeded Todo dataset using the current clock.
-   */
+  listCategories(): Observable<CategoryDto[]> {
+    return defer(() => of([...this.categoriesSignal()]));
+  }
+
+  createCategory(request: CreateCategoryRequest): Observable<CategoryDto> {
+    return defer(() => {
+      const created: CategoryDto = {
+        id: this.nextCategoryId++,
+        name: request.name.trim(),
+        color: request.color || '#3b82f6',
+      };
+      this.categoriesSignal.update((items) => [...items, created]);
+      return of(created);
+    });
+  }
+
+  updateCategory(id: number, request: UpdateCategoryRequest): Observable<CategoryDto> {
+    return defer(() => {
+      const updated: CategoryDto = {
+        id,
+        name: request.name.trim(),
+        color: request.color || '#3b82f6',
+      };
+      this.categoriesSignal.update((items) =>
+        items.map((item) => (item.id === id ? updated : item))
+      );
+      return of(updated);
+    });
+  }
+
+  deleteCategory(id: number): Observable<void> {
+    return defer(() => {
+      this.categoriesSignal.update((items) => items.filter((item) => item.id !== id));
+      this.itemsSignal.update((todos) =>
+        todos.map((t) => (t.categoryId === id ? { ...t, categoryId: null, category: null } : t))
+      );
+      return of(undefined);
+    });
+  }
+
+  listTags(): Observable<TagDto[]> {
+    return defer(() => of([...this.tagsSignal()]));
+  }
+
+  createTag(request: CreateTagRequest): Observable<TagDto> {
+    return defer(() => {
+      const created: TagDto = {
+        id: this.nextTagId++,
+        name: request.name.trim(),
+        color: request.color || '#10b981',
+      };
+      this.tagsSignal.update((items) => [...items, created]);
+      return of(created);
+    });
+  }
+
+  updateTag(id: number, request: UpdateTagRequest): Observable<TagDto> {
+    return defer(() => {
+      const updated: TagDto = {
+        id,
+        name: request.name.trim(),
+        color: request.color || '#10b981',
+      };
+      this.tagsSignal.update((items) =>
+        items.map((item) => (item.id === id ? updated : item))
+      );
+      return of(updated);
+    });
+  }
+
+  deleteTag(id: number): Observable<void> {
+    return defer(() => {
+      this.tagsSignal.update((items) => items.filter((item) => item.id !== id));
+      this.itemsSignal.update((todos) =>
+        todos.map((t) => ({
+          ...t,
+          tags: (t.tags ?? []).filter((tag) => tag.id !== id),
+        }))
+      );
+      return of(undefined);
+    });
+  }
+
+  private buildUrlOrNoop(): void {}
   reset(): void {
     this.seed(createDefaultTodoSeed(this.clock()));
   }

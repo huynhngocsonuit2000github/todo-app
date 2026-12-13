@@ -10,6 +10,10 @@ export const TODO_API_ROUTES = {
   todoById: (id: number): string => `/api/todos/${id}`,
   todoCompletion: (id: number): string => `/api/todos/${id}/completion`,
   statistics: '/api/todos/statistics',
+  categories: '/api/categories',
+  categoryById: (id: number): string => `/api/categories/${id}`,
+  tags: '/api/tags',
+  tagById: (id: number): string => `/api/tags/${id}`,
 } as const;
 
 export const TODO_VALIDATION_LIMITS = {
@@ -18,6 +22,11 @@ export const TODO_VALIDATION_LIMITS = {
   titleMaxLength: 200,
   descriptionMaxLength: 2000,
   searchMaxLength: 200,
+  categoryNameMinLength: 1,
+  categoryNameMaxLength: 100,
+  tagNameMinLength: 1,
+  tagNameMaxLength: 100,
+  colorMaxLength: 20,
 } as const;
 
 export const API_ERROR_CODES = {
@@ -68,6 +77,38 @@ export interface HealthStatusResponse {
   timestampUtc: IsoUtcDateTimeString;
 }
 
+export interface CategoryDto {
+  id: number;
+  name: string;
+  color: string;
+}
+
+export interface CreateCategoryRequest {
+  name: string;
+  color: string;
+}
+
+export interface UpdateCategoryRequest {
+  name: string;
+  color: string;
+}
+
+export interface TagDto {
+  id: number;
+  name: string;
+  color: string;
+}
+
+export interface CreateTagRequest {
+  name: string;
+  color: string;
+}
+
+export interface UpdateTagRequest {
+  name: string;
+  color: string;
+}
+
 export interface TodoItemDto {
   id: number;
   title: string;
@@ -75,12 +116,17 @@ export interface TodoItemDto {
   isCompleted: boolean;
   createdAt: IsoUtcDateTimeString;
   deadline: IsoUtcDateTimeString | null;
+  categoryId?: number | null;
+  category?: CategoryDto | null;
+  tags?: TagDto[];
 }
 
 export interface CreateTodoRequest {
   title: string;
   description?: string | null;
   deadline?: IsoUtcDateTimeString | null;
+  categoryId?: number | null;
+  tagIds?: number[];
 }
 
 export interface UpdateTodoRequest {
@@ -88,6 +134,8 @@ export interface UpdateTodoRequest {
   description?: string | null;
   isCompleted: boolean;
   deadline?: IsoUtcDateTimeString | null;
+  categoryId?: number | null;
+  tagIds?: number[];
 }
 
 export interface UpdateTodoCompletionRequest {
@@ -102,6 +150,8 @@ export interface TodoQueryParameters {
   deadlineTo?: IsoUtcDateTimeString;
   sortBy?: TodoSortField;
   sortDirection?: SortDirection;
+  categoryId?: number | null;
+  tagId?: number | null;
 }
 
 export interface TodoListResponse {

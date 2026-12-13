@@ -8,8 +8,10 @@ import {
   TODO_SORT_FIELDS,
 } from '../../../../core/models/todo.models';
 import type {
+  CategoryDto,
   NormalizedTodoQuery,
   SortDirection,
+  TagDto,
   TodoCompletionFilter,
   TodoDeadlineFilter,
   TodoQueryParameters,
@@ -53,6 +55,8 @@ const SORT_DIRECTION_LABELS: Record<SortDirection, string> = {
 export class TodoQueryBarComponent {
   readonly query = input<NormalizedTodoQuery>(DEFAULT_TODO_QUERY);
   readonly totalCount = input<number>(0);
+  readonly categories = input<readonly CategoryDto[]>([]);
+  readonly tags = input<readonly TagDto[]>([]);
 
   readonly queryChange = output<TodoQueryParameters>();
   readonly resetQuery = output<void>();
@@ -74,9 +78,23 @@ export class TodoQueryBarComponent {
       current.status !== DEFAULT_TODO_QUERY.status ||
       current.deadline !== DEFAULT_TODO_QUERY.deadline ||
       current.sortBy !== DEFAULT_TODO_QUERY.sortBy ||
-      current.sortDirection !== DEFAULT_TODO_QUERY.sortDirection
+      current.sortDirection !== DEFAULT_TODO_QUERY.sortDirection ||
+      current.categoryId != null ||
+      current.tagId != null
     );
   });
+
+  onCategoryChange(event: Event): void {
+    const raw = (event.target as HTMLSelectElement).value;
+    const categoryId = raw ? Number(raw) : null;
+    this.queryChange.emit({ categoryId });
+  }
+
+  onTagChange(event: Event): void {
+    const raw = (event.target as HTMLSelectElement).value;
+    const tagId = raw ? Number(raw) : null;
+    this.queryChange.emit({ tagId });
+  }
 
   onSearchInput(event: Event): void {
     const value = (event.target as HTMLInputElement).value;

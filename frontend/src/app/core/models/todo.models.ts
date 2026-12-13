@@ -11,10 +11,14 @@ import type {
   ApiErrorCode,
   ApiErrorResponse,
   ApiValidationErrorResponse,
+  CategoryDto,
+  CreateCategoryRequest,
+  CreateTagRequest,
   CreateTodoRequest,
   HealthStatusResponse,
   IsoUtcDateTimeString,
   SortDirection,
+  TagDto,
   TodoCompletionFilter,
   TodoDeadlineFilter,
   TodoDeadlineStatus,
@@ -23,6 +27,8 @@ import type {
   TodoQueryParameters,
   TodoSortField,
   TodoStatisticsDto,
+  UpdateCategoryRequest,
+  UpdateTagRequest,
   UpdateTodoCompletionRequest,
   UpdateTodoRequest,
 } from '../contracts/todo-contracts';
@@ -39,10 +45,14 @@ export type {
   ApiErrorCode,
   ApiErrorResponse,
   ApiValidationErrorResponse,
+  CategoryDto,
+  CreateCategoryRequest,
+  CreateTagRequest,
   CreateTodoRequest,
   HealthStatusResponse,
   IsoUtcDateTimeString,
   SortDirection,
+  TagDto,
   TodoCompletionFilter,
   TodoDeadlineFilter,
   TodoDeadlineStatus,
@@ -51,6 +61,8 @@ export type {
   TodoQueryParameters,
   TodoSortField,
   TodoStatisticsDto,
+  UpdateCategoryRequest,
+  UpdateTagRequest,
   UpdateTodoCompletionRequest,
   UpdateTodoRequest,
 };
@@ -67,6 +79,9 @@ export interface TodoItem {
   readonly createdAt: Date;
   readonly deadline: Date | null;
   readonly deadlineStatus: TodoDeadlineStatus;
+  readonly categoryId?: number | null;
+  readonly category?: CategoryDto | null;
+  readonly tags?: readonly TagDto[];
 }
 
 /**
@@ -77,6 +92,8 @@ export interface TodoFormValue {
   description: string;
   deadline: Date | IsoUtcDateTimeString | null;
   isCompleted?: boolean;
+  categoryId?: number | null;
+  tagIds?: number[];
 }
 
 /**
@@ -90,6 +107,8 @@ export interface NormalizedTodoQuery {
   readonly deadlineTo: IsoUtcDateTimeString | null;
   readonly sortBy: TodoSortField;
   readonly sortDirection: SortDirection;
+  readonly categoryId?: number | null;
+  readonly tagId?: number | null;
 }
 
 export const DEFAULT_TODO_QUERY: NormalizedTodoQuery = {
@@ -149,6 +168,14 @@ export interface TodoApiService {
   ): Observable<TodoItemDto>;
   deleteTodo(id: number): Observable<void>;
   getStatistics(): Observable<TodoStatisticsDto>;
+  listCategories(): Observable<CategoryDto[]>;
+  createCategory(request: CreateCategoryRequest): Observable<CategoryDto>;
+  updateCategory(id: number, request: UpdateCategoryRequest): Observable<CategoryDto>;
+  deleteCategory(id: number): Observable<void>;
+  listTags(): Observable<TagDto[]>;
+  createTag(request: CreateTagRequest): Observable<TagDto>;
+  updateTag(id: number, request: UpdateTagRequest): Observable<TagDto>;
+  deleteTag(id: number): Observable<void>;
 }
 
 /**

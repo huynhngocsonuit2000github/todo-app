@@ -82,6 +82,10 @@ public sealed record TodoQueryParameters : IValidatableObject
         ErrorMessage = "SortDirection must be one of: asc, desc.")]
     public SortDirection SortDirection { get; init; } = SortDirection.Desc;
 
+    public int? CategoryId { get; init; }
+
+    public int? TagId { get; init; }
+
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (DeadlineFrom.HasValue && DeadlineFrom.Value.Kind == DateTimeKind.Unspecified)

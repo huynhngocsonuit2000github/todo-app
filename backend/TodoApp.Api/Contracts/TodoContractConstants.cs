@@ -11,10 +11,18 @@ public static class TodoApiRoutes
     public const string TodoByIdTemplate = "/api/todos/{id}";
     public const string TodoCompletionTemplate = "/api/todos/{id}/completion";
     public const string Statistics = "/api/todos/statistics";
+    public const string Categories = "/api/categories";
+    public const string CategoryByIdTemplate = "/api/categories/{id}";
+    public const string Tags = "/api/tags";
+    public const string TagByIdTemplate = "/api/tags/{id}";
 
     public static string TodoById(int id) => $"{Todos}/{id}";
 
     public static string TodoCompletion(int id) => $"{Todos}/{id}/completion";
+
+    public static string CategoryById(int id) => $"{Categories}/{id}";
+
+    public static string TagById(int id) => $"{Tags}/{id}";
 }
 
 /// <summary>
@@ -27,4 +35,9 @@ public static class TodoContractConstants
     public const int TitleMaxLength = 200;
     public const int DescriptionMaxLength = 2000;
     public const int SearchMaxLength = 200;
+    public const int CategoryNameMinLength = 1;
+    public const int CategoryNameMaxLength = 100;
+    public const int TagNameMinLength = 1;
+    public const int TagNameMaxLength = 100;
+    public const int ColorMaxLength = 20;
 }

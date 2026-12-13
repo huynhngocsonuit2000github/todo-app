@@ -70,6 +70,36 @@
       </select>
     </div>
 
+    <div class="control-group">
+      <label class="control-label" for="todo-category-filter">Category</label>
+      <select
+        id="todo-category-filter"
+        class="control-select"
+        [value]="query().categoryId ?? ''"
+        (change)="onCategoryChange($event)"
+      >
+        <option value="">All Categories</option>
+        @for (category of categories(); track category.id) {
+          <option [value]="category.id">{{ category.name }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="control-group">
+      <label class="control-label" for="todo-tag-filter">Tag</label>
+      <select
+        id="todo-tag-filter"
+        class="control-select"
+        [value]="query().tagId ?? ''"
+        (change)="onTagChange($event)"
+      >
+        <option value="">All Tags</option>
+        @for (tag of tags(); track tag.id) {
+          <option [value]="tag.id">{{ tag.name }}</option>
+        }
+      </select>
+    </div>
+
     <div class="query-meta">
       <span class="result-count">{{ totalCount() }} {{ totalCount() === 1 ? 'item' : 'items' }}</span>
       @if (hasActiveFilters()) {

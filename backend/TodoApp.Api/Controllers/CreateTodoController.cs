@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using TodoApp.Api.Contracts;
 using TodoApp.Api.Entities;
 using TodoApp.Api.Persistence;
@@ -74,11 +75,42 @@ public sealed class CreateTodoController : ControllerBase
             Description = normalizedDescription,
             IsCompleted = false,
             CreatedAt = createdAtUtc,
-            Deadline = normalizedDeadline
+            Deadline = normalizedDeadline,
+            CategoryId = request.CategoryId
         };
+
+        if (request.TagIds is { Count: > 0 })
+        {
+            var distinctTagIds = request.TagIds.Distinct().ToList();
+            var existingTagIds = await _dbContext.Tags
+                .Where(tag => distinctTagIds.Contains(tag.Id))
+                .Select(tag => tag.Id)
+                .ToListAsync(cancellationToken);
+
+            foreach (var tagId in existingTagIds)
+            {
+                todo.TodoTags.Add(new TodoTag { TagId = tagId });
+            }
+        }
 
         _dbContext.Todos.Add(todo);
         await _dbContext.SaveChangesAsync(cancellationToken);
+
+        var category = todo.CategoryId.HasValue
+            ? await _dbContext.Categories
+                .AsNoTracking()
+                .Where(c => c.Id == todo.CategoryId.Value)
+                .Select(c => new CategoryDto(c.Id, c.Name, c.Color))
+                .FirstOrDefaultAsync(cancellationToken)
+            : null;
+
+        var tags = todo.TodoTags.Count > 0
+            ? await _dbContext.TodoTags
+                .AsNoTracking()
+                .Where(tt => tt.TodoId == todo.Id)
+                .Select(tt => new TagDto(tt.Tag.Id, tt.Tag.Name, tt.Tag.Color))
+                .ToListAsync(cancellationToken)
+            : new List<TagDto>();
 
         var response = new TodoItemDto(
             Id: todo.Id,
@@ -86,7 +118,10 @@ public sealed class CreateTodoController : ControllerBase
             Description: todo.Description,
             IsCompleted: todo.IsCompleted,
             CreatedAt: TodoDeadlineConventions.NormalizeToUtc(todo.CreatedAt),
-            Deadline: TodoDeadlineConventions.NormalizeToUtc(todo.Deadline));
+            Deadline: TodoDeadlineConventions.NormalizeToUtc(todo.Deadline),
+            CategoryId: todo.CategoryId,
+            Category: category,
+            Tags: tags);
 
         return Created(TodoApiRoutes.TodoById(todo.Id), response);
     }

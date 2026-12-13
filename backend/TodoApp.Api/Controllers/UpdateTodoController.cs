@@ -48,6 +48,7 @@ public sealed class UpdateTodoController : ControllerBase
         }
 
         var todo = await _dbContext.Todos
+            .Include(item => item.TodoTags)
             .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
 
         if (todo is null)
@@ -64,10 +65,33 @@ public sealed class UpdateTodoController : ControllerBase
         todo.Title = request.Title.Trim();
         todo.Description = request.Description?.Trim() ?? string.Empty;
         todo.Deadline = TodoDeadlineConventions.NormalizeToUtc(request.Deadline);
+        todo.CategoryId = request.CategoryId;
+
+        if (request.TagIds is not null)
+        {
+            var distinctTagIds = request.TagIds.Distinct().ToHashSet();
+            var existingTagIds = await _dbContext.Tags
+                .Where(tag => distinctTagIds.Contains(tag.Id))
+                .Select(tag => tag.Id)
+                .ToListAsync(cancellationToken);
+
+            todo.TodoTags.Clear();
+            foreach (var tagId in existingTagIds)
+            {
+                todo.TodoTags.Add(new TodoTag { TodoId = todo.Id, TagId = tagId });
+            }
+        }
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
-        return Ok(MapToDto(todo));
+        var updated = await _dbContext.Todos
+            .AsNoTracking()
+            .Include(item => item.Category)
+            .Include(item => item.TodoTags)
+            .ThenInclude(tt => tt.Tag)
+            .FirstAsync(item => item.Id == todo.Id, cancellationToken);
+
+        return Ok(MapToDto(updated));
     }
 
     private static TodoItemDto MapToDto(Todo todo) =>
@@ -77,7 +101,10 @@ public sealed class UpdateTodoController : ControllerBase
             Description: todo.Description,
             IsCompleted: todo.IsCompleted,
             CreatedAt: TodoDeadlineConventions.NormalizeToUtc(todo.CreatedAt),
-            Deadline: TodoDeadlineConventions.NormalizeToUtc(todo.Deadline));
+            Deadline: TodoDeadlineConventions.NormalizeToUtc(todo.Deadline),
+            CategoryId: todo.CategoryId,
+            Category: todo.Category is null ? null : new CategoryDto(todo.Category.Id, todo.Category.Name, todo.Category.Color),
+            Tags: todo.TodoTags.Select(tt => new TagDto(tt.Tag.Id, tt.Tag.Name, tt.Tag.Color)).ToList());
 
     private static ObjectResult CreateProblemResult(ApiErrorResponse error) =>
         new(error)

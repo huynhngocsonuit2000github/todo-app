@@ -1,0 +1,165 @@
+using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using TodoApp.Api.Contracts;
+using TodoApp.Api.Entities;
+using TodoApp.Api.Persistence;
+
+namespace TodoApp.Api.Controllers;
+
+/// <summary>
+/// Handles CRUD operations for Todo tags (<c>/api/tags</c>).
+/// </summary>
+[ApiController]
+[Route(TodoApiRoutes.Tags)]
+public sealed class TagsController : ControllerBase
+{
+    private readonly TodoDbContext _dbContext;
+
+    public TagsController(TodoDbContext dbContext)
+    {
+        _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
+    }
+
+    [HttpGet]
+    [ProducesResponseType(typeof(IReadOnlyList<TagDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<TagDto>>> GetAllAsync(CancellationToken cancellationToken)
+    {
+        var tags = await _dbContext.Tags
+            .AsNoTracking()
+            .OrderBy(tag => tag.Name)
+            .ThenBy(tag => tag.Id)
+            .Select(tag => new TagDto(tag.Id, tag.Name, tag.Color))
+            .ToListAsync(cancellationToken);
+
+        return Ok(tags);
+    }
+
+    [HttpGet("{id:int}")]
+    [ProducesResponseType(typeof(TagDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<TagDto>> GetByIdAsync(
+        [FromRoute] [Range(TodoContractConstants.MinId, int.MaxValue)] int id,
+        CancellationToken cancellationToken)
+    {
+        var tag = await _dbContext.Tags
+            .AsNoTracking()
+            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+
+        if (tag is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(new TagDto(tag.Id, tag.Name, tag.Color));
+    }
+
+    [HttpPost]
+    [ProducesResponseType(typeof(TagDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<TagDto>> CreateAsync(
+        [FromBody] CreateTagRequest? request,
+        CancellationToken cancellationToken)
+    {
+        if (request is null)
+        {
+            ModelState.AddModelError(string.Empty, "Request body is required.");
+            return ValidationProblem(ModelState);
+        }
+
+        var normalizedName = request.Name?.Trim() ?? string.Empty;
+        var normalizedColor = string.IsNullOrWhiteSpace(request.Color) ? "#10b981" : request.Color.Trim();
+
+        if (normalizedName.Length < TodoContractConstants.TagNameMinLength)
+        {
+            ModelState.AddModelError(nameof(CreateTagRequest.Name), "Name is required.");
+            return ValidationProblem(ModelState);
+        }
+
+        var exists = await _dbContext.Tags
+            .AnyAsync(t => t.Name.ToLower() == normalizedName.ToLower(), cancellationToken);
+        if (exists)
+        {
+            return Conflict(new { message = $"Tag '{normalizedName}' already exists." });
+        }
+
+        var tag = new Tag
+        {
+            Name = normalizedName,
+            Color = normalizedColor
+        };
+
+        _dbContext.Tags.Add(tag);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        var dto = new TagDto(tag.Id, tag.Name, tag.Color);
+        return Created(TodoApiRoutes.TagById(tag.Id), dto);
+    }
+
+    [HttpPut("{id:int}")]
+    [ProducesResponseType(typeof(TagDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<TagDto>> UpdateAsync(
+        [FromRoute] [Range(TodoContractConstants.MinId, int.MaxValue)] int id,
+        [FromBody] UpdateTagRequest? request,
+        CancellationToken cancellationToken)
+    {
+        if (request is null)
+        {
+            ModelState.AddModelError(string.Empty, "Request body is required.");
+            return ValidationProblem(ModelState);
+        }
+
+        var tag = await _dbContext.Tags
+            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+        if (tag is null)
+        {
+            return NotFound();
+        }
+
+        var normalizedName = request.Name?.Trim() ?? string.Empty;
+        var normalizedColor = string.IsNullOrWhiteSpace(request.Color) ? "#10b981" : request.Color.Trim();
+
+        if (normalizedName.Length < TodoContractConstants.TagNameMinLength)
+        {
+            ModelState.AddModelError(nameof(UpdateTagRequest.Name), "Name is required.");
+            return ValidationProblem(ModelState);
+        }
+
+        var duplicateExists = await _dbContext.Tags
+            .AnyAsync(t => t.Id != id && t.Name.ToLower() == normalizedName.ToLower(), cancellationToken);
+        if (duplicateExists)
+        {
+            return Conflict(new { message = $"Tag '{normalizedName}' already exists." });
+        }
+
+        tag.Name = normalizedName;
+        tag.Color = normalizedColor;
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return Ok(new TagDto(tag.Id, tag.Name, tag.Color));
+    }
+
+    [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteAsync(
+        [FromRoute] [Range(TodoContractConstants.MinId, int.MaxValue)] int id,
+        CancellationToken cancellationToken)
+    {
+        var tag = await _dbContext.Tags
+            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+        if (tag is null)
+        {
+            return NotFound();
+        }
+
+        _dbContext.Tags.Remove(tag);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return NoContent();
+    }
+}

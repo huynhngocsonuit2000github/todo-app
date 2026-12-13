@@ -3,6 +3,98 @@ using System.ComponentModel.DataAnnotations;
 namespace TodoApp.Api.Contracts;
 
 /// <summary>
+/// Canonical representation of a Category returned by the REST API.
+/// </summary>
+public sealed record CategoryDto(
+    int Id,
+    string Name,
+    string Color);
+
+/// <summary>
+/// Request payload for creating a new Category (<c>POST /api/categories</c>).
+/// </summary>
+public sealed record CreateCategoryRequest
+{
+    [Required(AllowEmptyStrings = false, ErrorMessage = "Name is required.")]
+    [StringLength(
+        TodoContractConstants.CategoryNameMaxLength,
+        MinimumLength = TodoContractConstants.CategoryNameMinLength,
+        ErrorMessage = "Name must be between 1 and 100 characters.")]
+    public string Name { get; init; } = string.Empty;
+
+    [Required(AllowEmptyStrings = false, ErrorMessage = "Color is required.")]
+    [StringLength(
+        TodoContractConstants.ColorMaxLength,
+        ErrorMessage = "Color must not exceed 20 characters.")]
+    public string Color { get; init; } = "#3b82f6";
+}
+
+/// <summary>
+/// Request payload for updating an existing Category (<c>PUT /api/categories/{id}</c>).
+/// </summary>
+public sealed record UpdateCategoryRequest
+{
+    [Required(AllowEmptyStrings = false, ErrorMessage = "Name is required.")]
+    [StringLength(
+        TodoContractConstants.CategoryNameMaxLength,
+        MinimumLength = TodoContractConstants.CategoryNameMinLength,
+        ErrorMessage = "Name must be between 1 and 100 characters.")]
+    public string Name { get; init; } = string.Empty;
+
+    [Required(AllowEmptyStrings = false, ErrorMessage = "Color is required.")]
+    [StringLength(
+        TodoContractConstants.ColorMaxLength,
+        ErrorMessage = "Color must not exceed 20 characters.")]
+    public string Color { get; init; } = "#3b82f6";
+}
+
+/// <summary>
+/// Canonical representation of a Tag returned by the REST API.
+/// </summary>
+public sealed record TagDto(
+    int Id,
+    string Name,
+    string Color);
+
+/// <summary>
+/// Request payload for creating a new Tag (<c>POST /api/tags</c>).
+/// </summary>
+public sealed record CreateTagRequest
+{
+    [Required(AllowEmptyStrings = false, ErrorMessage = "Name is required.")]
+    [StringLength(
+        TodoContractConstants.TagNameMaxLength,
+        MinimumLength = TodoContractConstants.TagNameMinLength,
+        ErrorMessage = "Name must be between 1 and 100 characters.")]
+    public string Name { get; init; } = string.Empty;
+
+    [Required(AllowEmptyStrings = false, ErrorMessage = "Color is required.")]
+    [StringLength(
+        TodoContractConstants.ColorMaxLength,
+        ErrorMessage = "Color must not exceed 20 characters.")]
+    public string Color { get; init; } = "#10b981";
+}
+
+/// <summary>
+/// Request payload for updating an existing Tag (<c>PUT /api/tags/{id}</c>).
+/// </summary>
+public sealed record UpdateTagRequest
+{
+    [Required(AllowEmptyStrings = false, ErrorMessage = "Name is required.")]
+    [StringLength(
+        TodoContractConstants.TagNameMaxLength,
+        MinimumLength = TodoContractConstants.TagNameMinLength,
+        ErrorMessage = "Name must be between 1 and 100 characters.")]
+    public string Name { get; init; } = string.Empty;
+
+    [Required(AllowEmptyStrings = false, ErrorMessage = "Color is required.")]
+    [StringLength(
+        TodoContractConstants.ColorMaxLength,
+        ErrorMessage = "Color must not exceed 20 characters.")]
+    public string Color { get; init; } = "#10b981";
+}
+
+/// <summary>
 /// Canonical representation of a Todo item returned by the REST API.
 /// </summary>
 public sealed record TodoItemDto(
@@ -11,7 +103,10 @@ public sealed record TodoItemDto(
     string Description,
     bool IsCompleted,
     DateTime CreatedAt,
-    DateTime? Deadline);
+    DateTime? Deadline,
+    int? CategoryId = null,
+    CategoryDto? Category = null,
+    IReadOnlyList<TagDto>? Tags = null);
 
 /// <summary>
 /// Request payload for creating a new Todo item (<c>POST /api/todos</c>).
@@ -31,10 +126,11 @@ public sealed record CreateTodoRequest
     public string? Description { get; init; }
 
     public DateTime? Deadline { get; init; }
-}
 
-/// <summary>
-/// Request payload for replacing editable fields of an existing Todo item (<c>PUT /api/todos/{id}</c>).
+    public int? CategoryId { get; init; }
+
+    public IReadOnlyList<int>? TagIds { get; init; }
+}
 /// </summary>
 public sealed record UpdateTodoRequest
 {
@@ -54,10 +150,11 @@ public sealed record UpdateTodoRequest
     public bool? IsCompleted { get; init; }
 
     public DateTime? Deadline { get; init; }
-}
 
-/// <summary>
-/// Request payload for updating only a Todo item's completion state (<c>PATCH /api/todos/{id}/completion</c>).
+    public int? CategoryId { get; init; }
+
+    public IReadOnlyList<int>? TagIds { get; init; }
+}
 /// </summary>
 public sealed record UpdateTodoCompletionRequest
 {

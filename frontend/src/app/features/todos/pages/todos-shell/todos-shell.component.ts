@@ -15,7 +15,9 @@ import {
   mapTodoDtoToModel,
 } from '../../../../core/models/todo.models';
 import type {
+  CategoryDto,
   NormalizedTodoQuery,
+  TagDto,
   TodoDeadlineStatus,
   TodoItem,
   TodoItemDto,
@@ -68,6 +70,8 @@ export class TodosShellComponent implements OnInit {
   readonly statistics = signal<TodoStatisticsDto | null>(null);
   readonly statisticsLoading = signal<boolean>(true);
   readonly statisticsError = signal<string | null>(null);
+  readonly categories = signal<readonly CategoryDto[]>([]);
+  readonly tags = signal<readonly TagDto[]>([]);
 
   readonly itemCountLabel = computed(() => {
     const count = this.items().length;
@@ -77,6 +81,23 @@ export class TodosShellComponent implements OnInit {
   ngOnInit(): void {
     this.loadTodos();
     this.loadStatistics();
+    this.loadCategoriesAndTags();
+  }
+
+  private loadCategoriesAndTags(): void {
+    this.todoApi
+      .listCategories()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (cats) => this.categories.set(cats),
+      });
+
+    this.todoApi
+      .listTags()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (tags) => this.tags.set(tags),
+      });
   }
 
   onToggleCompletion(item: TodoItemDto): void {
