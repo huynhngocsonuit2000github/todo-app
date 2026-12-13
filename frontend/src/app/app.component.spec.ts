@@ -1,4 +1,4 @@
-import { Location } from '@angular/common';
+import { DOCUMENT, Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
@@ -18,6 +18,9 @@ describe('AppComponent', () => {
 
   afterEach(() => {
     window.localStorage.removeItem(THEME_STORAGE_KEY);
+    const doc = TestBed.inject(DOCUMENT);
+    doc.documentElement.removeAttribute('data-theme');
+    doc.documentElement.style.colorScheme = '';
   });
 
   it('renders the responsive shell landmarks and navigation links', () => {
@@ -63,17 +66,81 @@ describe('AppComponent', () => {
   it('toggles theme preference and persists it in localStorage', () => {
     const fixture = TestBed.createComponent(AppComponent);
     const themeService = TestBed.inject(ThemeService);
+    const doc = TestBed.inject(DOCUMENT);
     themeService.setTheme('light');
     fixture.detectChanges();
 
-    const toggleButton = (fixture.nativeElement as HTMLElement).querySelector(
-      '.theme-toggle'
-    ) as HTMLButtonElement;
+    const host = fixture.nativeElement as HTMLElement;
+    const toggleButton = host.querySelector('.theme-toggle') as HTMLButtonElement;
+    expect(toggleButton.getAttribute('aria-pressed')).toBe('false');
+    expect(toggleButton.getAttribute('aria-label')).toBe('Switch to dark theme');
+    expect(host.querySelector('.footer-meta')?.textContent?.trim()).toBe('Theme: light');
+
     toggleButton.click();
     fixture.detectChanges();
 
     expect(themeService.theme()).toBe('dark');
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+    expect(doc.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(doc.documentElement.style.colorScheme).toBe('dark');
+    expect(toggleButton.getAttribute('aria-pressed')).toBe('true');
+    expect(toggleButton.getAttribute('aria-label')).toBe('Switch to light theme');
+    expect(host.querySelector('.footer-meta')?.textContent?.trim()).toBe('Theme: dark');
+  });
+
+  it('restores persisted dark and light modes across simulated reloads', async () => {
+    const firstFixture = TestBed.createComponent(AppComponent);
+    const firstThemeService = TestBed.inject(ThemeService);
+    firstThemeService.setTheme('light');
+    firstFixture.detectChanges();
+
+    (firstFixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('.theme-toggle')
+      ?.click();
+    firstFixture.detectChanges();
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [provideRouter(routes)],
+    }).compileComponents();
+
+    const darkDoc = TestBed.inject(DOCUMENT);
+    darkDoc.documentElement.removeAttribute('data-theme');
+    darkDoc.documentElement.style.colorScheme = '';
+    TestBed.inject(ThemeService).initialize();
+
+    const reloadedDarkFixture = TestBed.createComponent(AppComponent);
+    reloadedDarkFixture.detectChanges();
+    const darkHost = reloadedDarkFixture.nativeElement as HTMLElement;
+
+    expect(darkDoc.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(darkHost.querySelector('.theme-toggle')?.getAttribute('aria-pressed')).toBe('true');
+    expect(darkHost.querySelector('.footer-meta')?.textContent?.trim()).toBe('Theme: dark');
+
+    darkHost.querySelector<HTMLButtonElement>('.theme-toggle')?.click();
+    reloadedDarkFixture.detectChanges();
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
+
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [provideRouter(routes)],
+    }).compileComponents();
+
+    const lightDoc = TestBed.inject(DOCUMENT);
+    lightDoc.documentElement.removeAttribute('data-theme');
+    lightDoc.documentElement.style.colorScheme = '';
+    TestBed.inject(ThemeService).initialize();
+
+    const reloadedLightFixture = TestBed.createComponent(AppComponent);
+    reloadedLightFixture.detectChanges();
+    const lightHost = reloadedLightFixture.nativeElement as HTMLElement;
+
+    expect(lightDoc.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(lightHost.querySelector('.theme-toggle')?.getAttribute('aria-pressed')).toBe('false');
+    expect(lightHost.querySelector('.footer-meta')?.textContent?.trim()).toBe('Theme: light');
   });
 
   it('toggles the mobile navigation menu open and closed', () => {
