@@ -67,6 +67,7 @@ public sealed class CreateTodoController : ControllerBase
 
         var createdAtUtc = _timeProvider.GetUtcNow().UtcDateTime;
         var normalizedDeadline = TodoDeadlineConventions.NormalizeToUtc(request.Deadline);
+        var priority = request.Priority ?? TodoPriority.Medium;
 
         var todo = new Todo
         {
@@ -74,7 +75,8 @@ public sealed class CreateTodoController : ControllerBase
             Description = normalizedDescription,
             IsCompleted = false,
             CreatedAt = createdAtUtc,
-            Deadline = normalizedDeadline
+            Deadline = normalizedDeadline,
+            Priority = priority
         };
 
         _dbContext.Todos.Add(todo);
@@ -86,7 +88,8 @@ public sealed class CreateTodoController : ControllerBase
             Description: todo.Description,
             IsCompleted: todo.IsCompleted,
             CreatedAt: TodoDeadlineConventions.NormalizeToUtc(todo.CreatedAt),
-            Deadline: TodoDeadlineConventions.NormalizeToUtc(todo.Deadline));
+            Deadline: TodoDeadlineConventions.NormalizeToUtc(todo.Deadline),
+            Priority: todo.Priority);
 
         return Created(TodoApiRoutes.TodoById(todo.Id), response);
     }

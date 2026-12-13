@@ -26,6 +26,7 @@ describe('TodoQueryBarComponent', () => {
     expect(emitted[0]).toEqual({
       search: 'groceries',
       status: DEFAULT_TODO_QUERY.status,
+      priority: DEFAULT_TODO_QUERY.priority,
       deadline: DEFAULT_TODO_QUERY.deadline,
       sortBy: DEFAULT_TODO_QUERY.sortBy,
       sortDirection: DEFAULT_TODO_QUERY.sortDirection,
@@ -50,12 +51,18 @@ describe('TodoQueryBarComponent', () => {
     expect(emitted[0].status).toBe('completed');
   });
 
-  it('emits updated deadline, sortBy, and sortDirection parameters', () => {
+  it('emits updated priority, deadline, sortBy, and sortDirection parameters', () => {
     const fixture = TestBed.createComponent(TodoQueryBarComponent);
     fixture.detectChanges();
 
     const emitted: TodoQueryParameters[] = [];
     fixture.componentInstance.queryChange.subscribe((value) => emitted.push(value));
+
+    const prioritySelect = fixture.nativeElement.querySelector(
+      '#todo-priority-filter'
+    ) as HTMLSelectElement;
+    prioritySelect.value = 'high';
+    prioritySelect.dispatchEvent(new Event('change'));
 
     const deadlineSelect = fixture.nativeElement.querySelector(
       '#todo-deadline-filter'
@@ -64,7 +71,7 @@ describe('TodoQueryBarComponent', () => {
     deadlineSelect.dispatchEvent(new Event('change'));
 
     const sortBySelect = fixture.nativeElement.querySelector('#todo-sort-by') as HTMLSelectElement;
-    sortBySelect.value = 'deadline';
+    sortBySelect.value = 'priority';
     sortBySelect.dispatchEvent(new Event('change'));
 
     const sortDirSelect = fixture.nativeElement.querySelector(
@@ -73,10 +80,11 @@ describe('TodoQueryBarComponent', () => {
     sortDirSelect.value = 'asc';
     sortDirSelect.dispatchEvent(new Event('change'));
 
-    expect(emitted.length).toBe(3);
-    expect(emitted[0].deadline).toBe('overdue');
-    expect(emitted[1].sortBy).toBe('deadline');
-    expect(emitted[2].sortDirection).toBe('asc');
+    expect(emitted.length).toBe(4);
+    expect(emitted[0].priority).toBe('high');
+    expect(emitted[1].deadline).toBe('overdue');
+    expect(emitted[2].sortBy).toBe('priority');
+    expect(emitted[3].sortDirection).toBe('asc');
   });
 
   it('emits resetQuery when reset button is clicked', () => {

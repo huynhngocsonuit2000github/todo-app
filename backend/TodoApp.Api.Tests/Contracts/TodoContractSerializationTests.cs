@@ -33,7 +33,8 @@ public sealed class TodoContractSerializationTests : IClassFixture<WebApplicatio
             Description: "Document DTOs and error responses.",
             IsCompleted: false,
             CreatedAt: createdAt,
-            Deadline: deadline);
+            Deadline: deadline,
+            Priority: TodoPriority.High);
 
         var json = JsonSerializer.Serialize(dto, _jsonOptions);
         using var document = JsonDocument.Parse(json);
@@ -43,6 +44,7 @@ public sealed class TodoContractSerializationTests : IClassFixture<WebApplicatio
         Assert.Equal("Define Todo API contracts", root.GetProperty("title").GetString());
         Assert.Equal("Document DTOs and error responses.", root.GetProperty("description").GetString());
         Assert.False(root.GetProperty("isCompleted").GetBoolean());
+        Assert.Equal("high", root.GetProperty("priority").GetString());
         Assert.EndsWith("Z", root.GetProperty("createdAt").GetString());
         Assert.EndsWith("Z", root.GetProperty("deadline").GetString());
 
@@ -206,18 +208,30 @@ public sealed class TodoContractSerializationTests : IClassFixture<WebApplicatio
     public void ContractEnums_SerializeAsCamelCaseStrings_AndRejectNumericValues()
     {
         Assert.Equal("\"active\"", JsonSerializer.Serialize(TodoCompletionFilter.Active, _jsonOptions));
+        Assert.Equal("\"low\"", JsonSerializer.Serialize(TodoPriority.Low, _jsonOptions));
+        Assert.Equal("\"medium\"", JsonSerializer.Serialize(TodoPriority.Medium, _jsonOptions));
+        Assert.Equal("\"high\"", JsonSerializer.Serialize(TodoPriority.High, _jsonOptions));
+        Assert.Equal("\"all\"", JsonSerializer.Serialize(TodoPriorityFilter.All, _jsonOptions));
+        Assert.Equal("\"high\"", JsonSerializer.Serialize(TodoPriorityFilter.High, _jsonOptions));
         Assert.Equal("\"dueToday\"", JsonSerializer.Serialize(TodoDeadlineFilter.DueToday, _jsonOptions));
         Assert.Equal("\"hasDeadline\"", JsonSerializer.Serialize(TodoDeadlineFilter.HasDeadline, _jsonOptions));
         Assert.Equal("\"overdue\"", JsonSerializer.Serialize(TodoDeadlineStatus.Overdue, _jsonOptions));
         Assert.Equal("\"createdAt\"", JsonSerializer.Serialize(TodoSortField.CreatedAt, _jsonOptions));
         Assert.Equal("\"isCompleted\"", JsonSerializer.Serialize(TodoSortField.IsCompleted, _jsonOptions));
+        Assert.Equal("\"priority\"", JsonSerializer.Serialize(TodoSortField.Priority, _jsonOptions));
         Assert.Equal("\"desc\"", JsonSerializer.Serialize(SortDirection.Desc, _jsonOptions));
 
         Assert.Equal(
             TodoDeadlineFilter.DueToday,
             JsonSerializer.Deserialize<TodoDeadlineFilter>("\"dueToday\"", _jsonOptions));
+        Assert.Equal(
+            TodoPriority.High,
+            JsonSerializer.Deserialize<TodoPriority>("\"high\"", _jsonOptions));
 
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<TodoCompletionFilter>("1", _jsonOptions));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<TodoPriority>("1", _jsonOptions));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<TodoPriority>("\"urgent\"", _jsonOptions));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<TodoPriorityFilter>("2", _jsonOptions));
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<TodoDeadlineFilter>("2", _jsonOptions));
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<TodoSortField>("0", _jsonOptions));
     }

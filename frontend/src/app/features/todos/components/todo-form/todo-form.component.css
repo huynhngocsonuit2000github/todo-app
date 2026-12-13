@@ -103,6 +103,34 @@
   color: var(--text-muted);
 }
 
+.priority-preview {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.priority-preview--low {
+  color: var(--priority-low);
+  background-color: var(--priority-low-soft);
+  border-color: var(--priority-low);
+}
+
+.priority-preview--medium {
+  color: var(--priority-medium);
+  background-color: var(--priority-medium-soft);
+  border-color: var(--priority-medium);
+}
+
+.priority-preview--high {
+  color: var(--priority-high);
+  background-color: var(--priority-high-soft);
+  border-color: var(--priority-high);
+}
+
 .field-error {
   margin: 0;
   font-size: 0.8125rem;

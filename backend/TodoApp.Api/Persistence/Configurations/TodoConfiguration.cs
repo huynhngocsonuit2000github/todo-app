@@ -38,8 +38,12 @@ public sealed class TodoConfiguration : IEntityTypeConfiguration<Todo>
         builder.Property(todo => todo.Deadline)
             .IsRequired(false);
 
+        builder.Property(todo => todo.Priority)
+            .IsRequired();
+
         builder.HasIndex(todo => todo.IsCompleted);
         builder.HasIndex(todo => todo.Deadline);
         builder.HasIndex(todo => todo.CreatedAt);
+        builder.HasIndex(todo => todo.Priority);
     }
 }
