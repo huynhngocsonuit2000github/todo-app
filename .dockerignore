@@ -1,0 +1,16 @@
+.git
+.gitignore
+README.md
+TodoApp.sln
+compose.yaml
+.env
+.env.*
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/*.db
+**/*.db-shm
+**/*.db-wal
+backend/TodoApp.Api.Tests
+contracts
