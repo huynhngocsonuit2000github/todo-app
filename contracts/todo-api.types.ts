@@ -1,0 +1,172 @@
+/**
+ * Shared TypeScript API contracts for the TodoApp Angular frontend and typed mock service.
+ * Mirrors contracts/openapi.yaml and backend/TodoApp.Api/Contracts/.
+ */
+
+export const TODO_API_ROUTES = {
+  healthPlain: '/health',
+  health: '/api/health',
+  todos: '/api/todos',
+  todoById: (id: number): string => `/api/todos/${id}`,
+  todoCompletion: (id: number): string => `/api/todos/${id}/completion`,
+  statistics: '/api/todos/statistics',
+} as const;
+
+export const TODO_VALIDATION_LIMITS = {
+  minId: 1,
+  titleMinLength: 1,
+  titleMaxLength: 200,
+  descriptionMaxLength: 2000,
+  searchMaxLength: 200,
+} as const;
+
+export const API_ERROR_CODES = {
+  validationError: 'VALIDATION_ERROR',
+  invalidRequest: 'INVALID_REQUEST',
+  todoNotFound: 'TODO_NOT_FOUND',
+  unsupportedMediaType: 'UNSUPPORTED_MEDIA_TYPE',
+  internalServerError: 'INTERNAL_SERVER_ERROR',
+} as const;
+
+export type ApiErrorCode = (typeof API_ERROR_CODES)[keyof typeof API_ERROR_CODES];
+
+export const API_ERROR_TYPES = {
+  validationFailed: 'https://todo-app.contracts/errors/validation-failed',
+  invalidRequest: 'https://todo-app.contracts/errors/invalid-request',
+  notFound: 'https://todo-app.contracts/errors/not-found',
+  unsupportedMediaType: 'https://todo-app.contracts/errors/unsupported-media-type',
+  internalServerError: 'https://todo-app.contracts/errors/internal-server-error',
+} as const;
+
+export type TodoCompletionFilter = 'all' | 'active' | 'completed';
+
+export type TodoDeadlineFilter =
+  | 'all'
+  | 'overdue'
+  | 'dueToday'
+  | 'upcoming'
+  | 'hasDeadline'
+  | 'none';
+
+export type TodoDeadlineStatus =
+  | 'none'
+  | 'completed'
+  | 'overdue'
+  | 'dueToday'
+  | 'upcoming';
+
+export type TodoSortField = 'createdAt' | 'deadline' | 'title' | 'isCompleted';
+
+export type SortDirection = 'asc' | 'desc';
+
+/** ISO-8601 UTC date-time string (e.g. "2026-12-20T18:00:00.000Z"). */
+export type IsoUtcDateTimeString = string;
+
+export interface HealthStatusResponse {
+  status: string;
+  application: string;
+  timestampUtc: IsoUtcDateTimeString;
+}
+
+export interface TodoItemDto {
+  id: number;
+  title: string;
+  description: string;
+  isCompleted: boolean;
+  createdAt: IsoUtcDateTimeString;
+  deadline: IsoUtcDateTimeString | null;
+}
+
+export interface CreateTodoRequest {
+  title: string;
+  description?: string | null;
+  deadline?: IsoUtcDateTimeString | null;
+}
+
+export interface UpdateTodoRequest {
+  title: string;
+  description?: string | null;
+  isCompleted: boolean;
+  deadline?: IsoUtcDateTimeString | null;
+}
+
+export interface UpdateTodoCompletionRequest {
+  isCompleted: boolean;
+}
+
+export interface TodoQueryParameters {
+  search?: string;
+  status?: TodoCompletionFilter;
+  deadline?: TodoDeadlineFilter;
+  deadlineFrom?: IsoUtcDateTimeString;
+  deadlineTo?: IsoUtcDateTimeString;
+  sortBy?: TodoSortField;
+  sortDirection?: SortDirection;
+}
+
+export interface TodoListResponse {
+  items: TodoItemDto[];
+  totalCount: number;
+}
+
+export interface TodoStatisticsDto {
+  totalCount: number;
+  completedCount: number;
+  activeCount: number;
+  overdueCount: number;
+  dueTodayCount: number;
+  upcomingCount: number;
+  noDeadlineCount: number;
+  completionRate: number;
+  computedAtUtc: IsoUtcDateTimeString;
+}
+
+export interface ApiErrorResponse {
+  type: string;
+  title: string;
+  status: number;
+  detail?: string | null;
+  instance?: string | null;
+  errorCode?: ApiErrorCode | string | null;
+  traceId?: string | null;
+}
+
+export interface ApiValidationErrorResponse extends ApiErrorResponse {
+  errors: Record<string, string[]>;
+}
+
+/**
+ * Classifies a todo item's deadline state using the shared UTC deadline convention.
+ * Matches backend TodoDeadlineConventions.ComputeDeadlineStatus.
+ */
+export function computeTodoDeadlineStatus(
+  deadline: IsoUtcDateTimeString | null,
+  isCompleted: boolean,
+  nowUtc: Date = new Date()
+): TodoDeadlineStatus {
+  if (deadline === null) {
+    return 'none';
+  }
+
+  const deadlineMs = Date.parse(deadline);
+  if (Number.isNaN(deadlineMs)) {
+    return 'none';
+  }
+
+  if (isCompleted) {
+    return 'completed';
+  }
+
+  const nowMs = nowUtc.getTime();
+  if (deadlineMs < nowMs) {
+    return 'overdue';
+  }
+
+  const startOfNextUtcDayMs = Date.UTC(
+    nowUtc.getUTCFullYear(),
+    nowUtc.getUTCMonth(),
+    nowUtc.getUTCDate() + 1
+  );
+
+  return deadlineMs < startOfNextUtcDayMs ? 'dueToday' : 'upcoming';
+}

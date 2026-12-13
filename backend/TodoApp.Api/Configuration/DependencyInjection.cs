@@ -1,4 +1,4 @@
-using System.Text.Json;
+using TodoApp.Api.Contracts;
 
 namespace TodoApp.Api.Configuration;
 
@@ -49,8 +49,7 @@ public static class DependencyInjection
         services.AddControllers()
             .AddJsonOptions(options =>
             {
-                options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
-                options.JsonSerializerOptions.DictionaryKeyPolicy = JsonNamingPolicy.CamelCase;
+                TodoJsonOptions.Configure(options.JsonSerializerOptions);
             });
 
         services.AddProblemDetails();
