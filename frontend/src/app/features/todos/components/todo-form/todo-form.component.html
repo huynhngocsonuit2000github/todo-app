@@ -1,0 +1,155 @@
+<form
+  class="todo-form"
+  [formGroup]="form"
+  (ngSubmit)="onSubmit()"
+  novalidate
+  [attr.aria-label]="isEditMode ? 'Edit todo form' : 'Create todo form'"
+>
+  <div class="form-header">
+    <div>
+      <p class="form-mode-badge">{{ todo ? 'Editing #' + todo.id : 'New Task' }}</p>
+      <h2 class="form-title">{{ isEditMode ? 'Edit Todo' : 'Create Todo' }}</h2>
+    </div>
+  </div>
+
+  @if (serverError) {
+    <div class="form-alert" role="alert">
+      {{ serverError }}
+    </div>
+  }
+
+  <div class="form-field">
+    <div class="field-label-row">
+      <label class="field-label" [attr.for]="titleInputId">
+        Title <span class="required-mark" aria-hidden="true">*</span>
+      </label>
+      <span class="char-counter" [attr.id]="titleHintId">
+        {{ titleLength }}/{{ validationLimits.titleMaxLength }}
+      </span>
+    </div>
+    <input
+      class="field-input"
+      [class.field-input-invalid]="titleErrors.length > 0"
+      type="text"
+      [attr.id]="titleInputId"
+      formControlName="title"
+      placeholder="e.g., Prepare sprint review notes"
+      autocomplete="off"
+      [attr.aria-invalid]="titleErrors.length > 0"
+      [attr.aria-describedby]="titleErrors.length > 0 ? titleErrorId + ' ' + titleHintId : titleHintId"
+    />
+    @if (titleErrors.length > 0) {
+      <p class="field-error" [attr.id]="titleErrorId" role="alert">
+        {{ titleErrors[0] }}
+      </p>
+    }
+  </div>
+
+  <div class="form-field">
+    <div class="field-label-row">
+      <label class="field-label" [attr.for]="descriptionInputId">Description</label>
+      <span class="char-counter" [attr.id]="descriptionHintId">
+        {{ descriptionLength }}/{{ validationLimits.descriptionMaxLength }}
+      </span>
+    </div>
+    <textarea
+      class="field-textarea"
+      [class.field-input-invalid]="descriptionErrors.length > 0"
+      rows="3"
+      [attr.id]="descriptionInputId"
+      formControlName="description"
+      placeholder="Optional context, acceptance notes, or links..."
+      [attr.aria-invalid]="descriptionErrors.length > 0"
+      [attr.aria-describedby]="
+        descriptionErrors.length > 0 ? descriptionErrorId + ' ' + descriptionHintId : descriptionHintId
+      "
+    ></textarea>
+    @if (descriptionErrors.length > 0) {
+      <p class="field-error" [attr.id]="descriptionErrorId" role="alert">
+        {{ descriptionErrors[0] }}
+      </p>
+    }
+  </div>
+
+  <div class="form-field">
+    <div class="field-label-row">
+      <label class="field-label" [attr.for]="deadlineInputId">Deadline (optional)</label>
+      @if (hasDeadlineValue) {
+        <button
+          type="button"
+          class="clear-deadline-btn"
+          (click)="clearDeadline()"
+        >
+          Clear deadline
+        </button>
+      }
+    </div>
+    <input
+      class="field-input"
+      [class.field-input-invalid]="deadlineErrors.length > 0"
+      type="datetime-local"
+      [attr.id]="deadlineInputId"
+      formControlName="deadline"
+      [attr.aria-invalid]="deadlineErrors.length > 0"
+      [attr.aria-describedby]="
+        deadlineErrors.length > 0 ? deadlineErrorId + ' ' + deadlineHintId : deadlineHintId
+      "
+    />
+    <p class="field-hint" [attr.id]="deadlineHintId">
+      Local date and time; stored as UTC timestamp.
+    </p>
+    @if (deadlineErrors.length > 0) {
+      <p class="field-error" [attr.id]="deadlineErrorId" role="alert">
+        {{ deadlineErrors[0] }}
+      </p>
+    }
+  </div>
+
+  @if (isEditMode) {
+    <div class="checkbox-field">
+      <input
+        class="checkbox-input"
+        type="checkbox"
+        [attr.id]="completedInputId"
+        formControlName="isCompleted"
+      />
+      <label class="checkbox-label" [attr.for]="completedInputId">
+        Mark todo as completed
+      </label>
+    </div>
+  }
+
+  <div class="form-actions">
+    <button
+      type="submit"
+      class="btn btn-primary"
+      [disabled]="submitting"
+    >
+      @if (submitting) {
+        {{ isEditMode ? 'Saving...' : 'Creating...' }}
+      } @else {
+        {{ isEditMode ? 'Save Changes' : 'Create Todo' }}
+      }
+    </button>
+
+    @if (isEditMode) {
+      <button
+        type="button"
+        class="btn btn-secondary cancel-edit-btn"
+        [disabled]="submitting"
+        (click)="onCancel()"
+      >
+        Cancel
+      </button>
+    } @else {
+      <button
+        type="button"
+        class="btn btn-secondary reset-form-btn"
+        [disabled]="submitting || (form.pristine && !submitted())"
+        (click)="resetForm()"
+      >
+        Reset
+      </button>
+    }
+  </div>
+</form>

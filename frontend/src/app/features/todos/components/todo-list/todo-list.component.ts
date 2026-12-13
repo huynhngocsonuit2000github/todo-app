@@ -19,6 +19,7 @@ export class TodoListComponent {
   readonly items = input<readonly TodoItemDto[]>([]);
   readonly loading = input<boolean>(false);
   readonly pendingIds = input<readonly number[]>([]);
+  readonly editingId = input<number | null>(null);
   readonly emptyTitle = input<string>('No todos yet');
   readonly emptyDescription = input<string>(
     'Tasks will appear here once created or when filters match existing items.'
@@ -26,6 +27,7 @@ export class TodoListComponent {
 
   readonly toggleCompletion = output<TodoItemDto>();
   readonly deleteTodo = output<TodoItemDto>();
+  readonly editTodo = output<TodoItemDto>();
 
   readonly confirmingDeleteId = signal<number | null>(null);
 
@@ -35,6 +37,10 @@ export class TodoListComponent {
 
   onToggleCompletion(item: TodoItemDto): void {
     this.toggleCompletion.emit(item);
+  }
+
+  onEditTodo(item: TodoItemDto): void {
+    this.editTodo.emit(item);
   }
 
   requestDelete(id: number): void {

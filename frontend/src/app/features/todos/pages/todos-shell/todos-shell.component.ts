@@ -1,34 +1,49 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { TODO_VALIDATION_LIMITS } from '../../../../core/contracts/todo-contracts';
-import { DEFAULT_TODO_QUERY } from '../../../../core/models/todo.models';
+import {
+  DEFAULT_TODO_QUERY,
+  TodoApiError,
+  TodoItem,
+  mapTodoDtoToModel,
+} from '../../../../core/models/todo.models';
 import type {
   NormalizedTodoQuery,
   TodoItemDto,
   TodoQueryParameters,
 } from '../../../../core/models/todo.models';
 import { TODO_API_SERVICE } from '../../../../core/services/todo-api.token';
+import { TODO_MOCK_CLOCK } from '../../../../core/services/todo-mock.service';
+import {
+  TodoFormComponent,
+  TodoFormSubmitEvent,
+} from '../../components/todo-form/todo-form.component';
 import { TodoListComponent } from '../../components/todo-list/todo-list.component';
 import { TodoQueryBarComponent } from '../../components/todo-query-bar/todo-query-bar.component';
-
-interface WorkspaceSlotSummary {
-  label: string;
-  detail: string;
-}
 
 @Component({
   selector: 'app-todos-shell',
   standalone: true,
-  imports: [TodoQueryBarComponent, TodoListComponent],
+  imports: [TodoQueryBarComponent, TodoListComponent, TodoFormComponent],
   templateUrl: './todos-shell.component.html',
   styleUrl: './todos-shell.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TodosShellComponent implements OnInit {
   private readonly todoApi = inject(TODO_API_SERVICE);
+  private readonly mockClock = inject(TODO_MOCK_CLOCK, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly validationLimits = TODO_VALIDATION_LIMITS;
+  private readonly todoForm = viewChild(TodoFormComponent);
+
   readonly query = signal<NormalizedTodoQuery>(DEFAULT_TODO_QUERY);
   readonly items = signal<readonly TodoItemDto[]>([]);
   readonly totalCount = signal<number>(0);
@@ -37,20 +52,16 @@ export class TodosShellComponent implements OnInit {
   readonly errorMessage = signal<string | null>(null);
   readonly actionErrorMessage = signal<string | null>(null);
 
-  readonly workspaceSlots: readonly WorkspaceSlotSummary[] = [
-    {
-      label: 'Task Lifecycle',
-      detail: 'Create, edit, complete, and remove todos with UTC deadline tracking.',
-    },
-    {
-      label: 'Search & Filters',
-      detail: 'Filter by completion status, deadline window, and sort order.',
-    },
-    {
-      label: 'Validation Limits',
-      detail: `Titles support ${this.validationLimits.titleMinLength}–${this.validationLimits.titleMaxLength} characters; descriptions up to ${this.validationLimits.descriptionMaxLength}.`,
-    },
-  ];
+  readonly saving = signal(false);
+  readonly editingTodo = signal<TodoItem | null>(null);
+  readonly formError = signal<string | null>(null);
+  readonly formFieldErrors = signal<Record<string, string[]> | null>(null);
+  readonly statusMessage = signal<string | null>(null);
+
+  readonly itemCountLabel = computed(() => {
+    const count = this.items().length;
+    return count === 1 ? '1 item' : `${count} items`;
+  });
 
   ngOnInit(): void {
     this.loadTodos();
@@ -91,6 +102,9 @@ export class TodosShellComponent implements OnInit {
             this.totalCount.set(next.length);
             return next;
           });
+          if (this.editingTodo()?.id === item.id) {
+            this.editingTodo.set(null);
+          }
           this.setPending(item.id, false);
         },
         error: () => {
@@ -126,7 +140,7 @@ export class TodosShellComponent implements OnInit {
     this.loadTodos();
   }
 
-  private loadTodos(): void {
+  loadTodos(): void {
     this.loading.set(true);
     this.errorMessage.set(null);
     const current = this.query();
@@ -146,10 +160,108 @@ export class TodosShellComponent implements OnInit {
           this.totalCount.set(response.totalCount);
           this.loading.set(false);
         },
-        error: () => {
-          this.errorMessage.set('Unable to load todos right now.');
+        error: (err: unknown) => {
+          this.errorMessage.set(this.extractErrorMessage(err, 'Unable to load todos.'));
           this.loading.set(false);
         },
       });
+  }
+
+  startCreate(): void {
+    this.editingTodo.set(null);
+    this.clearFormErrors();
+    this.todoForm()?.resetForm();
+  }
+
+  startEditing(todo: TodoItemDto): void {
+    this.clearFormErrors();
+    this.statusMessage.set(null);
+    this.editingTodo.set(mapTodoDtoToModel(todo, this.nowUtc()));
+  }
+
+  onFormCancel(): void {
+    this.editingTodo.set(null);
+    this.clearFormErrors();
+  }
+
+  onFormSubmit(event: TodoFormSubmitEvent): void {
+    this.saving.set(true);
+    this.clearFormErrors();
+
+    if (event.mode === 'create') {
+      this.todoApi
+        .createTodo(event.createRequest)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: (created) => {
+            this.saving.set(false);
+            this.statusMessage.set(`Created "${created.title}".`);
+            this.todoForm()?.resetForm();
+            this.loadTodos();
+          },
+          error: (err: unknown) => {
+            this.handleSaveError(err, 'Unable to create todo.');
+          },
+        });
+      return;
+    }
+
+    this.todoApi
+      .updateTodo(event.todoId, event.updateRequest)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (updated) => {
+          this.saving.set(false);
+          this.editingTodo.set(null);
+          this.statusMessage.set(`Updated "${updated.title}".`);
+          this.loadTodos();
+        },
+        error: (err: unknown) => {
+          this.handleSaveError(err, 'Unable to update todo.');
+        },
+      });
+  }
+
+  deadlineStatusLabel(status: TodoDeadlineStatus): string {
+    switch (status) {
+      case 'overdue':
+        return 'Overdue';
+      case 'dueToday':
+        return 'Due today';
+      case 'upcoming':
+        return 'Upcoming';
+      case 'completed':
+        return 'Done';
+      case 'none':
+        return 'No deadline';
+    }
+  }
+
+  private nowUtc(): Date {
+    return this.mockClock ? this.mockClock() : new Date();
+  }
+
+  private clearFormErrors(): void {
+    this.formError.set(null);
+    this.formFieldErrors.set(null);
+  }
+
+  private handleSaveError(err: unknown, fallbackMessage: string): void {
+    this.saving.set(false);
+    if (err instanceof TodoApiError) {
+      this.formError.set(err.message);
+      this.formFieldErrors.set(err.validationErrors);
+      return;
+    }
+
+    this.formError.set(this.extractErrorMessage(err, fallbackMessage));
+    this.formFieldErrors.set(null);
+  }
+
+  private extractErrorMessage(err: unknown, fallbackMessage: string): string {
+    if (err instanceof Error && err.message.trim().length > 0) {
+      return err.message;
+    }
+    return fallbackMessage;
   }
 }
