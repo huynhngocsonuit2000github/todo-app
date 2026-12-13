@@ -12,11 +12,12 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   DEFAULT_TODO_QUERY,
   TodoApiError,
-  TodoItem,
   mapTodoDtoToModel,
 } from '../../../../core/models/todo.models';
 import type {
   NormalizedTodoQuery,
+  TodoDeadlineStatus,
+  TodoItem,
   TodoItemDto,
   TodoQueryParameters,
   TodoStatisticsDto,

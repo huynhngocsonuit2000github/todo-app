@@ -1,11 +1,19 @@
 import { TestBed } from '@angular/core/testing';
 
+import { TODO_API_SERVICE } from '../../../../core/services/todo-api.token';
+import { TodoMockService } from '../../../../core/services/todo-mock.service';
 import { StatisticsShellComponent } from './statistics-shell.component';
 
 describe('StatisticsShellComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [StatisticsShellComponent],
+      providers: [
+        {
+          provide: TODO_API_SERVICE,
+          useExisting: TodoMockService,
+        },
+      ],
     }).compileComponents();
   });
 
