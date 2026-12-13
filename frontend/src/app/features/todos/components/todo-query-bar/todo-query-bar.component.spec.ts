@@ -28,8 +28,8 @@ describe('TodoQueryBarComponent', () => {
       status: DEFAULT_TODO_QUERY.status,
       priority: DEFAULT_TODO_QUERY.priority,
       deadline: DEFAULT_TODO_QUERY.deadline,
-      categoryId: DEFAULT_TODO_QUERY.categoryId,
-      tagId: DEFAULT_TODO_QUERY.tagId,
+      categoryId: null,
+      tagId: null,
       sortBy: DEFAULT_TODO_QUERY.sortBy,
       sortDirection: DEFAULT_TODO_QUERY.sortDirection,
     });

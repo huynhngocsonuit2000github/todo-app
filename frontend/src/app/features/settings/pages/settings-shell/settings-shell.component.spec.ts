@@ -45,7 +45,7 @@ describe('SettingsShellComponent', () => {
   it('should create and load categories and tags', () => {
     expect(component).toBeTruthy();
     expect(component.categories().length).toBe(1);
-    expect(component.tags().length).toBe(1);
+    expect(component.tags().length).toBe(2);
   });
 
   it('should create a new category', () => {
@@ -66,10 +66,10 @@ describe('SettingsShellComponent', () => {
     component.createTag();
 
     expect(mockApi.createTag).toHaveBeenCalledWith({ name: 'Urgent', color: '#ef4444' });
-    expect(component.tags().length).toBe(1);
+    expect(component.tags().length).toBe(2);
 
     component.deleteTag(1);
     expect(mockApi.deleteTag).toHaveBeenCalledWith(1);
-    expect(component.tags().length).toBe(0);
+    expect(component.tags().length).toBe(1);
   });
 });

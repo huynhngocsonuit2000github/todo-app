@@ -12,7 +12,7 @@ using TodoApp.Api.Persistence;
 namespace TodoApp.Api.Persistence.Migrations
 {
     [DbContext(typeof(TodoDbContext))]
-    [Migration("20261213120000_AddCategoriesAndTags")]
+    [Migration("20261213120500_AddCategoriesAndTags")]
     partial class AddCategoriesAndTags
     {
         /// <inheritdoc />
@@ -173,17 +173,6 @@ namespace TodoApp.Api.Persistence.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Category");
-                });
-
-            modelBuilder.Entity("TodoApp.Api.Entities.Subtask", b =>
-                {
-                    b.HasOne("TodoApp.Api.Entities.Todo", "Todo")
-                        .WithMany("Subtasks")
-                        .HasForeignKey("TodoId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Todo");
                 });
 
             modelBuilder.Entity("TodoApp.Api.Entities.TodoTag", b =>
