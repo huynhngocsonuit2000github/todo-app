@@ -12,6 +12,7 @@ import {
 import {
   AbstractControl,
   FormBuilder,
+  FormsModule,
   ReactiveFormsModule,
   ValidationErrors,
   ValidatorFn,
@@ -188,7 +189,7 @@ function optionalDeadlineValidator(
 @Component({
   selector: 'app-todo-form',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [FormsModule, ReactiveFormsModule],
   templateUrl: './todo-form.component.html',
   styleUrl: './todo-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -343,11 +344,6 @@ export class TodoFormComponent implements OnChanges {
     this.syncFormWithTodo(this.todo);
   }
 
-  onCategoryChange(event: Event): void {
-    const raw = (event.target as HTMLSelectElement).value;
-    this.selectedCategoryId.set(raw ? Number(raw) : null);
-    this.form.markAsDirty();
-  }
 
   toggleTag(tagId: number): void {
     this.selectedTagIds.update((current) =>

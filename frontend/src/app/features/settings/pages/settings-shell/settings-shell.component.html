@@ -46,7 +46,7 @@
                 name="editCategoryColor"
                 aria-label="Edit category color"
               />
-              <button type="button" (click)="saveCategory(category.id)">Save</button>
+              <button type="button" (click)="saveCategory(category.id)" [disabled]="!editCategoryName.trim()">Save</button>
               <button type="button" class="secondary" (click)="cancelEditCategory()">Cancel</button>
             } @else {
               <span class="color-swatch" [style.background-color]="category.color"></span>
@@ -100,7 +100,7 @@
                 name="editTagColor"
                 aria-label="Edit tag color"
               />
-              <button type="button" (click)="saveTag(tag.id)">Save</button>
+              <button type="button" (click)="saveTag(tag.id)" [disabled]="!editTagName.trim()">Save</button>
               <button type="button" class="secondary" (click)="cancelEditTag()">Cancel</button>
             } @else {
               <span class="color-swatch" [style.background-color]="tag.color"></span>

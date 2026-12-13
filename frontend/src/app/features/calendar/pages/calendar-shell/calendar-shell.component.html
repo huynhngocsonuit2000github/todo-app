@@ -135,6 +135,8 @@
         </div>
 
         <app-todo-form
+          [categories]="categories()"
+          [tags]="tags()"
           [todo]="null"
           [defaultDeadline]="createDefaultDeadline()"
           [submitting]="saving()"
@@ -146,6 +148,8 @@
       } @else {
         @if (editingTodoModel(); as editingTodo) {
           <app-todo-form
+            [categories]="categories()"
+            [tags]="tags()"
             [todo]="editingTodo"
             [submitting]="saving()"
             [serverError]="formError()"

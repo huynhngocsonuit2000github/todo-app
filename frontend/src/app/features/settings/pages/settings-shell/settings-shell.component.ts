@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 
-import { CategoryDto, TagDto } from '../../../../core/models/todo.models';
+import { CategoryDto, TagDto, TodoApiError } from '../../../../core/models/todo.models';
 import { TODO_API_SERVICE } from '../../../../core/services/todo-api.token';
 
 @Component({
@@ -65,13 +65,13 @@ export class SettingsShellComponent implements OnInit {
     const name = this.newCategoryName.trim();
     if (!name) return;
 
-    this.todoApi.createCategory({ name, color: this.newCategoryColor }).subscribe({
+    this.todoApi.createCategory({ name, color: this.newCategoryColor }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (created) => {
         this.categories.update((items) => [...items, created]);
         this.newCategoryName = '';
         this.errorMessage.set(null);
       },
-      error: () => this.errorMessage.set('Failed to create category.'),
+      error: (error: unknown) => this.errorMessage.set(error instanceof TodoApiError ? error.message : 'Failed to create category.'),
     });
   }
 
@@ -89,7 +89,7 @@ export class SettingsShellComponent implements OnInit {
     const name = this.editCategoryName.trim();
     if (!name) return;
 
-    this.todoApi.updateCategory(id, { name, color: this.editCategoryColor }).subscribe({
+    this.todoApi.updateCategory(id, { name, color: this.editCategoryColor }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (updated) => {
         this.categories.update((items) =>
           items.map((item) => (item.id === id ? updated : item))
@@ -97,17 +97,17 @@ export class SettingsShellComponent implements OnInit {
         this.editingCategoryId.set(null);
         this.errorMessage.set(null);
       },
-      error: () => this.errorMessage.set('Failed to update category.'),
+      error: (error: unknown) => this.errorMessage.set(error instanceof TodoApiError ? error.message : 'Failed to update category.'),
     });
   }
 
   deleteCategory(id: number): void {
-    this.todoApi.deleteCategory(id).subscribe({
+    this.todoApi.deleteCategory(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.categories.update((items) => items.filter((item) => item.id !== id));
         this.errorMessage.set(null);
       },
-      error: () => this.errorMessage.set('Failed to delete category.'),
+      error: (error: unknown) => this.errorMessage.set(error instanceof TodoApiError ? error.message : 'Failed to delete category.'),
     });
   }
 
@@ -115,13 +115,13 @@ export class SettingsShellComponent implements OnInit {
     const name = this.newTagName.trim();
     if (!name) return;
 
-    this.todoApi.createTag({ name, color: this.newTagColor }).subscribe({
+    this.todoApi.createTag({ name, color: this.newTagColor }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (created) => {
         this.tags.update((items) => [...items, created]);
         this.newTagName = '';
         this.errorMessage.set(null);
       },
-      error: () => this.errorMessage.set('Failed to create tag.'),
+      error: (error: unknown) => this.errorMessage.set(error instanceof TodoApiError ? error.message : 'Failed to create tag.'),
     });
   }
 
@@ -139,7 +139,7 @@ export class SettingsShellComponent implements OnInit {
     const name = this.editTagName.trim();
     if (!name) return;
 
-    this.todoApi.updateTag(id, { name, color: this.editTagColor }).subscribe({
+    this.todoApi.updateTag(id, { name, color: this.editTagColor }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (updated) => {
         this.tags.update((items) =>
           items.map((item) => (item.id === id ? updated : item))
@@ -147,17 +147,17 @@ export class SettingsShellComponent implements OnInit {
         this.editingTagId.set(null);
         this.errorMessage.set(null);
       },
-      error: () => this.errorMessage.set('Failed to update tag.'),
+      error: (error: unknown) => this.errorMessage.set(error instanceof TodoApiError ? error.message : 'Failed to update tag.'),
     });
   }
 
   deleteTag(id: number): void {
-    this.todoApi.deleteTag(id).subscribe({
+    this.todoApi.deleteTag(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.tags.update((items) => items.filter((item) => item.id !== id));
         this.errorMessage.set(null);
       },
-      error: () => this.errorMessage.set('Failed to delete tag.'),
+      error: (error: unknown) => this.errorMessage.set(error instanceof TodoApiError ? error.message : 'Failed to delete tag.'),
     });
   }
 }

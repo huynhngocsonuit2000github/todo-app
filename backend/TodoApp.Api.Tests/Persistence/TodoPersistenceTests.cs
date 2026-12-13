@@ -130,12 +130,14 @@ public sealed class TodoPersistenceTests : IDisposable
             Assert.Equal("Created under V1 schema", migrated[0].Description);
             Assert.False(migrated[0].IsCompleted);
             Assert.Equal(TodoPriority.Medium, migrated[0].Priority);
+            Assert.Null(migrated[0].CategoryId);
             Assert.NotNull(migrated[0].Deadline);
 
             Assert.Equal("Legacy completed task", migrated[1].Title);
             Assert.Equal("No deadline in V1", migrated[1].Description);
             Assert.True(migrated[1].IsCompleted);
             Assert.Equal(TodoPriority.Medium, migrated[1].Priority);
+            Assert.Null(migrated[1].CategoryId);
             Assert.Null(migrated[1].Deadline);
 
             v2Context.Todos.AddRange(

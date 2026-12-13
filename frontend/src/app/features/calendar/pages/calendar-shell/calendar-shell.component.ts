@@ -18,6 +18,8 @@ import {
   parseIso8601Utc,
 } from '../../../../core/models/todo.models';
 import type {
+  CategoryDto,
+  TagDto,
   TodoCompletionFilter,
   TodoDeadlineStatus,
   TodoItem,
@@ -68,6 +70,9 @@ export class CalendarShellComponent implements OnInit {
   readonly anchorDate = signal<Date>(startOfLocalDay(this.nowDate()));
   readonly selectedDate = signal<Date>(startOfLocalDay(this.nowDate()));
   readonly statusFilter = signal<TodoCompletionFilter>('all');
+
+  readonly categories = signal<readonly CategoryDto[]>([]);
+  readonly tags = signal<readonly TagDto[]>([]);
 
   readonly items = signal<readonly TodoItemDto[]>([]);
   readonly loading = signal<boolean>(true);
@@ -128,6 +133,14 @@ export class CalendarShellComponent implements OnInit {
       this.loadSubscription?.unsubscribe();
     });
     this.loadCalendarTodos();
+    this.todoApi.listCategories().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (categories) => this.categories.set(categories),
+      error: () => this.actionErrorMessage.set('Failed to load categories.'),
+    });
+    this.todoApi.listTags().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (tags) => this.tags.set(tags),
+      error: () => this.actionErrorMessage.set('Failed to load tags.'),
+    });
   }
 
   nowDate(): Date {

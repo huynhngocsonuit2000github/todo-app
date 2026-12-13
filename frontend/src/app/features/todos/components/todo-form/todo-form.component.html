@@ -141,12 +141,13 @@
     <select
       [id]="'todo-category-select-' + instanceId"
       class="field-input"
-      [value]="selectedCategoryId() ?? ''"
-      (change)="onCategoryChange($event)"
+      [ngModel]="selectedCategoryId()"
+      [ngModelOptions]="{ standalone: true }"
+      (ngModelChange)="selectedCategoryId.set($event)"
     >
-      <option value="">No category</option>
+      <option [ngValue]="null">No category</option>
       @for (category of categories; track category.id) {
-        <option [value]="category.id">{{ category.name }}</option>
+        <option [ngValue]="category.id">{{ category.name }}</option>
       }
     </select>
   </div>

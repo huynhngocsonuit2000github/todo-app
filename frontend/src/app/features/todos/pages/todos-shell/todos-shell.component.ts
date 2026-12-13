@@ -90,6 +90,7 @@ export class TodosShellComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (cats) => this.categories.set(cats),
+        error: () => this.actionErrorMessage.set('Failed to load categories.'),
       });
 
     this.todoApi
@@ -97,6 +98,7 @@ export class TodosShellComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (tags) => this.tags.set(tags),
+        error: () => this.actionErrorMessage.set('Failed to load tags.'),
       });
   }
 

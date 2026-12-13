@@ -169,8 +169,8 @@ internal sealed class TodoValidationProblemFilterAttribute : ActionFilterAttribu
 {
     public TodoValidationProblemFilterAttribute()
     {
-        // Run before ASP.NET Core's ModelStateInvalidFilter (Order = -2000).
-        Order = -3000;
+        // Handle the contract before the framework's unsupported-content-type and invalid-model filters.
+        Order = -4000;
     }
 
     public override void OnActionExecuting(ActionExecutingContext context)

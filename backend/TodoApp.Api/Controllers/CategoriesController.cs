@@ -130,8 +130,10 @@ public sealed class CategoriesController : ControllerBase
     {
         if (request is null)
         {
-            ModelState.AddModelError(string.Empty, "Request body is required.");
-            return ValidationProblem(ModelState);
+            return BadRequest(ApiValidationErrorResponse.Create(
+                new Dictionary<string, string[]> { [""] = ["Request body is required."] },
+                Request?.Path.Value,
+                HttpContext?.TraceIdentifier));
         }
 
         var category = await _dbContext.Categories
@@ -147,8 +149,10 @@ public sealed class CategoriesController : ControllerBase
 
         if (normalizedName.Length < TodoContractConstants.CategoryNameMinLength)
         {
-            ModelState.AddModelError(nameof(UpdateCategoryRequest.Name), "Name is required.");
-            return ValidationProblem(ModelState);
+            return BadRequest(ApiValidationErrorResponse.Create(
+                new Dictionary<string, string[]> { ["name"] = ["Name is required."] },
+                Request?.Path.Value,
+                HttpContext?.TraceIdentifier));
         }
 
         var duplicateExists = await _dbContext.Categories

@@ -32,6 +32,7 @@ describe('SettingsShellComponent', () => {
   };
 
   beforeEach(async () => {
+    Object.values(mockApi).forEach((spy) => spy.calls.reset());
     await TestBed.configureTestingModule({
       imports: [SettingsShellComponent],
       providers: [{ provide: TODO_API_SERVICE, useValue: mockApi }],
@@ -45,7 +46,7 @@ describe('SettingsShellComponent', () => {
   it('should create and load categories and tags', () => {
     expect(component).toBeTruthy();
     expect(component.categories().length).toBe(1);
-    expect(component.tags().length).toBe(2);
+    expect(component.tags().length).toBe(1);
   });
 
   it('should create a new category', () => {

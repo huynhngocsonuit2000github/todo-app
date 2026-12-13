@@ -10,6 +10,7 @@ namespace TodoApp.Api.Controllers;
 /// Handles creation of new Todo items (<c>POST /api/todos</c>).
 /// </summary>
 [ApiController]
+[TodoValidationProblemFilter]
 [Route(TodoApiRoutes.Todos)]
 public sealed class CreateTodoController : ControllerBase
 {

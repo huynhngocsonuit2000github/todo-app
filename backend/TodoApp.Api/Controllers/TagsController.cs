@@ -130,8 +130,10 @@ public sealed class TagsController : ControllerBase
     {
         if (request is null)
         {
-            ModelState.AddModelError(string.Empty, "Request body is required.");
-            return ValidationProblem(ModelState);
+            return BadRequest(ApiValidationErrorResponse.Create(
+                new Dictionary<string, string[]> { [""] = ["Request body is required."] },
+                Request?.Path.Value,
+                HttpContext?.TraceIdentifier));
         }
 
         var tag = await _dbContext.Tags
@@ -147,8 +149,10 @@ public sealed class TagsController : ControllerBase
 
         if (normalizedName.Length < TodoContractConstants.TagNameMinLength)
         {
-            ModelState.AddModelError(nameof(UpdateTagRequest.Name), "Name is required.");
-            return ValidationProblem(ModelState);
+            return BadRequest(ApiValidationErrorResponse.Create(
+                new Dictionary<string, string[]> { ["name"] = ["Name is required."] },
+                Request?.Path.Value,
+                HttpContext?.TraceIdentifier));
         }
 
         var duplicateExists = await _dbContext.Tags

@@ -19,12 +19,12 @@ public static class PersistenceExtensions
         ArgumentNullException.ThrowIfNull(configuration);
 
         var persistenceSection = configuration.GetSection(PersistenceOptions.SectionName);
-        var configuredConnectionString = configuration.GetConnectionString(PersistenceOptions.ConnectionStringName);
 
         services.AddOptions<PersistenceOptions>()
             .Bind(persistenceSection)
             .PostConfigure(options =>
             {
+                var configuredConnectionString = configuration.GetConnectionString(PersistenceOptions.ConnectionStringName);
                 if (!string.IsNullOrWhiteSpace(configuredConnectionString))
                 {
                     options.ConnectionString = configuredConnectionString.Trim();
@@ -35,16 +35,9 @@ public static class PersistenceExtensions
                 }
             });
 
-        var resolvedOptions = persistenceSection.Get<PersistenceOptions>() ?? new PersistenceOptions();
-        var connectionString = !string.IsNullOrWhiteSpace(configuredConnectionString)
-            ? configuredConnectionString.Trim()
-            : !string.IsNullOrWhiteSpace(resolvedOptions.ConnectionString)
-                ? resolvedOptions.ConnectionString.Trim()
-                : PersistenceOptions.DefaultConnectionString;
-
-        services.AddDbContext<TodoDbContext>(options =>
+        services.AddDbContext<TodoDbContext>((provider, options) =>
             options.UseSqlite(
-                connectionString,
+                provider.GetRequiredService<IOptions<PersistenceOptions>>().Value.ConnectionString.Trim(),
                 sqliteOptions => sqliteOptions.MigrationsAssembly(typeof(TodoDbContext).Assembly.GetName().Name)));
 
         return services;

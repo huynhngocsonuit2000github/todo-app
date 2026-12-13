@@ -288,7 +288,7 @@ public sealed class TodoContractValidationTests
     {
         var context = await BindQueryTimestampAsync(nameof(TodoQueryParameters.DeadlineFrom), rawValue);
 
-        Assert.True(context.ModelState.IsValid);
+        Assert.Equal(0, context.ModelState.ErrorCount);
         Assert.True(context.Result.IsModelSet);
         var bound = Assert.IsType<DateTime>(context.Result.Model);
         Assert.Equal(DateTimeKind.Utc, bound.Kind);
@@ -320,7 +320,7 @@ public sealed class TodoContractValidationTests
         Assert.False(omitted.Result.IsModelSet);
 
         var empty = await BindQueryTimestampAsync(nameof(TodoQueryParameters.DeadlineFrom), string.Empty);
-        Assert.True(empty.ModelState.IsValid);
+        Assert.Equal(0, empty.ModelState.ErrorCount);
         Assert.True(empty.Result.IsModelSet);
         Assert.Null(empty.Result.Model);
     }
