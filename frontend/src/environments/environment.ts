@@ -7,5 +7,5 @@ export interface AppEnvironment {
 export const environment: AppEnvironment = {
   production: false,
   apiBaseUrl: '',
-  useMockApi: true,
+  useMockApi: false,
 };
