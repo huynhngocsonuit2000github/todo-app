@@ -13,6 +13,11 @@ public interface ITodoReadService
     Task<TodoListResponse> GetAllAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Retrieves persisted todo items matching the specified query parameters.
+    /// </summary>
+    Task<TodoListResponse> GetAllAsync(TodoQueryParameters query, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Retrieves a single persisted todo item by its identifier, or <see langword="null"/> if not found.
     /// </summary>
     Task<TodoItemDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
