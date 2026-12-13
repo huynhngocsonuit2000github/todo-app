@@ -1,0 +1,121 @@
+using TodoApp.Api.Contracts;
+using Xunit;
+
+namespace TodoApp.Api.Tests.Contracts;
+
+/// <summary>
+/// Cross-artifact contract tests ensuring OpenAPI, Markdown documentation, TypeScript types,
+/// and C# contract definitions remain aligned.
+/// </summary>
+public sealed class ContractSpecificationAlignmentTests
+{
+    private static string FindRepositoryRoot()
+    {
+        var current = new DirectoryInfo(AppContext.BaseDirectory);
+        while (current is not null)
+        {
+            if (File.Exists(Path.Combine(current.FullName, "TodoApp.sln")))
+            {
+                return current.FullName;
+            }
+
+            current = current.Parent;
+        }
+
+        throw new InvalidOperationException("Could not locate repository root containing TodoApp.sln.");
+    }
+
+    [Fact]
+    public void SharedContractArtifacts_Exist()
+    {
+        var root = FindRepositoryRoot();
+
+        Assert.True(File.Exists(Path.Combine(root, "contracts", "openapi.yaml")));
+        Assert.True(File.Exists(Path.Combine(root, "contracts", "README.md")));
+        Assert.True(File.Exists(Path.Combine(root, "contracts", "todo-api.types.ts")));
+    }
+
+    [Fact]
+    public void OpenApiSpecification_DocumentsAllApprovedEndpointsSchemasAndErrors()
+    {
+        var root = FindRepositoryRoot();
+        var openApi = File.ReadAllText(Path.Combine(root, "contracts", "openapi.yaml"));
+
+        var requiredTokens = new[]
+        {
+            "openapi: 3.0.3",
+            "/health:",
+            "/api/health:",
+            "/api/todos:",
+            "/api/todos/statistics:",
+            "/api/todos/{id}:",
+            "/api/todos/{id}/completion:",
+            "HealthStatusResponse:",
+            "TodoItemDto:",
+            "CreateTodoRequest:",
+            "UpdateTodoRequest:",
+            "UpdateTodoCompletionRequest:",
+            "TodoListResponse:",
+            "TodoStatisticsDto:",
+            "TodoCompletionFilter:",
+            "TodoDeadlineFilter:",
+            "TodoDeadlineStatus:",
+            "TodoSortField:",
+            "SortDirection:",
+            "ApiErrorResponse:",
+            "ApiValidationErrorResponse:",
+            ApiErrorCodes.ValidationError,
+            ApiErrorCodes.InvalidRequest,
+            ApiErrorCodes.TodoNotFound,
+            ApiErrorCodes.UnsupportedMediaType,
+            ApiErrorCodes.InternalServerError,
+            ApiErrorTypes.ValidationFailed,
+            ApiErrorTypes.NotFound
+        };
+
+        foreach (var token in requiredTokens)
+        {
+            Assert.Contains(token, openApi);
+        }
+
+        Assert.DoesNotContain("securitySchemes:", openApi);
+    }
+
+    [Fact]
+    public void TypeScriptContracts_MirrorBackendRoutesLimitsAndErrorCodes()
+    {
+        var root = FindRepositoryRoot();
+        var tsContracts = File.ReadAllText(Path.Combine(root, "contracts", "todo-api.types.ts"));
+
+        var requiredTokens = new[]
+        {
+            TodoApiRoutes.HealthPlain,
+            TodoApiRoutes.Health,
+            TodoApiRoutes.Todos,
+            TodoApiRoutes.Statistics,
+            $"titleMaxLength: {TodoContractConstants.TitleMaxLength}",
+            $"descriptionMaxLength: {TodoContractConstants.DescriptionMaxLength}",
+            $"searchMaxLength: {TodoContractConstants.SearchMaxLength}",
+            ApiErrorCodes.ValidationError,
+            ApiErrorCodes.InvalidRequest,
+            ApiErrorCodes.TodoNotFound,
+            ApiErrorCodes.UnsupportedMediaType,
+            ApiErrorCodes.InternalServerError,
+            "export interface TodoItemDto",
+            "export interface CreateTodoRequest",
+            "export interface UpdateTodoRequest",
+            "export interface UpdateTodoCompletionRequest",
+            "export interface TodoQueryParameters",
+            "export interface TodoListResponse",
+            "export interface TodoStatisticsDto",
+            "export interface ApiErrorResponse",
+            "export interface ApiValidationErrorResponse",
+            "export function computeTodoDeadlineStatus"
+        };
+
+        foreach (var token in requiredTokens)
+        {
+            Assert.Contains(token, tsContracts);
+        }
+    }
+}
