@@ -55,4 +55,21 @@ describe('SettingsShellComponent', () => {
     expect(mockApi.createCategory).toHaveBeenCalledWith({ name: 'Personal', color: '#10b981' });
     expect(component.categories().length).toBe(2);
   });
+
+  it('creates and deletes a tag', () => {
+    const fixture = TestBed.createComponent(SettingsShellComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    component.newTagName = 'Urgent';
+    component.newTagColor = '#ef4444';
+    component.createTag();
+
+    expect(mockApi.createTag).toHaveBeenCalledWith({ name: 'Urgent', color: '#ef4444' });
+    expect(component.tags().length).toBe(1);
+
+    component.deleteTag(1);
+    expect(mockApi.deleteTag).toHaveBeenCalledWith(1);
+    expect(component.tags().length).toBe(0);
+  });
 });

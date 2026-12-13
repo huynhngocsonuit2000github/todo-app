@@ -56,7 +56,7 @@
               @for (tag of item.tags ?? []; track tag.id) {
                 <span
                   class="label-badge label-badge--tag"
-                  [style.background-color]="tag.color + '20'"
+                  [style.background-color]="tag.color.startsWith('#') && tag.color.length === 7 ? tag.color + '20' : 'transparent'"
                   [style.border-color]="tag.color"
                   [style.color]="tag.color"
                 >

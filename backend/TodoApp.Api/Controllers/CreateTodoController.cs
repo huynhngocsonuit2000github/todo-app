@@ -63,7 +63,7 @@ public sealed class CreateTodoController : ControllerBase
 
         if (!ModelState.IsValid)
         {
-            return ValidationProblem(ModelState);
+            return BadRequest(CreateValidationErrorFromModelState());
         }
 
         if (request.CategoryId.HasValue)
@@ -72,10 +72,13 @@ public sealed class CreateTodoController : ControllerBase
                 .AnyAsync(c => c.Id == request.CategoryId.Value, cancellationToken);
             if (!categoryExists)
             {
-                ModelState.AddModelError(
-                    nameof(request.CategoryId),
-                    $"Category {request.CategoryId.Value} was not found.");
-                return ValidationProblem(ModelState);
+                return BadRequest(ApiValidationErrorResponse.Create(
+                    new Dictionary<string, string[]>
+                    {
+                        ["categoryId"] = [$"Category {request.CategoryId.Value} was not found."]
+                    },
+                    Request?.Path.Value,
+                    HttpContext?.TraceIdentifier));
             }
         }
 
@@ -96,11 +99,34 @@ public sealed class CreateTodoController : ControllerBase
 
         if (request.TagIds is { Count: > 0 })
         {
+            if (request.TagIds.Any(id => id < TodoContractConstants.MinId))
+            {
+                return BadRequest(ApiValidationErrorResponse.Create(
+                    new Dictionary<string, string[]>
+                    {
+                        ["tagIds"] = ["All tagIds must be positive integers."]
+                    },
+                    Request?.Path.Value,
+                    HttpContext?.TraceIdentifier));
+            }
+
             var distinctTagIds = request.TagIds.Distinct().ToList();
             var existingTagIds = await _dbContext.Tags
                 .Where(tag => distinctTagIds.Contains(tag.Id))
                 .Select(tag => tag.Id)
                 .ToListAsync(cancellationToken);
+
+            if (existingTagIds.Count != distinctTagIds.Count)
+            {
+                var missingIds = distinctTagIds.Except(existingTagIds);
+                return BadRequest(ApiValidationErrorResponse.Create(
+                    new Dictionary<string, string[]>
+                    {
+                        ["tagIds"] = [$"Tag(s) not found: {string.Join(", ", missingIds)}."]
+                    },
+                    Request?.Path.Value,
+                    HttpContext?.TraceIdentifier));
+            }
 
             foreach (var tagId in existingTagIds)
             {
@@ -140,5 +166,21 @@ public sealed class CreateTodoController : ControllerBase
             Tags: tags);
 
         return Created(TodoApiRoutes.TodoById(todo.Id), response);
+    }
+
+    private ApiValidationErrorResponse CreateValidationErrorFromModelState()
+    {
+        var errors = ModelState
+            .Where(entry => entry.Value?.Errors.Count > 0)
+            .ToDictionary(
+                entry => string.IsNullOrEmpty(entry.Key)
+                    ? string.Empty
+                    : char.ToLowerInvariant(entry.Key[0]) + entry.Key[1..],
+                entry => entry.Value!.Errors.Select(e => e.ErrorMessage).ToArray());
+
+        return ApiValidationErrorResponse.Create(
+            errors,
+            Request?.Path.Value,
+            HttpContext?.TraceIdentifier);
     }
 }

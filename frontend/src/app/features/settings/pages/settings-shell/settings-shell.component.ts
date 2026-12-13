@@ -1,6 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { forkJoin } from 'rxjs';
 
 import { CategoryDto, TagDto } from '../../../../core/models/todo.models';
 import { TODO_API_SERVICE } from '../../../../core/services/todo-api.token';
@@ -14,6 +16,7 @@ import { TODO_API_SERVICE } from '../../../../core/services/todo-api.token';
 })
 export class SettingsShellComponent implements OnInit {
   private readonly todoApi = inject(TODO_API_SERVICE);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly categories = signal<CategoryDto[]>([]);
   readonly tags = signal<TagDto[]>([]);
@@ -40,21 +43,22 @@ export class SettingsShellComponent implements OnInit {
     this.loading.set(true);
     this.errorMessage.set(null);
 
-    this.todoApi.listCategories().subscribe({
-      next: (cats) => {
-        this.categories.set(cats);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.errorMessage.set('Failed to load categories.');
-        this.loading.set(false);
-      },
-    });
-
-    this.todoApi.listTags().subscribe({
-      next: (tags) => this.tags.set(tags),
-      error: () => this.errorMessage.set('Failed to load tags.'),
-    });
+    forkJoin({
+      categories: this.todoApi.listCategories(),
+      tags: this.todoApi.listTags(),
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ categories, tags }) => {
+          this.categories.set(categories);
+          this.tags.set(tags);
+          this.loading.set(false);
+        },
+        error: () => {
+          this.errorMessage.set('Failed to load categories and tags.');
+          this.loading.set(false);
+        },
+      });
   }
 
   createCategory(): void {

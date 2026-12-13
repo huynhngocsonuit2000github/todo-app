@@ -37,6 +37,9 @@ export const API_ERROR_CODES = {
   invalidRequest: 'INVALID_REQUEST',
   todoNotFound: 'TODO_NOT_FOUND',
   subtaskNotFound: 'SUBTASK_NOT_FOUND',
+  categoryNotFound: 'CATEGORY_NOT_FOUND',
+  tagNotFound: 'TAG_NOT_FOUND',
+  conflict: 'CONFLICT',
   unsupportedMediaType: 'UNSUPPORTED_MEDIA_TYPE',
   internalServerError: 'INTERNAL_SERVER_ERROR',
 } as const;
@@ -47,6 +50,7 @@ export const API_ERROR_TYPES = {
   validationFailed: 'https://todo-app.contracts/errors/validation-failed',
   invalidRequest: 'https://todo-app.contracts/errors/invalid-request',
   notFound: 'https://todo-app.contracts/errors/not-found',
+  conflict: 'https://todo-app.contracts/errors/conflict',
   unsupportedMediaType: 'https://todo-app.contracts/errors/unsupported-media-type',
   internalServerError: 'https://todo-app.contracts/errors/internal-server-error',
 } as const;

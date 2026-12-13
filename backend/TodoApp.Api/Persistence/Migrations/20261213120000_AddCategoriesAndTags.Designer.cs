@@ -12,7 +12,7 @@ using TodoApp.Api.Persistence;
 namespace TodoApp.Api.Persistence.Migrations
 {
     [DbContext(typeof(TodoDbContext))]
-    [Migration("20261213120500_AddCategoriesAndTags")]
+    [Migration("20261213120000_AddCategoriesAndTags")]
     partial class AddCategoriesAndTags
     {
         /// <inheritdoc />
@@ -43,6 +43,30 @@ namespace TodoApp.Api.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Categories", (string)null);
+                });
+
+            modelBuilder.Entity("TodoApp.Api.Entities.Subtask", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsCompleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TodoId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TodoId");
+
+                    b.ToTable("Subtasks");
                 });
 
             modelBuilder.Entity("TodoApp.Api.Entities.Tag", b =>
@@ -115,6 +139,17 @@ namespace TodoApp.Api.Persistence.Migrations
                     b.ToTable("Todos", (string)null);
                 });
 
+            modelBuilder.Entity("TodoApp.Api.Entities.Subtask", b =>
+                {
+                    b.HasOne("TodoApp.Api.Entities.Todo", "Todo")
+                        .WithMany("Subtasks")
+                        .HasForeignKey("TodoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Todo");
+                });
+
             modelBuilder.Entity("TodoApp.Api.Entities.TodoTag", b =>
                 {
                     b.Property<int>("TodoId")
@@ -138,6 +173,17 @@ namespace TodoApp.Api.Persistence.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("TodoApp.Api.Entities.Subtask", b =>
+                {
+                    b.HasOne("TodoApp.Api.Entities.Todo", "Todo")
+                        .WithMany("Subtasks")
+                        .HasForeignKey("TodoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Todo");
                 });
 
             modelBuilder.Entity("TodoApp.Api.Entities.TodoTag", b =>
@@ -171,6 +217,8 @@ namespace TodoApp.Api.Persistence.Migrations
 
             modelBuilder.Entity("TodoApp.Api.Entities.Todo", b =>
                 {
+                    b.Navigation("Subtasks");
+
                     b.Navigation("TodoTags");
                 });
 #pragma warning restore 612, 618

@@ -195,7 +195,7 @@ function optionalDeadlineValidator(
 })
 export class TodoFormComponent implements OnChanges {
   private readonly fb = inject(FormBuilder);
-  private readonly instanceId = ++nextFormInstanceId;
+  readonly instanceId = ++nextFormInstanceId;
 
   @Input() todo: TodoFormEditableItem | null = null;
   @Input() categories: readonly CategoryDto[] = [];
@@ -346,6 +346,7 @@ export class TodoFormComponent implements OnChanges {
   onCategoryChange(event: Event): void {
     const raw = (event.target as HTMLSelectElement).value;
     this.selectedCategoryId.set(raw ? Number(raw) : null);
+    this.form.markAsDirty();
   }
 
   toggleTag(tagId: number): void {
@@ -354,6 +355,7 @@ export class TodoFormComponent implements OnChanges {
         ? current.filter((id) => id !== tagId)
         : [...current, tagId]
     );
+    this.form.markAsDirty();
   }
 
   clearDeadline(): void {

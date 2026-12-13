@@ -12,8 +12,8 @@ This directory defines the canonical REST API specification shared between the A
 
 ## Scope Boundaries
 
-- **Included**: Todo CRUD, priority management (`low`, `medium`, `high`), completion toggle/update, optional deadlines, search, status/priority/deadline filtering, sorting, aggregate statistics, and health probes.
-- **Explicitly Out of Scope**: Authentication/authorization, multi-user accounts, categories/tags, and reminder notifications.
+- **Included**: Todo CRUD, categories and tags management, subtasks, priority management (`low`, `medium`, `high`), completion toggle/update, optional deadlines, search, status/priority/deadline/category/tag filtering, sorting, aggregate statistics, and health probes.
+- **Explicitly Out of Scope**: Authentication/authorization, multi-user accounts, and reminder notifications.
 
 ---
 

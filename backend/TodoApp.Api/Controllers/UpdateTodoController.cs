@@ -66,10 +66,13 @@ public sealed class UpdateTodoController : ControllerBase
                 .AnyAsync(c => c.Id == request.CategoryId.Value, cancellationToken);
             if (!categoryExists)
             {
-                ModelState.AddModelError(
-                    nameof(request.CategoryId),
-                    $"Category {request.CategoryId.Value} was not found.");
-                return ValidationProblem(ModelState);
+                return BadRequest(ApiValidationErrorResponse.Create(
+                    new Dictionary<string, string[]>
+                    {
+                        ["categoryId"] = [$"Category {request.CategoryId.Value} was not found."]
+                    },
+                    Request?.Path.Value,
+                    HttpContext?.TraceIdentifier));
             }
         }
 
@@ -87,11 +90,34 @@ public sealed class UpdateTodoController : ControllerBase
 
         if (request.TagIds is not null)
         {
+            if (request.TagIds.Any(id => id < TodoContractConstants.MinId))
+            {
+                return BadRequest(ApiValidationErrorResponse.Create(
+                    new Dictionary<string, string[]>
+                    {
+                        ["tagIds"] = ["All tagIds must be positive integers."]
+                    },
+                    Request?.Path.Value,
+                    HttpContext?.TraceIdentifier));
+            }
+
             var distinctTagIds = request.TagIds.Distinct().ToHashSet();
             var existingTagIds = await _dbContext.Tags
                 .Where(tag => distinctTagIds.Contains(tag.Id))
                 .Select(tag => tag.Id)
                 .ToListAsync(cancellationToken);
+
+            if (existingTagIds.Count != distinctTagIds.Count)
+            {
+                var missingIds = distinctTagIds.Except(existingTagIds);
+                return BadRequest(ApiValidationErrorResponse.Create(
+                    new Dictionary<string, string[]>
+                    {
+                        ["tagIds"] = [$"Tag(s) not found: {string.Join(", ", missingIds)}."]
+                    },
+                    Request?.Path.Value,
+                    HttpContext?.TraceIdentifier));
+            }
 
             todo.TodoTags.Clear();
             foreach (var tagId in existingTagIds)
