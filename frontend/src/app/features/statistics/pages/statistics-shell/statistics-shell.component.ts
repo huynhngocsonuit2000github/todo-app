@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import type { TodoStatisticsDto } from '../../../core/models/todo.models';
-import { TODO_API_SERVICE } from '../../../core/services/todo-api.token';
+import type { TodoStatisticsDto } from '../../../../core/models/todo.models';
+import { TODO_API_SERVICE } from '../../../../core/services/todo-api.token';
 import { TodoStatisticsPanelComponent } from '../../components/todo-statistics-panel/todo-statistics-panel.component';
 
 @Component({

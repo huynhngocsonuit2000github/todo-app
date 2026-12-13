@@ -5,6 +5,8 @@ import { Router, provideRouter } from '@angular/router';
 import { AppComponent } from './app.component';
 import { routes } from './app.routes';
 import { THEME_STORAGE_KEY, ThemeService } from './core/services/theme.service';
+import { TODO_API_SERVICE } from './core/services/todo-api.token';
+import { TodoMockService } from './core/services/todo-mock.service';
 
 describe('AppComponent', () => {
   beforeEach(async () => {
@@ -12,7 +14,10 @@ describe('AppComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideRouter(routes)],
+      providers: [
+        provideRouter(routes),
+        { provide: TODO_API_SERVICE, useExisting: TodoMockService },
+      ],
     }).compileComponents();
   });
 
@@ -103,7 +108,10 @@ describe('AppComponent', () => {
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideRouter(routes)],
+      providers: [
+        provideRouter(routes),
+        { provide: TODO_API_SERVICE, useExisting: TodoMockService },
+      ],
     }).compileComponents();
 
     const darkDoc = TestBed.inject(DOCUMENT);
@@ -126,7 +134,10 @@ describe('AppComponent', () => {
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideRouter(routes)],
+      providers: [
+        provideRouter(routes),
+        { provide: TODO_API_SERVICE, useExisting: TodoMockService },
+      ],
     }).compileComponents();
 
     const lightDoc = TestBed.inject(DOCUMENT);

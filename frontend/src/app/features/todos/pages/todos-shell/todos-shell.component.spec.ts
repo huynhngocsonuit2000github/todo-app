@@ -26,6 +26,10 @@ describe('TodosShellComponent', () => {
           provide: TODO_MOCK_CLOCK,
           useValue: () => new Date(fixedNow.getTime()),
         },
+        {
+          provide: TODO_API_SERVICE,
+          useExisting: TodoMockService,
+        },
       ],
     }).compileComponents();
 
