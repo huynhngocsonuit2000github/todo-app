@@ -1,0 +1,83 @@
+<div class="app-shell">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="app-header">
+    <div class="shell-container header-inner">
+      <div class="brand-group">
+        <a class="brand-link" routerLink="/todos" (click)="closeMobileMenu()">
+          <span class="brand-mark" aria-hidden="true">✓</span>
+          <span class="brand-text">
+            <span class="brand-title">TodoApp</span>
+            <span class="brand-subtitle">Task &amp; Deadline Workspace</span>
+          </span>
+        </a>
+      </div>
+
+      <nav class="desktop-nav" aria-label="Primary navigation">
+        @for (item of navItems; track item.route) {
+          <a
+            class="nav-link"
+            [routerLink]="item.route"
+            routerLinkActive="nav-link-active"
+            [routerLinkActiveOptions]="{ exact: false }"
+          >
+            {{ item.label }}
+          </a>
+        }
+      </nav>
+
+      <div class="header-actions">
+        <button
+          type="button"
+          class="theme-toggle"
+          (click)="toggleTheme()"
+          [attr.aria-pressed]="themeService.isDark()"
+          [attr.aria-label]="themeService.isDark() ? 'Switch to light theme' : 'Switch to dark theme'"
+        >
+          <span aria-hidden="true">{{ themeService.isDark() ? '☀' : '☾' }}</span>
+          <span class="theme-label">{{ themeService.isDark() ? 'Light' : 'Dark' }}</span>
+        </button>
+
+        <button
+          type="button"
+          class="menu-toggle"
+          (click)="toggleMobileMenu()"
+          [attr.aria-expanded]="mobileMenuOpen()"
+          aria-controls="mobile-navigation"
+          aria-label="Toggle navigation menu"
+        >
+          <span class="menu-icon" aria-hidden="true">{{ mobileMenuOpen() ? '✕' : '☰' }}</span>
+        </button>
+      </div>
+    </div>
+
+    @if (mobileMenuOpen()) {
+      <nav id="mobile-navigation" class="mobile-nav shell-container" aria-label="Mobile navigation">
+        @for (item of navItems; track item.route) {
+          <a
+            class="mobile-nav-link"
+            [routerLink]="item.route"
+            routerLinkActive="mobile-nav-link-active"
+            (click)="closeMobileMenu()"
+          >
+            <span class="mobile-nav-label">{{ item.label }}</span>
+            <span class="mobile-nav-description">{{ item.description }}</span>
+          </a>
+        }
+      </nav>
+    }
+  </header>
+
+  <main id="main-content" class="app-main" tabindex="-1">
+    <div class="shell-container">
+      <router-outlet />
+    </div>
+  </main>
+
+  <footer class="app-footer">
+    <div class="shell-container footer-inner">
+      <span>TodoApp Angular Shell</span>
+      <span class="footer-meta">Theme: {{ themeService.theme() }}</span>
+    </div>
+  </footer>
+</div>
