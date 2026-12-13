@@ -13,4 +13,3 @@ compose.yaml
 **/*.db-shm
 **/*.db-wal
 backend/TodoApp.Api.Tests
-contracts
