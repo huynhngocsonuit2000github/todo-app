@@ -17,6 +17,30 @@ namespace TodoApp.Api.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "8.0.0");
 
+            modelBuilder.Entity("TodoApp.Api.Entities.Subtask", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsCompleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TodoId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TodoId");
+
+                    b.ToTable("Subtasks");
+                });
+
             modelBuilder.Entity("TodoApp.Api.Entities.Todo", b =>
                 {
                     b.Property<int>("Id")
@@ -51,6 +75,22 @@ namespace TodoApp.Api.Persistence.Migrations
                     b.HasIndex("IsCompleted");
 
                     b.ToTable("Todos");
+                });
+
+            modelBuilder.Entity("TodoApp.Api.Entities.Subtask", b =>
+                {
+                    b.HasOne("TodoApp.Api.Entities.Todo", "Todo")
+                        .WithMany("Subtasks")
+                        .HasForeignKey("TodoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Todo");
+                });
+
+            modelBuilder.Entity("TodoApp.Api.Entities.Todo", b =>
+                {
+                    b.Navigation("Subtasks");
                 });
 #pragma warning restore 612, 618
         }

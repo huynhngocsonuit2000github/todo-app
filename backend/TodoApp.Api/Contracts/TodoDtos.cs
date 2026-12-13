@@ -85,3 +85,59 @@ public sealed record TodoStatisticsDto(
     int NoDeadlineCount,
     double CompletionRate,
     DateTime ComputedAtUtc);
+
+/// <summary>
+/// Canonical representation of a Subtask item returned by the REST API.
+/// </summary>
+public sealed record SubtaskItemDto(
+    int Id,
+    int TodoId,
+    string Title,
+    bool IsCompleted);
+
+/// <summary>
+/// Request payload for creating a new Subtask item (<c>POST /api/todos/{todoId}/subtasks</c>).
+/// </summary>
+public sealed record CreateSubtaskRequest
+{
+    [Required(AllowEmptyStrings = false, ErrorMessage = "Title is required.")]
+    [StringLength(
+        TodoContractConstants.TitleMaxLength,
+        MinimumLength = TodoContractConstants.TitleMinLength,
+        ErrorMessage = "Title must be between 1 and 200 characters.")]
+    public string Title { get; init; } = string.Empty;
+}
+
+/// <summary>
+/// Request payload for updating an existing Subtask item (<c>PUT /api/todos/{todoId}/subtasks/{subtaskId}</c>).
+/// </summary>
+public sealed record UpdateSubtaskRequest
+{
+    [Required(AllowEmptyStrings = false, ErrorMessage = "Title is required.")]
+    [StringLength(
+        TodoContractConstants.TitleMaxLength,
+        MinimumLength = TodoContractConstants.TitleMinLength,
+        ErrorMessage = "Title must be between 1 and 200 characters.")]
+    public string Title { get; init; } = string.Empty;
+
+    [Required(ErrorMessage = "IsCompleted is required.")]
+    public bool? IsCompleted { get; init; }
+}
+
+/// <summary>
+/// Request payload for updating a Subtask item's completion state (<c>PATCH /api/todos/{todoId}/subtasks/{subtaskId}/completion</c>).
+/// </summary>
+public sealed record UpdateSubtaskCompletionRequest
+{
+    [Required(ErrorMessage = "IsCompleted is required.")]
+    public bool? IsCompleted { get; init; }
+}
+
+/// <summary>
+/// Response envelope returned by <c>GET /api/todos/{todoId}/subtasks</c>.
+/// </summary>
+public sealed record SubtaskListResponse(
+    IReadOnlyList<SubtaskItemDto> Items,
+    int TotalCount,
+    int CompletedCount,
+    int CompletionPercentage);

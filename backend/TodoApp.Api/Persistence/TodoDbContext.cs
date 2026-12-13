@@ -15,6 +15,8 @@ public class TodoDbContext : DbContext
 
     public DbSet<Todo> Todos => Set<Todo>();
 
+    public DbSet<Subtask> Subtasks => Set<Subtask>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

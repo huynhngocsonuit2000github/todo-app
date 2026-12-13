@@ -16,4 +16,6 @@ public class Todo
     public DateTime CreatedAt { get; set; }
 
     public DateTime? Deadline { get; set; }
+
+    public ICollection<Subtask> Subtasks { get; set; } = new List<Subtask>();
 }

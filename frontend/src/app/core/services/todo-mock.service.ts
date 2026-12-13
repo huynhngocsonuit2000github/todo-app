@@ -2,8 +2,11 @@ import { InjectionToken, Injectable, inject, signal } from '@angular/core';
 import { Observable, defer, of, throwError } from 'rxjs';
 
 import {
+  CreateSubtaskRequest,
   CreateTodoRequest,
   HealthStatusResponse,
+  SubtaskItemDto,
+  SubtaskListResponse,
   TODO_API_ROUTES,
   TodoApiError,
   TodoApiService,
@@ -12,6 +15,8 @@ import {
   TodoQueryParameters,
   TodoSortField,
   TodoStatisticsDto,
+  UpdateSubtaskCompletionRequest,
+  UpdateSubtaskRequest,
   UpdateTodoCompletionRequest,
   UpdateTodoRequest,
   computeTodoCompletionRate,
@@ -115,7 +120,9 @@ export function createDefaultTodoSeed(nowUtc: Date = new Date()): TodoItemDto[] 
 export class TodoMockService implements TodoApiService {
   private readonly clock = inject(TODO_MOCK_CLOCK);
   private readonly itemsSignal = signal<TodoItemDto[]>([]);
+  private readonly subtasksSignal = signal<SubtaskItemDto[]>([]);
   private nextId = 1;
+  private nextSubtaskId = 1;
 
   /** Readonly reactive snapshot of stored Todo DTOs. */
   readonly todos = this.itemsSignal.asReadonly();
@@ -394,6 +401,133 @@ export class TodoMockService implements TodoApiService {
       }
 
       this.itemsSignal.update((items) => items.filter((item) => item.id !== id));
+      this.subtasksSignal.update((subtasks) => subtasks.filter((s) => s.todoId !== id));
+      return of(undefined);
+    });
+  }
+
+  getSubtasks(todoId: number): Observable<SubtaskListResponse> {
+    return defer(() => {
+      const exists = this.itemsSignal().some((item) => item.id === todoId);
+      if (!exists) {
+        return throwError(
+          () =>
+            new TodoApiError(
+              createTodoNotFoundErrorResponse(todoId, TODO_API_ROUTES.subtasks(todoId))
+            )
+        );
+      }
+
+      const items = this.subtasksSignal()
+        .filter((s) => s.todoId === todoId)
+        .map((s) => ({ ...s }));
+      const totalCount = items.length;
+      const completedCount = items.filter((s) => s.isCompleted).length;
+      const completionPercentage =
+        totalCount === 0 ? 0 : Math.round((completedCount * 100) / totalCount);
+
+      return of({ items, totalCount, completedCount, completionPercentage });
+    });
+  }
+
+  createSubtask(
+    todoId: number,
+    request: CreateSubtaskRequest
+  ): Observable<SubtaskItemDto> {
+    return defer(() => {
+      const exists = this.itemsSignal().some((item) => item.id === todoId);
+      if (!exists) {
+        return throwError(
+          () =>
+            new TodoApiError(
+              createTodoNotFoundErrorResponse(todoId, TODO_API_ROUTES.subtasks(todoId))
+            )
+        );
+      }
+
+      const created: SubtaskItemDto = {
+        id: this.nextSubtaskId++,
+        todoId,
+        title: request.title.trim(),
+        isCompleted: false,
+      };
+      this.subtasksSignal.update((subtasks) => [...subtasks, created]);
+      return of({ ...created });
+    });
+  }
+
+  updateSubtask(
+    todoId: number,
+    subtaskId: number,
+    request: UpdateSubtaskRequest
+  ): Observable<SubtaskItemDto> {
+    return defer(() => {
+      const current = this.subtasksSignal();
+      const index = current.findIndex(
+        (s) => s.id === subtaskId && s.todoId === todoId
+      );
+      if (index === -1) {
+        return throwError(
+          () =>
+            new TodoApiError(
+              createTodoNotFoundErrorResponse(
+                todoId,
+                TODO_API_ROUTES.subtaskById(todoId, subtaskId)
+              )
+            )
+        );
+      }
+
+      const updated: SubtaskItemDto = {
+        ...current[index],
+        title: request.title.trim(),
+        isCompleted: request.isCompleted,
+      };
+      this.subtasksSignal.update((subtasks) =>
+        subtasks.map((s, i) => (i === index ? updated : s))
+      );
+      return of({ ...updated });
+    });
+  }
+
+  updateSubtaskCompletion(
+    todoId: number,
+    subtaskId: number,
+    request: UpdateSubtaskCompletionRequest
+  ): Observable<SubtaskItemDto> {
+    return defer(() => {
+      const current = this.subtasksSignal();
+      const index = current.findIndex(
+        (s) => s.id === subtaskId && s.todoId === todoId
+      );
+      if (index === -1) {
+        return throwError(
+          () =>
+            new TodoApiError(
+              createTodoNotFoundErrorResponse(
+                todoId,
+                TODO_API_ROUTES.subtaskCompletion(todoId, subtaskId)
+              )
+            )
+        );
+      }
+
+      const updated: SubtaskItemDto = {
+        ...current[index],
+        isCompleted: request.isCompleted,
+      };
+      this.subtasksSignal.update((subtasks) =>
+        subtasks.map((s, i) => (i === index ? updated : s))
+      );
+      return of({ ...updated });
+    });
+  }
+
+  deleteSubtask(todoId: number, subtaskId: number): Observable<void> {
+    return defer(() => {
+      this.subtasksSignal.update((subtasks) =>
+        subtasks.filter((s) => !(s.id === subtaskId && s.todoId === todoId))
+      );
       return of(undefined);
     });
   }
