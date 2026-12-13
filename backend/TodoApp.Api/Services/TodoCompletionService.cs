@@ -39,9 +39,47 @@ public sealed class TodoCompletionService : ITodoCompletionService
             return null;
         }
 
-        if (entity.IsCompleted != isCompleted)
+        var nextStatus = isCompleted
+            ? TodoStatus.Done
+            : (entity.Status == TodoStatus.Done ? TodoStatus.Todo : entity.Status);
+
+        if (entity.IsCompleted != isCompleted || entity.Status != nextStatus)
         {
             entity.IsCompleted = isCompleted;
+            entity.Status = nextStatus;
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        return MapToDto(entity);
+    }
+
+    /// <inheritdoc />
+    public async Task<TodoItemDto?> UpdateStatusAsync(
+        int id,
+        TodoStatus status,
+        CancellationToken cancellationToken = default)
+    {
+        if (id < TodoContractConstants.MinId)
+        {
+            return null;
+        }
+
+        var entity = await _dbContext.Todos
+            .Include(todo => todo.Category)
+            .Include(todo => todo.TodoTags)
+            .ThenInclude(tt => tt.Tag)
+            .SingleOrDefaultAsync(todo => todo.Id == id, cancellationToken);
+
+        if (entity is null)
+        {
+            return null;
+        }
+
+        var nextIsCompleted = status == TodoStatus.Done;
+        if (entity.Status != status || entity.IsCompleted != nextIsCompleted)
+        {
+            entity.Status = status;
+            entity.IsCompleted = nextIsCompleted;
             await _dbContext.SaveChangesAsync(cancellationToken);
         }
 
@@ -60,6 +98,7 @@ public sealed class TodoCompletionService : ITodoCompletionService
             Priority: todo.Priority,
             CategoryId: todo.CategoryId,
             Category: todo.Category is null ? null : new CategoryDto(todo.Category.Id, todo.Category.Name, todo.Category.Color),
-            Tags: todo.TodoTags.Select(tt => new TagDto(tt.Tag.Id, tt.Tag.Name, tt.Tag.Color)).ToList());
+            Tags: todo.TodoTags.Select(tt => new TagDto(tt.Tag.Id, tt.Tag.Name, tt.Tag.Color)).ToList(),
+            Status: todo.Status);
     }
 }

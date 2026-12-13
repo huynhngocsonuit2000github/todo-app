@@ -10,6 +10,7 @@ public static class TodoApiRoutes
     public const string Todos = "/api/todos";
     public const string TodoByIdTemplate = "/api/todos/{id}";
     public const string TodoCompletionTemplate = "/api/todos/{id}/completion";
+    public const string TodoStatusTemplate = "/api/todos/{id}/status";
     public const string Statistics = "/api/todos/statistics";
     public const string Categories = "/api/categories";
     public const string CategoryByIdTemplate = "/api/categories/{id}";
@@ -19,6 +20,8 @@ public static class TodoApiRoutes
     public static string TodoById(int id) => $"{Todos}/{id}";
 
     public static string TodoCompletion(int id) => $"{Todos}/{id}/completion";
+
+    public static string TodoStatus(int id) => $"{Todos}/{id}/status";
 
     public static string CategoryById(int id) => $"{Categories}/{id}";
 

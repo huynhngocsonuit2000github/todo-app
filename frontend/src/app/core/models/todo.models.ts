@@ -32,12 +32,14 @@ import type {
   TodoQueryParameters,
   TodoSortField,
   TodoStatisticsDto,
+  TodoStatus,
   UpdateCategoryRequest,
   UpdateSubtaskCompletionRequest,
   UpdateSubtaskRequest,
   UpdateTagRequest,
   UpdateTodoCompletionRequest,
   UpdateTodoRequest,
+  UpdateTodoStatusRequest,
 } from '../contracts/todo-contracts';
 
 export {
@@ -73,12 +75,14 @@ export type {
   TodoQueryParameters,
   TodoSortField,
   TodoStatisticsDto,
+  TodoStatus,
   UpdateCategoryRequest,
   UpdateSubtaskCompletionRequest,
   UpdateSubtaskRequest,
   UpdateTagRequest,
   UpdateTodoCompletionRequest,
   UpdateTodoRequest,
+  UpdateTodoStatusRequest,
 };
 
 /**
@@ -94,6 +98,7 @@ export interface TodoItem {
   readonly deadline: Date | null;
   readonly deadlineStatus: TodoDeadlineStatus;
   readonly priority: TodoPriority;
+  readonly status: TodoStatus;
   readonly categoryId?: number | null;
   readonly category?: CategoryDto | null;
   readonly tags?: readonly TagDto[];
@@ -197,6 +202,10 @@ export interface TodoApiService {
   updateTodoCompletion(
     id: number,
     request: UpdateTodoCompletionRequest
+  ): Observable<TodoItemDto>;
+  updateTodoStatus(
+    id: number,
+    request: UpdateTodoStatusRequest
   ): Observable<TodoItemDto>;
   deleteTodo(id: number): Observable<void>;
   getStatistics(): Observable<TodoStatisticsDto>;
@@ -376,6 +385,7 @@ export function mapTodoDtoToModel(
     deadline,
     deadlineStatus: computeTodoDeadlineStatus(dto.deadline, dto.isCompleted, nowUtc),
     priority: dto.priority ?? 'medium',
+    status: dto.status ?? (dto.isCompleted ? 'done' : 'todo'),
     ...(dto.categoryId !== undefined ? { categoryId: dto.categoryId } : {}),
     ...(dto.category !== undefined ? { category: dto.category } : {}),
     ...(dto.tags !== undefined ? { tags: dto.tags } : {}),
@@ -394,6 +404,7 @@ export function mapTodoModelToDto(item: TodoItem): TodoItemDto {
     createdAt: item.createdAt.toISOString(),
     deadline: item.deadline === null ? null : item.deadline.toISOString(),
     priority: item.priority,
+    ...(item.status !== undefined ? { status: item.status } : {}),
     ...(item.categoryId !== undefined ? { categoryId: item.categoryId } : {}),
     ...(item.category !== undefined ? { category: item.category } : {}),
     ...(item.tags !== undefined ? { tags: [...item.tags] } : {}),

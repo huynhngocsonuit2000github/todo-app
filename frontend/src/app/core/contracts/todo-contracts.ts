@@ -31,10 +31,12 @@ export type {
   TodoQueryParameters,
   TodoSortField,
   TodoStatisticsDto,
+  TodoStatus,
   UpdateCategoryRequest,
   UpdateSubtaskCompletionRequest,
   UpdateSubtaskRequest,
   UpdateTagRequest,
   UpdateTodoCompletionRequest,
   UpdateTodoRequest,
+  UpdateTodoStatusRequest,
 } from '@contracts/todo-api.types';

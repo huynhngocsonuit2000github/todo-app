@@ -88,6 +88,50 @@ describe('TodoListComponent', () => {
     expect(rows[2].querySelector('.priority-badge--low')?.textContent?.trim()).toBe('Low');
   });
 
+  it('displays persisted workflow status labels including In Progress', () => {
+    const items: TodoItemDto[] = [
+      {
+        id: 20,
+        title: 'Todo item',
+        description: '',
+        isCompleted: false,
+        status: 'todo',
+        createdAt: '2026-12-01T00:00:00.000Z',
+        deadline: null,
+        priority: 'medium',
+      },
+      {
+        id: 21,
+        title: 'In progress item',
+        description: '',
+        isCompleted: false,
+        status: 'inProgress',
+        createdAt: '2026-12-01T00:00:00.000Z',
+        deadline: null,
+        priority: 'high',
+      },
+      {
+        id: 22,
+        title: 'Done item',
+        description: '',
+        isCompleted: true,
+        status: 'done',
+        createdAt: '2026-12-01T00:00:00.000Z',
+        deadline: null,
+        priority: 'low',
+      },
+    ];
+
+    fixture.componentRef.setInput('items', items);
+    fixture.detectChanges();
+
+    const indicators = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.completion-indicator')
+    ).map((el) => el.textContent?.trim());
+
+    expect(indicators).toEqual(['To Do', 'In Progress', 'Done']);
+  });
+
   it('emits toggleCompletion when Complete or Reopen is clicked', () => {
     const items: TodoItemDto[] = [
       {

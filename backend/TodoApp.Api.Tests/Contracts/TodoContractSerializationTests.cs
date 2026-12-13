@@ -239,7 +239,9 @@ public sealed class TodoContractSerializationTests : IClassFixture<WebApplicatio
     [Fact]
     public void HostMvcJsonOptions_UseTodoContractSerializationSettings()
     {
-        using var scope = _factory.Services.CreateScope();
+        using var factory = _factory.WithWebHostBuilder(builder =>
+            builder.UseSetting("Persistence:AutoMigrate", "false"));
+        using var scope = factory.Services.CreateScope();
         var mvcJsonOptions = scope.ServiceProvider.GetRequiredService<IOptions<MvcJsonOptions>>().Value;
         var serializerOptions = mvcJsonOptions.JsonSerializerOptions;
 

@@ -1,0 +1,96 @@
+<section class="kanban-page" aria-label="Kanban Board">
+  <header class="kanban-header">
+    <div>
+      <h1>Kanban Board</h1>
+      <p class="kanban-subtitle">
+        Drag and drop tasks between To Do, In Progress, and Done.
+      </p>
+    </div>
+    <button
+      type="button"
+      class="refresh-btn"
+      (click)="loadTodos()"
+      [disabled]="isLoading()"
+    >
+      {{ isLoading() ? 'Loading...' : 'Refresh' }}
+    </button>
+  </header>
+
+  @if (errorMessage(); as error) {
+    <div class="kanban-error" role="alert">
+      <span>{{ error }}</span>
+      <button type="button" class="dismiss-btn" (click)="errorMessage.set(null)">
+        Dismiss
+      </button>
+    </div>
+  }
+
+  @if (isLoading() && todos().length === 0) {
+    <div class="kanban-loading">Loading Kanban board...</div>
+  } @else {
+    <div class="kanban-board">
+      @for (column of columns; track column.status) {
+        <section
+          class="kanban-column"
+          [class.kanban-column--drag-over]="dragOverStatus() === column.status"
+          [attr.data-status]="column.status"
+          (dragover)="onDragOver($event, column.status)"
+          (dragleave)="onDragLeave(column.status)"
+          (drop)="onDrop($event, column.status)"
+        >
+          <header class="column-header">
+            <h2>{{ column.label }}</h2>
+            <span class="column-count">{{ itemsForColumn(column.status).length }}</span>
+          </header>
+
+          <div class="column-cards">
+            @for (item of itemsForColumn(column.status); track item.id) {
+              <article
+                class="kanban-card"
+                [class.kanban-card--dragging]="draggedTodoId() === item.id"
+                [class.kanban-card--updating]="updatingIds().has(item.id)"
+                draggable="true"
+                (dragstart)="onDragStart($event, item.id)"
+                (dragend)="onDragEnd()"
+              >
+                <div class="card-top">
+                  <span class="priority-badge priority-badge--{{ item.priority }}">
+                    {{ item.priority }}
+                  </span>
+                  @if (item.category; as cat) {
+                    <span
+                      class="category-pill"
+                      [style.backgroundColor]="cat.color"
+                    >
+                      {{ cat.name }}
+                    </span>
+                  }
+                </div>
+
+                <h3 class="card-title">{{ item.title }}</h3>
+
+                <div class="card-footer">
+                  <span class="card-deadline">{{ formatDeadline(item.deadline) }}</span>
+
+                  <select
+                    class="status-select"
+                    [attr.aria-label]="'Move ' + item.title + ' to status'"
+                    [value]="item.status"
+                    [disabled]="updatingIds().has(item.id)"
+                    (change)="onStatusSelectChange(item.id, $event)"
+                  >
+                    @for (opt of columns; track opt.status) {
+                      <option [value]="opt.status" [selected]="opt.status === item.status">{{ opt.label }}</option>
+                    }
+                  </select>
+                </div>
+              </article>
+            } @empty {
+              <p class="column-empty">No tasks in {{ column.label }}</p>
+            }
+          </div>
+        </section>
+      }
+    </div>
+  }
+</section>

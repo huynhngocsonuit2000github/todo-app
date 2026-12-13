@@ -24,12 +24,14 @@ import {
   TodoQueryParameters,
   TodoSortField,
   TodoStatisticsDto,
+  TodoStatus,
   UpdateCategoryRequest,
   UpdateSubtaskCompletionRequest,
   UpdateSubtaskRequest,
   UpdateTagRequest,
   UpdateTodoCompletionRequest,
   UpdateTodoRequest,
+  UpdateTodoStatusRequest,
   computeTodoCompletionRate,
   computeTodoDeadlineStatus,
   createTodoNotFoundErrorResponse,
@@ -590,11 +592,13 @@ export class TodoMockService implements TodoApiService {
           ? this.tagsSignal().filter((t) => request.tagIds!.includes(t.id))
           : undefined;
 
+      const initialStatus = request.status ?? 'todo';
       const created: TodoItemDto = {
         id: this.nextId++,
         title: request.title.trim(),
         description: request.description?.trim() ?? '',
-        isCompleted: false,
+        isCompleted: initialStatus === 'done',
+        status: initialStatus,
         createdAt: this.clock().toISOString(),
         deadline: normalizeToUtcIsoString(request.deadline),
         priority: request.priority ?? 'medium',
@@ -645,11 +649,25 @@ export class TodoMockService implements TodoApiService {
           ? this.tagsSignal().filter((t) => request.tagIds!.includes(t.id))
           : existing.tags;
 
+      const nextStatus: TodoStatus =
+        request.status !== undefined && request.status !== null
+          ? request.status
+          : request.isCompleted
+            ? 'done'
+            : existing.status === 'done' || existing.status === undefined
+              ? 'todo'
+              : existing.status;
+      const nextIsCompleted =
+        request.status !== undefined && request.status !== null
+          ? nextStatus === 'done'
+          : request.isCompleted;
+
       const updated: TodoItemDto = {
         id: existing.id,
         title: request.title.trim(),
         description: request.description?.trim() ?? '',
-        isCompleted: request.isCompleted,
+        isCompleted: nextIsCompleted,
+        status: nextStatus,
         createdAt: existing.createdAt,
         deadline: normalizeToUtcIsoString(request.deadline),
         priority: request.priority ?? existing.priority,
@@ -691,9 +709,16 @@ export class TodoMockService implements TodoApiService {
         );
       }
 
+      const nextStatus: TodoStatus = request.isCompleted
+        ? 'done'
+        : existing.status === 'done' || existing.status === undefined
+          ? 'todo'
+          : existing.status;
+
       const updated: TodoItemDto = {
         ...existing,
         isCompleted: request.isCompleted,
+        status: nextStatus,
       };
 
       if (existing.isCompleted !== request.isCompleted) {
@@ -701,6 +726,51 @@ export class TodoMockService implements TodoApiService {
           items.map((item) => (item.id === id ? updated : item))
         );
       }
+
+      return of(cloneTodoDto(updated));
+    });
+  }
+
+  updateTodoStatus(
+    id: number,
+    request: UpdateTodoStatusRequest
+  ): Observable<TodoItemDto> {
+    return defer(() => {
+      const instance = TODO_API_ROUTES.todoStatus(id);
+      const errors = {
+        ...validateTodoId(id),
+        ...(request?.status === 'todo' ||
+        request?.status === 'inProgress' ||
+        request?.status === 'done'
+          ? {}
+          : { status: ['Status must be one of: todo, inProgress, done.'] }),
+      };
+      if (hasErrors(errors)) {
+        return throwError(
+          () => new TodoApiError(createValidationErrorResponse(errors, instance))
+        );
+      }
+
+      const currentItems = this.itemsSignal();
+      const index = currentItems.findIndex((item) => item.id === id);
+      if (index === -1) {
+        return throwError(
+          () => new TodoApiError(createTodoNotFoundErrorResponse(id, instance))
+        );
+      }
+
+      const existing = currentItems[index];
+      const updated: TodoItemDto = {
+        ...existing,
+        status: request.status,
+        isCompleted: request.status === 'done',
+      };
+
+      this.itemsSignal.set([
+        ...currentItems.slice(0, index),
+        updated,
+        ...currentItems.slice(index + 1),
+      ]);
 
       return of(cloneTodoDto(updated));
     });

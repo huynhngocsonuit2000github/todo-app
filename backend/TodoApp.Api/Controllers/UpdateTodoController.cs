@@ -76,14 +76,19 @@ public sealed class UpdateTodoController : ControllerBase
             }
         }
 
-        // Preserve todo.IsCompleted and todo.CreatedAt; PUT only updates editable metadata.
-        // Completion state transitions are handled exclusively by PATCH /api/todos/{id}/completion.
+        // Preserve todo.CreatedAt; PUT updates editable metadata and optional workflow status.
         todo.Title = request.Title.Trim();
         todo.Description = request.Description?.Trim() ?? string.Empty;
         todo.Deadline = TodoDeadlineConventions.NormalizeToUtc(request.Deadline);
         if (request.Priority.HasValue)
         {
             todo.Priority = request.Priority.Value;
+        }
+
+        if (request.Status.HasValue)
+        {
+            todo.Status = request.Status.Value;
+            todo.IsCompleted = request.Status.Value == TodoStatus.Done;
         }
 
         todo.CategoryId = request.CategoryId;
@@ -149,7 +154,8 @@ public sealed class UpdateTodoController : ControllerBase
             Priority: todo.Priority,
             CategoryId: todo.CategoryId,
             Category: todo.Category is null ? null : new CategoryDto(todo.Category.Id, todo.Category.Name, todo.Category.Color),
-            Tags: todo.TodoTags.Select(tt => new TagDto(tt.Tag.Id, tt.Tag.Name, tt.Tag.Color)).ToList());
+            Tags: todo.TodoTags.Select(tt => new TagDto(tt.Tag.Id, tt.Tag.Name, tt.Tag.Color)).ToList(),
+            Status: todo.Status);
 
     private static ObjectResult CreateProblemResult(ApiErrorResponse error) =>
         new(error)

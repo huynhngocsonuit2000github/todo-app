@@ -308,6 +308,37 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
+  /api/todos/{id}/status:
+    parameters:
+      - $ref: '#/components/parameters/TodoId'
+
+    patch:
+      tags: [Todos]
+      operationId: updateTodoStatus
+      summary: Update todo workflow status
+      description: Explicitly sets `status` (`todo`, `inProgress`, `done`) on the specified todo and synchronizes `isCompleted`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTodoStatusRequest'
+      responses:
+        '200':
+          description: Todo workflow status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TodoItemDto'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '404':
+          $ref: '#/components/responses/TodoNotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
   /api/todos/{todoId}/subtasks:
     parameters:
       - name: todoId
@@ -802,6 +833,8 @@ components:
           example: '2026-12-20T18:00:00.0000000Z'
         priority:
           $ref: '#/components/schemas/TodoPriority'
+        status:
+          $ref: '#/components/schemas/TodoStatus'
         categoryId:
           type: integer
           format: int32
@@ -954,6 +987,12 @@ components:
           items:
             type: integer
             format: int32
+        status:
+          allOf:
+            - $ref: '#/components/schemas/TodoStatus'
+          nullable: true
+          description: Optional workflow status (`todo`, `inProgress`, `done`); omitted or `null` defaults to `todo`.
+          example: todo
 
     UpdateTodoRequest:
       type: object
@@ -999,6 +1038,12 @@ components:
           items:
             type: integer
             format: int32
+        status:
+          allOf:
+            - $ref: '#/components/schemas/TodoStatus'
+          nullable: true
+          description: Optional workflow status (`todo`, `inProgress`, `done`); omitted or `null` preserves existing status.
+          example: inProgress
 
     UpdateTodoCompletionRequest:
       type: object
@@ -1010,6 +1055,24 @@ components:
           type: boolean
           description: Target completion state.
           example: true
+
+    UpdateTodoStatusRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+      properties:
+        status:
+          $ref: '#/components/schemas/TodoStatus'
+
+    TodoStatus:
+      type: string
+      enum:
+        - todo
+        - inProgress
+        - done
+      description: Workflow status of a todo item.
+      example: todo
 
     SubtaskItemDto:
       type: object

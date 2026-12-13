@@ -20,10 +20,11 @@
           <div class="todo-header">
             <span
               class="completion-indicator"
-              [class.completion-indicator--done]="item.isCompleted"
-              [attr.aria-label]="item.isCompleted ? 'Completed' : 'Active'"
+              [class.completion-indicator--done]="item.status === 'done' || item.isCompleted"
+              [class.completion-indicator--in-progress]="item.status === 'inProgress'"
+              [attr.aria-label]="getWorkflowStatusLabel(item)"
             >
-              {{ item.isCompleted ? 'Done' : 'Active' }}
+              {{ getWorkflowStatusLabel(item) }}
             </span>
             <span
               class="priority-badge"

@@ -23,6 +23,7 @@ public sealed class TodoPersistenceTests : IDisposable
     private const string InitialMigrationId = "20261213072000_InitialCreate";
     private const string AddPriorityMigrationId = "20261213120000_AddTodoPriority";
     private const string AddCategoriesAndTagsMigrationId = "20261213120500_AddCategoriesAndTags";
+    private const string AddStatusMigrationId = "20261213121000_AddTodoStatus";
     private readonly string _tempDirectory;
 
     public TodoPersistenceTests()
@@ -66,11 +67,12 @@ public sealed class TodoPersistenceTests : IDisposable
         Assert.Contains(InitialMigrationId, appliedMigrations);
         Assert.Contains(AddPriorityMigrationId, appliedMigrations);
         Assert.Contains(AddCategoriesAndTagsMigrationId, appliedMigrations);
+        Assert.Contains(AddStatusMigrationId, appliedMigrations);
         Assert.Empty(pendingMigrations);
         Assert.True(File.Exists(dbPath));
 
         var columns = await GetTableColumnsAsync(connectionString, "Todos");
-        Assert.Equal(8, columns.Count);
+        Assert.Equal(9, columns.Count);
         AssertColumn(columns, "Id", "INTEGER", notNull: true, isPrimaryKey: true);
         AssertColumn(columns, "Title", "TEXT", notNull: true, isPrimaryKey: false);
         AssertColumn(columns, "Description", "TEXT", notNull: true, isPrimaryKey: false);
@@ -78,6 +80,7 @@ public sealed class TodoPersistenceTests : IDisposable
         AssertColumn(columns, "CreatedAt", "TEXT", notNull: true, isPrimaryKey: false);
         AssertColumn(columns, "Deadline", "TEXT", notNull: false, isPrimaryKey: false);
         AssertColumn(columns, "Priority", "INTEGER", notNull: true, isPrimaryKey: false);
+        AssertColumn(columns, "Status", "INTEGER", notNull: true, isPrimaryKey: false);
         AssertColumn(columns, "CategoryId", "INTEGER", notNull: false, isPrimaryKey: false);
 
         var indexes = await GetTableIndexesAsync(connectionString, "Todos");
@@ -85,6 +88,7 @@ public sealed class TodoPersistenceTests : IDisposable
         Assert.Contains("IX_Todos_Deadline", indexes);
         Assert.Contains("IX_Todos_IsCompleted", indexes);
         Assert.Contains("IX_Todos_Priority", indexes);
+        Assert.Contains("IX_Todos_Status", indexes);
         Assert.Contains("IX_Todos_CategoryId", indexes);
 
         Assert.True(await TableExistsAsync(connectionString, "Categories"));
@@ -168,7 +172,9 @@ public sealed class TodoPersistenceTests : IDisposable
 
         Assert.Equal(4, allTodos.Count);
         Assert.Equal(TodoPriority.Medium, allTodos[0].Priority);
+        Assert.Equal(TodoStatus.Todo, allTodos[0].Status);
         Assert.Equal(TodoPriority.Medium, allTodos[1].Priority);
+        Assert.Equal(TodoStatus.Done, allTodos[1].Status);
         Assert.Equal(TodoPriority.Low, allTodos[2].Priority);
         Assert.Equal(TodoPriority.High, allTodos[3].Priority);
     }

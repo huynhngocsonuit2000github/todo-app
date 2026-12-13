@@ -15,4 +15,13 @@ public interface ITodoCompletionService
         int id,
         bool isCompleted,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Updates <c>Status</c> (and keeps <c>IsCompleted</c> synchronized) for the todo item identified by <paramref name="id"/>,
+    /// returning the updated <see cref="TodoItemDto"/> or <see langword="null"/> if no matching todo exists.
+    /// </summary>
+    Task<TodoItemDto?> UpdateStatusAsync(
+        int id,
+        TodoStatus status,
+        CancellationToken cancellationToken = default);
 }

@@ -82,6 +82,12 @@ app-subtask-checklist {
   flex-shrink: 0;
 }
 
+.completion-indicator--in-progress {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+  background-color: var(--accent-primary-soft, var(--bg-subtle));
+}
+
 .completion-indicator--done {
   border-color: var(--status-success);
   color: var(--status-success);

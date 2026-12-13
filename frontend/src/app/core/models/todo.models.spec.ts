@@ -80,6 +80,7 @@ describe('todo.models', () => {
         title: 'Verify contracts',
         description: 'Ensure DTO fields align.',
         isCompleted: false,
+        status: 'todo',
         createdAt: '2026-12-10T08:00:00.000Z',
         deadline: '2026-12-13T23:59:59.000Z',
         priority: 'high',
@@ -91,6 +92,7 @@ describe('todo.models', () => {
       expect(model.title).toBe('Verify contracts');
       expect(model.description).toBe('Ensure DTO fields align.');
       expect(model.isCompleted).toBeFalse();
+      expect(model.status).toBe('todo');
       expect(model.createdAt).toBeInstanceOf(Date);
       expect(model.deadline).toBeInstanceOf(Date);
       expect(model.deadlineStatus).toBe('dueToday');
@@ -98,6 +100,26 @@ describe('todo.models', () => {
 
       const roundTripped = mapTodoModelToDto(model);
       expect(roundTripped).toEqual(dto);
+    });
+
+    it('defaults omitted status in TodoItemDto based on isCompleted', () => {
+      const incompleteDto: TodoItemDto = {
+        id: 8,
+        title: 'Incomplete legacy item',
+        description: '',
+        isCompleted: false,
+        createdAt: '2026-12-10T08:00:00.000Z',
+        deadline: null,
+        priority: 'medium',
+      };
+      const completedDto: TodoItemDto = {
+        ...incompleteDto,
+        id: 9,
+        isCompleted: true,
+      };
+
+      expect(mapTodoDtoToModel(incompleteDto, referenceNowUtc).status).toBe('todo');
+      expect(mapTodoDtoToModel(completedDto, referenceNowUtc).status).toBe('done');
     });
 
     it('computes deadlineStatus accurately across completed, overdue, dueToday, upcoming, and none', () => {
