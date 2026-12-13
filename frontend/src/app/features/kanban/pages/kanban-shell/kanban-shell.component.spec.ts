@@ -114,4 +114,43 @@ describe('KanbanShellComponent', () => {
     expect(component.doneItems().map((t) => t.id)).toEqual([3]);
     expect(component.errorMessage()).toBe('Network failure');
   });
+
+  it('supports drag-and-drop transitions and backward moves from done', async () => {
+    const updatedDto: TodoItemDto = {
+      ...sampleTodos[2],
+      status: 'inProgress',
+      isCompleted: false,
+    };
+    apiSpy.updateTodoStatus.and.returnValue(of(updatedDto));
+
+    const dragEvent = { preventDefault: jasmine.createSpy('preventDefault') } as unknown as DragEvent;
+    component.onDragStart(3);
+    component.onDragOver(dragEvent, 'inProgress');
+    await component.onDrop(dragEvent, 'inProgress');
+    fixture.detectChanges();
+
+    expect(apiSpy.updateTodoStatus).toHaveBeenCalledWith(3, { status: 'inProgress' });
+    expect(component.doneItems().length).toBe(0);
+    expect(component.inProgressItems().map((t) => t.id)).toEqual([2, 3]);
+  });
+
+  it('supports status changes via the column select control', async () => {
+    const updatedDto: TodoItemDto = {
+      ...sampleTodos[1],
+      status: 'todo',
+      isCompleted: false,
+    };
+    apiSpy.updateTodoStatus.and.returnValue(of(updatedDto));
+
+    const selectEl = fixture.nativeElement.querySelector('select.status-select') as HTMLSelectElement;
+    expect(selectEl).toBeTruthy();
+
+    await component.onStatusSelectChange(2, {
+      target: { value: 'todo' },
+    } as unknown as Event);
+    fixture.detectChanges();
+
+    expect(apiSpy.updateTodoStatus).toHaveBeenCalledWith(2, { status: 'todo' });
+    expect(component.todoItems().map((t) => t.id)).toEqual([1, 2]);
+  });
 });

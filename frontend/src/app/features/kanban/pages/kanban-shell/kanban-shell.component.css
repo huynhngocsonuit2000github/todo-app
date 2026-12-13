@@ -27,9 +27,9 @@
 .refresh-btn {
   padding: 0.5rem 1rem;
   border-radius: 0.5rem;
-  border: 1px solid var(--border-subtle, #d1d5db);
-  background: var(--surface-card, #ffffff);
-  color: var(--text-primary, #111827);
+  border: 1px solid var(--border-strong, #cbd5e1);
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-primary, #0f172a);
   cursor: pointer;
   font-weight: 500;
 }
@@ -68,7 +68,7 @@
 }
 
 .kanban-column {
-  background: var(--surface-muted, #f3f4f6);
+  background: var(--bg-subtle, #eef2f7);
   border: 2px solid transparent;
   border-radius: 0.75rem;
   padding: 0.875rem;
@@ -102,8 +102,8 @@
   font-weight: 600;
   padding: 0.15rem 0.55rem;
   border-radius: 9999px;
-  background: var(--surface-card, #ffffff);
-  color: var(--text-secondary, #4b5563);
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-secondary, #475569);
 }
 
 .column-cards {
@@ -113,8 +113,8 @@
 }
 
 .kanban-card {
-  background: var(--surface-card, #ffffff);
-  border: 1px solid var(--border-subtle, #e5e7eb);
+  background: var(--bg-surface, #ffffff);
+  border: 1px solid var(--border-color, #dbe3ef);
   border-radius: 0.6rem;
   padding: 0.75rem;
   display: flex;
@@ -148,18 +148,18 @@
 }
 
 .priority-badge--low {
-  background: rgba(16, 185, 129, 0.14);
-  color: #059669;
+  background: var(--priority-low-soft, #e0f2fe);
+  color: var(--priority-low, #0369a1);
 }
 
 .priority-badge--medium {
-  background: rgba(245, 158, 11, 0.16);
-  color: #d97706;
+  background: var(--priority-medium-soft, #fef3c7);
+  color: var(--priority-medium, #b45309);
 }
 
 .priority-badge--high {
-  background: rgba(239, 68, 68, 0.14);
-  color: #dc2626;
+  background: var(--priority-high-soft, #fee2e2);
+  color: var(--priority-high, #b91c1c);
 }
 
 .category-pill {
@@ -195,9 +195,9 @@
   font-size: 0.78rem;
   padding: 0.2rem 0.4rem;
   border-radius: 0.35rem;
-  border: 1px solid var(--border-subtle, #d1d5db);
-  background: var(--surface-card, #ffffff);
-  color: var(--text-primary, #111827);
+  border: 1px solid var(--border-strong, #cbd5e1);
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-primary, #0f172a);
 }
 
 .column-empty {

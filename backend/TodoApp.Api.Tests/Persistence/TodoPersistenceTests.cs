@@ -172,7 +172,9 @@ public sealed class TodoPersistenceTests : IDisposable
 
         Assert.Equal(4, allTodos.Count);
         Assert.Equal(TodoPriority.Medium, allTodos[0].Priority);
+        Assert.Equal(TodoStatus.Todo, allTodos[0].Status);
         Assert.Equal(TodoPriority.Medium, allTodos[1].Priority);
+        Assert.Equal(TodoStatus.Done, allTodos[1].Status);
         Assert.Equal(TodoPriority.Low, allTodos[2].Priority);
         Assert.Equal(TodoPriority.High, allTodos[3].Priority);
     }

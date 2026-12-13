@@ -115,6 +115,26 @@ describe('TodoHttpService', () => {
     expect(actual).toEqual(response);
   });
 
+  it('updates todo workflow status via PATCH /api/todos/{id}/status', () => {
+    const updated: TodoItemDto = {
+      ...sampleTodo,
+      status: 'inProgress',
+      isCompleted: false,
+    };
+
+    let actual: TodoItemDto | undefined;
+    service.updateTodoStatus(1, { status: 'inProgress' }).subscribe((result) => {
+      actual = result;
+    });
+
+    const req = httpMock.expectOne(TODO_API_ROUTES.todoStatus(1));
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ status: 'inProgress' });
+    req.flush(updated);
+
+    expect(actual).toEqual(updated);
+  });
+
   it('fetches a single todo by id', () => {
     let actual: TodoItemDto | undefined;
     service.getTodoById(1).subscribe((result) => {

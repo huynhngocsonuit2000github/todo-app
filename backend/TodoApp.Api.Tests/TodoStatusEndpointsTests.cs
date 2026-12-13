@@ -130,6 +130,52 @@ public sealed class TodoStatusEndpointsTests
     }
 
     [Fact]
+    public async Task PatchStatus_WithInvalidOrMissingStatus_ReturnsBadRequest()
+    {
+        using var factory = new TodoStatusApiFactory();
+        var seeded = await SeedTodoAsync(factory, new Todo
+        {
+            Title = "Invalid status test",
+            IsCompleted = false,
+            Status = TodoStatus.Todo,
+            CreatedAt = new DateTime(2026, 12, 13, 10, 0, 0, DateTimeKind.Utc)
+        });
+
+        using var client = factory.CreateClient();
+
+        using var invalidResponse = await SendPatchJsonAsync(client, TodoApiRoutes.TodoStatus(seeded.Id), """{"status":"archived"}""");
+        Assert.Equal(HttpStatusCode.BadRequest, invalidResponse.StatusCode);
+
+        using var missingResponse = await SendPatchJsonAsync(client, TodoApiRoutes.TodoStatus(seeded.Id), """{}""");
+        Assert.Equal(HttpStatusCode.BadRequest, missingResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task PatchStatus_WithNonPositiveId_ReturnsBadRequest()
+    {
+        using var factory = new TodoStatusApiFactory();
+        using var client = factory.CreateClient();
+
+        using var response = await SendPatchJsonAsync(client, TodoApiRoutes.TodoStatus(0), """{"status":"done"}""");
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task PatchStatus_WithUnsupportedMediaType_Returns415()
+    {
+        using var factory = new TodoStatusApiFactory();
+        using var client = factory.CreateClient();
+
+        using var request = new HttpRequestMessage(HttpMethod.Patch, TodoApiRoutes.TodoStatus(1))
+        {
+            Content = new StringContent("""{"status":"done"}""", Encoding.UTF8, "text/plain")
+        };
+
+        using var response = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
+    }
+
+    [Fact]
     public async Task PatchStatus_WhenTodoDoesNotExist_Returns404()
     {
         using var factory = new TodoStatusApiFactory();

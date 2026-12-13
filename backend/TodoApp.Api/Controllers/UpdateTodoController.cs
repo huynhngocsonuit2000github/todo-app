@@ -76,14 +76,19 @@ public sealed class UpdateTodoController : ControllerBase
             }
         }
 
-        // Preserve todo.IsCompleted and todo.CreatedAt; PUT only updates editable metadata.
-        // Completion state transitions are handled exclusively by PATCH /api/todos/{id}/completion.
+        // Preserve todo.CreatedAt; PUT updates editable metadata and optional workflow status.
         todo.Title = request.Title.Trim();
         todo.Description = request.Description?.Trim() ?? string.Empty;
         todo.Deadline = TodoDeadlineConventions.NormalizeToUtc(request.Deadline);
         if (request.Priority.HasValue)
         {
             todo.Priority = request.Priority.Value;
+        }
+
+        if (request.Status.HasValue)
+        {
+            todo.Status = request.Status.Value;
+            todo.IsCompleted = request.Status.Value == TodoStatus.Done;
         }
 
         todo.CategoryId = request.CategoryId;

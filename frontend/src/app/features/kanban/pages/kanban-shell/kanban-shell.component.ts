@@ -167,8 +167,10 @@ export class KanbanShellComponent implements OnInit {
         items.map((item) => (item.id === todoId ? updatedModel : item))
       );
     } catch (error: unknown) {
-      // Rollback on API failure
-      this.todos.set(previousTodos);
+      // Rollback only the failed item on API failure
+      this.todos.update((items) =>
+        items.map((item) => (item.id === todoId ? existing : item))
+      );
       this.errorMessage.set(
         error instanceof Error
           ? error.message

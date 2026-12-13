@@ -404,6 +404,7 @@ export function mapTodoModelToDto(item: TodoItem): TodoItemDto {
     createdAt: item.createdAt.toISOString(),
     deadline: item.deadline === null ? null : item.deadline.toISOString(),
     priority: item.priority,
+    ...(item.status !== undefined ? { status: item.status } : {}),
     ...(item.categoryId !== undefined ? { categoryId: item.categoryId } : {}),
     ...(item.category !== undefined ? { category: item.category } : {}),
     ...(item.tags !== undefined ? { tags: [...item.tags] } : {}),

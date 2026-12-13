@@ -75,6 +75,19 @@ export class TodoListComponent {
     this.deleteTodo.emit(item);
   }
 
+  getWorkflowStatusLabel(item: TodoItemDto): string {
+    switch (item.status) {
+      case 'inProgress':
+        return 'In Progress';
+      case 'done':
+        return 'Done';
+      case 'todo':
+        return 'To Do';
+      default:
+        return item.isCompleted ? 'Done' : 'To Do';
+    }
+  }
+
   getDeadlineStatus(item: TodoItemDto): TodoDeadlineStatus {
     return computeTodoDeadlineStatus(item.deadline, item.isCompleted);
   }

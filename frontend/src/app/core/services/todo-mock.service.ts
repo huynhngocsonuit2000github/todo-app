@@ -591,11 +591,13 @@ export class TodoMockService implements TodoApiService {
           ? this.tagsSignal().filter((t) => request.tagIds!.includes(t.id))
           : undefined;
 
+      const initialStatus = request.status ?? 'todo';
       const created: TodoItemDto = {
         id: this.nextId++,
         title: request.title.trim(),
         description: request.description?.trim() ?? '',
-        isCompleted: false,
+        isCompleted: initialStatus === 'done',
+        status: initialStatus,
         createdAt: this.clock().toISOString(),
         deadline: normalizeToUtcIsoString(request.deadline),
         priority: request.priority ?? 'medium',
@@ -695,6 +697,7 @@ export class TodoMockService implements TodoApiService {
       const updated: TodoItemDto = {
         ...existing,
         isCompleted: request.isCompleted,
+        status: request.isCompleted ? 'done' : 'todo',
       };
 
       if (existing.isCompleted !== request.isCompleted) {
@@ -713,10 +716,17 @@ export class TodoMockService implements TodoApiService {
   ): Observable<TodoItemDto> {
     return defer(() => {
       const instance = TODO_API_ROUTES.todoStatus(id);
-      const idErrors = validateTodoId(id);
-      if (hasErrors(idErrors)) {
+      const errors = {
+        ...validateTodoId(id),
+        ...(request?.status === 'todo' ||
+        request?.status === 'inProgress' ||
+        request?.status === 'done'
+          ? {}
+          : { status: ['Status must be one of: todo, inProgress, done.'] }),
+      };
+      if (hasErrors(errors)) {
         return throwError(
-          () => new TodoApiError(createValidationErrorResponse(idErrors, instance))
+          () => new TodoApiError(createValidationErrorResponse(errors, instance))
         );
       }
 
