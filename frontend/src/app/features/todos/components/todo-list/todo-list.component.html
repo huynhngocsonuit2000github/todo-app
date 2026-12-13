@@ -1,0 +1,61 @@
+@if (loading()) {
+  <div class="list-state" role="status" aria-live="polite">
+    <p class="state-title">Loading todos…</p>
+  </div>
+} @else if (items().length === 0) {
+  <div class="empty-state" role="status">
+    <p class="empty-title">{{ emptyTitle() }}</p>
+    <p class="empty-description">{{ emptyDescription() }}</p>
+  </div>
+} @else {
+  <ul class="todo-list" aria-label="Todo items">
+    @for (item of items(); track item.id) {
+      @let status = getDeadlineStatus(item);
+      <li
+        class="todo-item"
+        [class.todo-item--completed]="item.isCompleted"
+        [class.todo-item--overdue]="status === 'overdue'"
+      >
+        <div class="todo-main">
+          <div class="todo-header">
+            <span
+              class="completion-indicator"
+              [class.completion-indicator--done]="item.isCompleted"
+              [attr.aria-label]="item.isCompleted ? 'Completed' : 'Active'"
+            >
+              {{ item.isCompleted ? 'Done' : 'Active' }}
+            </span>
+            <h3 class="todo-title">{{ item.title }}</h3>
+          </div>
+
+          @if (item.description) {
+            <p class="todo-description">{{ item.description }}</p>
+          }
+        </div>
+
+        <div class="todo-meta">
+          <span
+            class="status-badge"
+            [class.status-badge--overdue]="status === 'overdue'"
+            [class.status-badge--due-today]="status === 'dueToday'"
+            [class.status-badge--upcoming]="status === 'upcoming'"
+            [class.status-badge--completed]="status === 'completed'"
+            [class.status-badge--none]="status === 'none'"
+          >
+            {{ getDeadlineLabel(status) }}
+          </span>
+
+          @if (item.deadline) {
+            <time class="todo-date" [attr.datetime]="item.deadline">
+              Due {{ item.deadline | date: 'MMM d, y, HH:mm' : 'UTC' }} UTC
+            </time>
+          }
+
+          <time class="todo-created" [attr.datetime]="item.createdAt">
+            Created {{ item.createdAt | date: 'MMM d, y' : 'UTC' }}
+          </time>
+        </div>
+      </li>
+    }
+  </ul>
+}
