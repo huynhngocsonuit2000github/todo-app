@@ -1,0 +1,18 @@
+export interface ShellNavItem {
+  label: string;
+  route: string;
+  description: string;
+}
+
+export const SHELL_NAV_ITEMS: readonly ShellNavItem[] = [
+  {
+    label: 'Todos',
+    route: '/todos',
+    description: 'Manage tasks, completion state, and deadlines',
+  },
+  {
+    label: 'Statistics',
+    route: '/statistics',
+    description: 'View completion rates and deadline summaries',
+  },
+] as const;

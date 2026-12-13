@@ -1,0 +1,29 @@
+import { Routes } from '@angular/router';
+
+export const routes: Routes = [
+  {
+    path: '',
+    pathMatch: 'full',
+    redirectTo: 'todos',
+  },
+  {
+    path: 'todos',
+    title: 'Todos | TodoApp',
+    loadComponent: () =>
+      import('./features/todos/pages/todos-shell/todos-shell.component').then(
+        (m) => m.TodosShellComponent
+      ),
+  },
+  {
+    path: 'statistics',
+    title: 'Statistics | TodoApp',
+    loadComponent: () =>
+      import('./features/statistics/pages/statistics-shell/statistics-shell.component').then(
+        (m) => m.StatisticsShellComponent
+      ),
+  },
+  {
+    path: '**',
+    redirectTo: 'todos',
+  },
+];

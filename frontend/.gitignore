@@ -1,0 +1,7 @@
+# Angular / Node build and test artifacts
+/dist
+/tmp
+/out-tsc
+/.angular
+/coverage
+/node_modules
