@@ -13,6 +13,12 @@
     </div>
   </header>
 
+  <app-todo-statistics-panel
+    [statistics]="statistics()"
+    [loading]="statisticsLoading()"
+    [errorMessage]="statisticsError()"
+  />
+
   <div class="workspace-grid">
     <div class="surface-card primary-panel" aria-label="Task list area">
       <div class="panel-header">
