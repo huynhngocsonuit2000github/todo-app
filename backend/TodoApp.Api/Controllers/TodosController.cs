@@ -19,13 +19,16 @@ public sealed class TodosController : ControllerBase
     }
 
     /// <summary>
-    /// Returns all persisted todo items.
+    /// Returns persisted todo items matching optional search and status filter parameters.
     /// </summary>
     [HttpGet]
     [ProducesResponseType(typeof(TodoListResponse), StatusCodes.Status200OK)]
-    public async Task<ActionResult<TodoListResponse>> GetAll(CancellationToken cancellationToken)
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<TodoListResponse>> GetAll(
+        [FromQuery] TodoQueryParameters query,
+        CancellationToken cancellationToken)
     {
-        var response = await _todoReadService.GetAllAsync(cancellationToken);
+        var response = await _todoReadService.GetAllAsync(query, cancellationToken);
         return Ok(response);
     }
 

@@ -298,6 +298,137 @@ public sealed class TodosReadControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task GetAll_WithSearchQuery_FiltersByTitleCaseInsensitively()
+    {
+        using var factory = CreateFactory("search-title.db");
+        var baseTime = new DateTime(2026, 12, 13, 10, 0, 0, DateTimeKind.Utc);
+
+        await SeedTodosAsync(
+            factory,
+            new Todo
+            {
+                Title = "Buy groceries",
+                Description = "Milk and bread",
+                IsCompleted = false,
+                CreatedAt = baseTime,
+                Deadline = null
+            },
+            new Todo
+            {
+                Title = "Review GROCERY receipt",
+                Description = "Check totals",
+                IsCompleted = true,
+                CreatedAt = baseTime.AddMinutes(1),
+                Deadline = null
+            },
+            new Todo
+            {
+                Title = "Write unit tests",
+                Description = "Cover groceries scenario",
+                IsCompleted = false,
+                CreatedAt = baseTime.AddMinutes(2),
+                Deadline = null
+            });
+
+        using var client = factory.CreateClient();
+        using var response = await client.GetAsync($"{TodoApiRoutes.Todos}?search=grocer");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var payload = await response.Content.ReadFromJsonAsync<TodoListResponse>(TodoJsonOptions.CreateDefault());
+        Assert.NotNull(payload);
+        Assert.Equal(2, payload.TotalCount);
+        Assert.Equal(2, payload.Items.Count);
+        Assert.Equal("Review GROCERY receipt", payload.Items[0].Title);
+        Assert.Equal("Buy groceries", payload.Items[1].Title);
+    }
+
+    [Theory]
+    [InlineData("active", new[] { "Active task" })]
+    [InlineData("completed", new[] { "Completed task" })]
+    [InlineData("all", new[] { "Completed task", "Active task" })]
+    public async Task GetAll_WithStatusFilter_ReturnsMatchingTodos(string status, string[] expectedTitles)
+    {
+        using var factory = CreateFactory($"status-filter-{status}.db");
+        var baseTime = new DateTime(2026, 12, 13, 10, 0, 0, DateTimeKind.Utc);
+
+        await SeedTodosAsync(
+            factory,
+            new Todo
+            {
+                Title = "Active task",
+                Description = string.Empty,
+                IsCompleted = false,
+                CreatedAt = baseTime,
+                Deadline = null
+            },
+            new Todo
+            {
+                Title = "Completed task",
+                Description = string.Empty,
+                IsCompleted = true,
+                CreatedAt = baseTime.AddMinutes(1),
+                Deadline = null
+            });
+
+        using var client = factory.CreateClient();
+        using var response = await client.GetAsync($"{TodoApiRoutes.Todos}?status={status}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var payload = await response.Content.ReadFromJsonAsync<TodoListResponse>(TodoJsonOptions.CreateDefault());
+        Assert.NotNull(payload);
+        Assert.Equal(expectedTitles.Length, payload.TotalCount);
+        Assert.Equal(expectedTitles, payload.Items.Select(item => item.Title).ToArray());
+    }
+
+    [Fact]
+    public async Task GetAll_WithSearchAndStatusCombined_AppliesBothFilters()
+    {
+        using var factory = CreateFactory("combined-search-status.db");
+        var baseTime = new DateTime(2026, 12, 13, 10, 0, 0, DateTimeKind.Utc);
+
+        await SeedTodosAsync(
+            factory,
+            new Todo
+            {
+                Title = "Deploy API",
+                Description = "Active deployment",
+                IsCompleted = false,
+                CreatedAt = baseTime,
+                Deadline = null
+            },
+            new Todo
+            {
+                Title = "Deploy UI",
+                Description = "Completed deployment",
+                IsCompleted = true,
+                CreatedAt = baseTime.AddMinutes(1),
+                Deadline = null
+            },
+            new Todo
+            {
+                Title = "Write docs",
+                Description = "Active docs",
+                IsCompleted = false,
+                CreatedAt = baseTime.AddMinutes(2),
+                Deadline = null
+            });
+
+        using var client = factory.CreateClient();
+        using var response = await client.GetAsync($"{TodoApiRoutes.Todos}?search=deploy&status=active");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var payload = await response.Content.ReadFromJsonAsync<TodoListResponse>(TodoJsonOptions.CreateDefault());
+        Assert.NotNull(payload);
+        Assert.Equal(1, payload.TotalCount);
+        var item = Assert.Single(payload.Items);
+        Assert.Equal("Deploy API", item.Title);
+        Assert.False(item.IsCompleted);
+    }
+
+    [Fact]
     public void Services_ResolveTodoReadService()
     {
         using var factory = CreateFactory("di-check.db");

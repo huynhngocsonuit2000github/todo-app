@@ -18,10 +18,32 @@ public sealed class TodoReadService : ITodoReadService
     }
 
     /// <inheritdoc />
-    public async Task<TodoListResponse> GetAllAsync(CancellationToken cancellationToken = default)
+    public Task<TodoListResponse> GetAllAsync(CancellationToken cancellationToken = default)
     {
-        var entities = await _dbContext.Todos
-            .AsNoTracking()
+        return GetAllAsync(new TodoQueryParameters(), cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<TodoListResponse> GetAllAsync(TodoQueryParameters query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        IQueryable<Todo> todosQuery = _dbContext.Todos.AsNoTracking();
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var normalizedSearch = query.Search.Trim().ToLowerInvariant();
+            todosQuery = todosQuery.Where(todo => todo.Title.ToLower().Contains(normalizedSearch));
+        }
+
+        todosQuery = query.Status switch
+        {
+            TodoCompletionFilter.Active => todosQuery.Where(todo => !todo.IsCompleted),
+            TodoCompletionFilter.Completed => todosQuery.Where(todo => todo.IsCompleted),
+            _ => todosQuery
+        };
+
+        var entities = await todosQuery
             .OrderByDescending(todo => todo.CreatedAt)
             .ThenByDescending(todo => todo.Id)
             .ToListAsync(cancellationToken);
