@@ -1,0 +1,514 @@
+import { InjectionToken, Injectable, inject, signal } from '@angular/core';
+import { Observable, defer, of, throwError } from 'rxjs';
+
+import {
+  CreateTodoRequest,
+  HealthStatusResponse,
+  TODO_API_ROUTES,
+  TodoApiError,
+  TodoApiService,
+  TodoItemDto,
+  TodoListResponse,
+  TodoQueryParameters,
+  TodoSortField,
+  TodoStatisticsDto,
+  UpdateTodoCompletionRequest,
+  UpdateTodoRequest,
+  computeTodoCompletionRate,
+  computeTodoDeadlineStatus,
+  createTodoNotFoundErrorResponse,
+  createValidationErrorResponse,
+  normalizeToUtcIsoString,
+  normalizeTodoQuery,
+  validateCreateTodoRequest,
+  validateTodoId,
+  validateTodoQueryParameters,
+  validateUpdateTodoCompletionRequest,
+  validateUpdateTodoRequest,
+} from '../models/todo.models';
+
+/**
+ * Clock provider token used by TodoMockService for deterministic UTC testing.
+ */
+export const TODO_MOCK_CLOCK = new InjectionToken<() => Date>('TODO_MOCK_CLOCK', {
+  providedIn: 'root',
+  factory: () => () => new Date(),
+});
+
+const DAY_IN_MS = 86_400_000;
+
+/**
+ * Builds deterministic default mock Todo items spanning all completion and deadline states.
+ */
+export function createDefaultTodoSeed(nowUtc: Date = new Date()): TodoItemDto[] {
+  const nowMs = nowUtc.getTime();
+  const endOfTodayUtc = new Date(
+    Date.UTC(
+      nowUtc.getUTCFullYear(),
+      nowUtc.getUTCMonth(),
+      nowUtc.getUTCDate(),
+      23,
+      59,
+      59,
+      999
+    )
+  );
+
+  return [
+    {
+      id: 1,
+      title: 'Review shared API contracts',
+      description: 'Verify DTO field names, UTC timestamps, and validation rules.',
+      isCompleted: false,
+      createdAt: new Date(nowMs - 5 * DAY_IN_MS).toISOString(),
+      deadline: new Date(nowMs + 3 * DAY_IN_MS).toISOString(),
+    },
+    {
+      id: 2,
+      title: 'Submit sprint progress summary',
+      description: 'Send today’s status report before end of UTC day.',
+      isCompleted: false,
+      createdAt: new Date(nowMs - 4 * DAY_IN_MS).toISOString(),
+      deadline: endOfTodayUtc.toISOString(),
+    },
+    {
+      id: 3,
+      title: 'Triage overdue dependency update',
+      description: 'Check security advisories and update patch dependencies.',
+      isCompleted: false,
+      createdAt: new Date(nowMs - 3 * DAY_IN_MS).toISOString(),
+      deadline: new Date(nowMs - 2 * DAY_IN_MS).toISOString(),
+    },
+    {
+      id: 4,
+      title: 'Refine component accessibility labels',
+      description: 'Audit keyboard focus order and ARIA attributes.',
+      isCompleted: false,
+      createdAt: new Date(nowMs - 2 * DAY_IN_MS).toISOString(),
+      deadline: null,
+    },
+    {
+      id: 5,
+      title: 'Configure SQLite persistence baseline',
+      description: 'Initial schema migration and connection options verified.',
+      isCompleted: true,
+      createdAt: new Date(nowMs - 6 * DAY_IN_MS).toISOString(),
+      deadline: new Date(nowMs - 1 * DAY_IN_MS).toISOString(),
+    },
+    {
+      id: 6,
+      title: 'Set up light and dark CSS themes',
+      description: 'Persist theme choice in browser localStorage.',
+      isCompleted: true,
+      createdAt: new Date(nowMs - 1 * DAY_IN_MS).toISOString(),
+      deadline: null,
+    },
+  ];
+}
+
+/**
+ * In-memory typed mock implementation of TodoApiService matching backend REST contracts.
+ */
+@Injectable({
+  providedIn: 'root',
+})
+export class TodoMockService implements TodoApiService {
+  private readonly clock = inject(TODO_MOCK_CLOCK);
+  private readonly itemsSignal = signal<TodoItemDto[]>([]);
+  private nextId = 1;
+
+  /** Readonly reactive snapshot of stored Todo DTOs. */
+  readonly todos = this.itemsSignal.asReadonly();
+
+  constructor() {
+    this.reset();
+  }
+
+  /**
+   * Restores the default seeded Todo dataset using the current clock.
+   */
+  reset(): void {
+    this.seed(createDefaultTodoSeed(this.clock()));
+  }
+
+  /**
+   * Replaces the in-memory store with defensive clones of the provided items.
+   */
+  seed(items: readonly TodoItemDto[]): void {
+    const cloned = items.map(cloneTodoDto);
+    this.itemsSignal.set(cloned);
+    const maxId = cloned.reduce((max, item) => Math.max(max, item.id), 0);
+    this.nextId = maxId + 1;
+  }
+
+  /**
+   * Removes all Todo items from the in-memory store and resets ID generation to 1.
+   */
+  clear(): void {
+    this.itemsSignal.set([]);
+    this.nextId = 1;
+  }
+
+  /**
+   * Returns a defensive copy of all currently stored Todo DTOs.
+   */
+  snapshot(): TodoItemDto[] {
+    return this.itemsSignal().map(cloneTodoDto);
+  }
+
+  getHealth(): Observable<HealthStatusResponse> {
+    return defer(() =>
+      of({
+        status: 'Healthy',
+        application: 'TodoApp.MockApi',
+        timestampUtc: this.clock().toISOString(),
+      })
+    );
+  }
+
+  listTodos(query: TodoQueryParameters = {}): Observable<TodoListResponse> {
+    return defer(() => {
+      const validationErrors = validateTodoQueryParameters(query);
+      if (hasErrors(validationErrors)) {
+        return throwError(
+          () =>
+            new TodoApiError(
+              createValidationErrorResponse(validationErrors, TODO_API_ROUTES.todos)
+            )
+        );
+      }
+
+      const nowUtc = this.clock();
+      const normalized = normalizeTodoQuery(query);
+      const searchTerm = normalized.search.toLowerCase();
+      const deadlineFromMs =
+        normalized.deadlineFrom !== null ? Date.parse(normalized.deadlineFrom) : null;
+      const deadlineToMs =
+        normalized.deadlineTo !== null ? Date.parse(normalized.deadlineTo) : null;
+
+      const filtered = this.itemsSignal().filter((item) => {
+        if (searchTerm.length > 0) {
+          const matchesTitle = item.title.toLowerCase().includes(searchTerm);
+          const matchesDescription = item.description.toLowerCase().includes(searchTerm);
+          if (!matchesTitle && !matchesDescription) {
+            return false;
+          }
+        }
+
+        if (normalized.status === 'active' && item.isCompleted) {
+          return false;
+        }
+        if (normalized.status === 'completed' && !item.isCompleted) {
+          return false;
+        }
+
+        if (normalized.deadline !== 'all') {
+          if (normalized.deadline === 'hasDeadline') {
+            if (item.deadline === null) {
+              return false;
+            }
+          } else {
+            const status = computeTodoDeadlineStatus(
+              item.deadline,
+              item.isCompleted,
+              nowUtc
+            );
+            if (status !== normalized.deadline) {
+              return false;
+            }
+          }
+        }
+
+        if (deadlineFromMs !== null || deadlineToMs !== null) {
+          if (item.deadline === null) {
+            return false;
+          }
+
+          const itemDeadlineMs = Date.parse(item.deadline);
+          if (deadlineFromMs !== null && itemDeadlineMs < deadlineFromMs) {
+            return false;
+          }
+          if (deadlineToMs !== null && itemDeadlineMs > deadlineToMs) {
+            return false;
+          }
+        }
+
+        return true;
+      });
+
+      const sorted = [...filtered]
+        .sort((a, b) =>
+          compareTodos(a, b, normalized.sortBy, normalized.sortDirection)
+        )
+        .map(cloneTodoDto);
+
+      return of({
+        items: sorted,
+        totalCount: sorted.length,
+      });
+    });
+  }
+
+  getTodoById(id: number): Observable<TodoItemDto> {
+    return defer(() => {
+      const instance = TODO_API_ROUTES.todoById(id);
+      const idErrors = validateTodoId(id);
+      if (hasErrors(idErrors)) {
+        return throwError(
+          () => new TodoApiError(createValidationErrorResponse(idErrors, instance))
+        );
+      }
+
+      const found = this.itemsSignal().find((item) => item.id === id);
+      if (found === undefined) {
+        return throwError(
+          () => new TodoApiError(createTodoNotFoundErrorResponse(id, instance))
+        );
+      }
+
+      return of(cloneTodoDto(found));
+    });
+  }
+
+  createTodo(request: CreateTodoRequest): Observable<TodoItemDto> {
+    return defer(() => {
+      const validationErrors = validateCreateTodoRequest(request);
+      if (hasErrors(validationErrors)) {
+        return throwError(
+          () =>
+            new TodoApiError(
+              createValidationErrorResponse(validationErrors, TODO_API_ROUTES.todos)
+            )
+        );
+      }
+
+      const created: TodoItemDto = {
+        id: this.nextId++,
+        title: request.title.trim(),
+        description: request.description?.trim() ?? '',
+        isCompleted: false,
+        createdAt: this.clock().toISOString(),
+        deadline: normalizeToUtcIsoString(request.deadline),
+      };
+
+      this.itemsSignal.update((items) => [...items, created]);
+      return of(cloneTodoDto(created));
+    });
+  }
+
+  updateTodo(id: number, request: UpdateTodoRequest): Observable<TodoItemDto> {
+    return defer(() => {
+      const instance = TODO_API_ROUTES.todoById(id);
+      const errors = {
+        ...validateTodoId(id),
+        ...validateUpdateTodoRequest(request),
+      };
+
+      if (hasErrors(errors)) {
+        return throwError(
+          () => new TodoApiError(createValidationErrorResponse(errors, instance))
+        );
+      }
+
+      const currentItems = this.itemsSignal();
+      const index = currentItems.findIndex((item) => item.id === id);
+      if (index === -1) {
+        return throwError(
+          () => new TodoApiError(createTodoNotFoundErrorResponse(id, instance))
+        );
+      }
+
+      const existing = currentItems[index];
+      const updated: TodoItemDto = {
+        id: existing.id,
+        title: request.title.trim(),
+        description: request.description?.trim() ?? '',
+        isCompleted: request.isCompleted,
+        createdAt: existing.createdAt,
+        deadline: normalizeToUtcIsoString(request.deadline),
+      };
+
+      this.itemsSignal.update((items) =>
+        items.map((item) => (item.id === id ? updated : item))
+      );
+
+      return of(cloneTodoDto(updated));
+    });
+  }
+
+  updateTodoCompletion(
+    id: number,
+    request: UpdateTodoCompletionRequest
+  ): Observable<TodoItemDto> {
+    return defer(() => {
+      const instance = TODO_API_ROUTES.todoCompletion(id);
+      const errors = {
+        ...validateTodoId(id),
+        ...validateUpdateTodoCompletionRequest(request),
+      };
+
+      if (hasErrors(errors)) {
+        return throwError(
+          () => new TodoApiError(createValidationErrorResponse(errors, instance))
+        );
+      }
+
+      const currentItems = this.itemsSignal();
+      const existing = currentItems.find((item) => item.id === id);
+      if (existing === undefined) {
+        return throwError(
+          () => new TodoApiError(createTodoNotFoundErrorResponse(id, instance))
+        );
+      }
+
+      const updated: TodoItemDto = {
+        ...existing,
+        isCompleted: request.isCompleted,
+      };
+
+      if (existing.isCompleted !== request.isCompleted) {
+        this.itemsSignal.update((items) =>
+          items.map((item) => (item.id === id ? updated : item))
+        );
+      }
+
+      return of(cloneTodoDto(updated));
+    });
+  }
+
+  deleteTodo(id: number): Observable<void> {
+    return defer(() => {
+      const instance = TODO_API_ROUTES.todoById(id);
+      const idErrors = validateTodoId(id);
+      if (hasErrors(idErrors)) {
+        return throwError(
+          () => new TodoApiError(createValidationErrorResponse(idErrors, instance))
+        );
+      }
+
+      const exists = this.itemsSignal().some((item) => item.id === id);
+      if (!exists) {
+        return throwError(
+          () => new TodoApiError(createTodoNotFoundErrorResponse(id, instance))
+        );
+      }
+
+      this.itemsSignal.update((items) => items.filter((item) => item.id !== id));
+      return of(undefined);
+    });
+  }
+
+  getStatistics(): Observable<TodoStatisticsDto> {
+    return defer(() => {
+      const nowUtc = this.clock();
+      const items = this.itemsSignal();
+      const totalCount = items.length;
+      let completedCount = 0;
+      let overdueCount = 0;
+      let dueTodayCount = 0;
+      let upcomingCount = 0;
+      let noDeadlineCount = 0;
+
+      for (const item of items) {
+        if (item.isCompleted) {
+          completedCount++;
+        }
+
+        switch (computeTodoDeadlineStatus(item.deadline, item.isCompleted, nowUtc)) {
+          case 'none':
+            noDeadlineCount++;
+            break;
+          case 'overdue':
+            overdueCount++;
+            break;
+          case 'dueToday':
+            dueTodayCount++;
+            break;
+          case 'upcoming':
+            upcomingCount++;
+            break;
+          case 'completed':
+            break;
+        }
+      }
+
+      const activeCount = totalCount - completedCount;
+      const completionRate = computeTodoCompletionRate(completedCount, totalCount);
+
+      return of({
+        totalCount,
+        completedCount,
+        activeCount,
+        overdueCount,
+        dueTodayCount,
+        upcomingCount,
+        noDeadlineCount,
+        completionRate,
+        computedAtUtc: nowUtc.toISOString(),
+      });
+    });
+  }
+}
+
+function cloneTodoDto(dto: TodoItemDto): TodoItemDto {
+  return { ...dto };
+}
+
+function hasErrors(errors: Record<string, string[]>): boolean {
+  return Object.keys(errors).length > 0;
+}
+
+function compareTodos(
+  a: TodoItemDto,
+  b: TodoItemDto,
+  sortBy: TodoSortField,
+  sortDirection: 'asc' | 'desc'
+): number {
+  const directionFactor = sortDirection === 'asc' ? 1 : -1;
+  let primary = 0;
+
+  switch (sortBy) {
+    case 'createdAt':
+      primary = (Date.parse(a.createdAt) - Date.parse(b.createdAt)) * directionFactor;
+      break;
+    case 'deadline':
+      if (a.deadline === null && b.deadline === null) {
+        primary = 0;
+      } else if (a.deadline === null) {
+        return 1;
+      } else if (b.deadline === null) {
+        return -1;
+      } else {
+        primary = (Date.parse(a.deadline) - Date.parse(b.deadline)) * directionFactor;
+      }
+      break;
+    case 'title': {
+      const aLower = a.title.toLowerCase();
+      const bLower = b.title.toLowerCase();
+      if (aLower < bLower) {
+        primary = -1 * directionFactor;
+      } else if (aLower > bLower) {
+        primary = 1 * directionFactor;
+      } else if (a.title < b.title) {
+        primary = -1 * directionFactor;
+      } else if (a.title > b.title) {
+        primary = 1 * directionFactor;
+      }
+      break;
+    }
+    case 'isCompleted':
+      primary = (Number(a.isCompleted) - Number(b.isCompleted)) * directionFactor;
+      break;
+  }
+
+  if (primary !== 0) {
+    return primary;
+  }
+
+  const createdTie = Date.parse(b.createdAt) - Date.parse(a.createdAt);
+  if (createdTie !== 0) {
+    return createdTie;
+  }
+
+  return b.id - a.id;
+}
