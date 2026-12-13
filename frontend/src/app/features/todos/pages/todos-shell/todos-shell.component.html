@@ -28,86 +28,40 @@
         }
       </div>
 
+      <app-todo-query-bar
+        [query]="query()"
+        [totalCount]="totalCount()"
+        (queryChange)="onQueryChange($event)"
+        (resetQuery)="onResetQuery()"
+      />
+
       @if (statusMessage()) {
         <div class="status-banner" role="status">
           {{ statusMessage() }}
         </div>
       }
 
-      @if (loadError()) {
+      @if (actionErrorMessage()) {
         <div class="error-banner" role="alert">
-          {{ loadError() }}
+          {{ actionErrorMessage() }}
         </div>
       }
 
-      @if (loading()) {
-        <div class="empty-shell" role="status">
-          <p class="empty-title">Loading todos...</p>
-        </div>
-      } @else if (todos().length === 0) {
-        <div class="empty-shell" role="status">
-          <p class="empty-title">No todos yet</p>
-          <p class="empty-description">
-            Use the Create Todo form to add your first task with an optional description and deadline.
-          </p>
+      @if (errorMessage()) {
+        <div class="empty-shell" role="alert">
+          <p class="empty-title">Could not load todos</p>
+          <p class="empty-description">{{ errorMessage() }}</p>
         </div>
       } @else {
-        <ul class="todo-list" aria-label="Todo items">
-          @for (todo of todos(); track todo.id) {
-            <li
-              class="todo-item"
-              [class.todo-item-completed]="todo.isCompleted"
-              [class.todo-item-editing]="editingTodo()?.id === todo.id"
-            >
-              <div class="todo-item-main">
-                <div class="todo-item-header">
-                  <h3 class="todo-item-title">{{ todo.title }}</h3>
-                  <div class="todo-badges">
-                    <span
-                      class="status-pill"
-                      [attr.data-completed]="todo.isCompleted"
-                    >
-                      {{ todo.isCompleted ? 'Completed' : 'Active' }}
-                    </span>
-                    <span
-                      class="deadline-pill"
-                      [attr.data-deadline-status]="todo.deadlineStatus"
-                    >
-                      {{ deadlineStatusLabel(todo.deadlineStatus) }}
-                    </span>
-                  </div>
-                </div>
-
-                @if (todo.description) {
-                  <p class="todo-item-description">{{ todo.description }}</p>
-                }
-
-                <div class="todo-item-meta">
-                  <span>
-                    Created {{ todo.createdAt | date: 'MMM d, y, HH:mm' : 'UTC' }} UTC
-                  </span>
-                  @if (todo.deadline) {
-                    <span>
-                      Due {{ todo.deadline | date: 'MMM d, y, HH:mm' }}
-                    </span>
-                  }
-                </div>
-              </div>
-
-              <div class="todo-item-actions">
-                <button
-                  type="button"
-                  class="edit-todo-btn"
-                  [attr.aria-pressed]="editingTodo()?.id === todo.id"
-                  [attr.aria-label]="'Edit ' + todo.title"
-                  (click)="startEditing(todo)"
-                >
-                  {{ editingTodo()?.id === todo.id ? 'Editing' : 'Edit' }}
-                </button>
-              </div>
-            </li>
-          }
-        </ul>
+        <app-todo-list
+          [items]="items()"
+          [loading]="loading()"
+          [pendingIds]="pendingIds()"
+          [editingId]="editingTodo()?.id ?? null"
+          (toggleCompletion)="onToggleCompletion($event)"
+          (deleteTodo)="onDeleteTodo($event)"
+          (editTodo)="startEditing($event)"
+        />
       }
     </div>
 

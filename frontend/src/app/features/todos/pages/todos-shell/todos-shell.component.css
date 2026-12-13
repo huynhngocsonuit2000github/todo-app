@@ -133,6 +133,11 @@
   color: var(--status-danger);
 }
 
+app-todo-query-bar {
+  display: block;
+  margin-bottom: 1rem;
+}
+
 .empty-shell {
   padding: 2rem 1.25rem;
   border-radius: var(--radius-md);

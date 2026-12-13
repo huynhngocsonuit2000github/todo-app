@@ -4,12 +4,12 @@ import { throwError } from 'rxjs';
 import {
   TodoApiError,
   createValidationErrorResponse,
-} from '../../../core/models/todo.models';
-import { TODO_API_SERVICE } from '../../../core/services/todo-api.token';
+} from '../../../../core/models/todo.models';
+import { TODO_API_SERVICE } from '../../../../core/services/todo-api.token';
 import {
   TODO_MOCK_CLOCK,
   TodoMockService,
-} from '../../../core/services/todo-mock.service';
+} from '../../../../core/services/todo-mock.service';
 import { TodosShellComponent } from './todos-shell.component';
 
 describe('TodosShellComponent', () => {
@@ -75,7 +75,7 @@ describe('TodosShellComponent', () => {
       'Created "Document form validation".'
     );
 
-    const titles = Array.from(host.querySelectorAll('.todo-item-title')).map((el) =>
+    const titles = Array.from(host.querySelectorAll('.todo-title')).map((el) =>
       el.textContent?.trim()
     );
     expect(titles).toContain('Document form validation');
@@ -123,7 +123,7 @@ describe('TodosShellComponent', () => {
       'Create Todo'
     );
 
-    const updatedTitles = Array.from(host.querySelectorAll('.todo-item-title')).map(
+    const updatedTitles = Array.from(host.querySelectorAll('.todo-title')).map(
       (el) => el.textContent?.trim()
     );
     expect(updatedTitles).toContain('Updated mock task title');
@@ -132,7 +132,7 @@ describe('TodosShellComponent', () => {
 
   it('exits edit mode without saving when Cancel is clicked', () => {
     const firstTitleBefore = host
-      .querySelector('.todo-item-title')
+      .querySelector('.todo-title')
       ?.textContent?.trim();
     const editBtn = host.querySelector('.edit-todo-btn') as HTMLButtonElement;
     editBtn.click();
@@ -147,7 +147,7 @@ describe('TodosShellComponent', () => {
     expect(host.querySelector('app-todo-form .form-title')?.textContent?.trim()).toBe(
       'Create Todo'
     );
-    expect(host.querySelector('.todo-item-title')?.textContent?.trim()).toBe(
+    expect(host.querySelector('.todo-title')?.textContent?.trim()).toBe(
       firstTitleBefore
     );
   });
@@ -175,5 +175,62 @@ describe('TodosShellComponent', () => {
     expect(host.querySelector('.field-error')?.textContent?.trim()).toBe(
       'Title failed server validation.'
     );
+  });
+
+  it('completes, reopens, cancels delete, and deletes todos with mock service', () => {
+    const fixture = TestBed.createComponent(TodosShellComponent);
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    const initialCount = compiled.querySelectorAll('.todo-item').length;
+    const firstToggle = compiled.querySelector<HTMLButtonElement>('.action-btn--toggle');
+    expect(firstToggle?.textContent?.trim()).toBe('Complete');
+
+    firstToggle?.click();
+    fixture.detectChanges();
+    expect(compiled.querySelector<HTMLButtonElement>('.action-btn--toggle')?.textContent?.trim()).toBe('Reopen');
+
+    compiled.querySelector<HTMLButtonElement>('.action-btn--toggle')?.click();
+    fixture.detectChanges();
+    expect(compiled.querySelector<HTMLButtonElement>('.action-btn--toggle')?.textContent?.trim()).toBe('Complete');
+
+    compiled.querySelector<HTMLButtonElement>('.action-btn--delete')?.click();
+    fixture.detectChanges();
+    compiled.querySelector<HTMLButtonElement>('.action-btn--secondary')?.click();
+    fixture.detectChanges();
+    expect(compiled.querySelectorAll('.todo-item').length).toBe(initialCount);
+
+    compiled.querySelector<HTMLButtonElement>('.action-btn--delete')?.click();
+    fixture.detectChanges();
+    compiled.querySelector<HTMLButtonElement>('.action-btn--danger')?.click();
+    fixture.detectChanges();
+    expect(compiled.querySelectorAll('.todo-item').length).toBe(initialCount - 1);
+  });
+
+  it('updates displayed todo items when filtering and resetting via the query bar', () => {
+    const fixture = TestBed.createComponent(TodosShellComponent);
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    expect(compiled.querySelectorAll('.todo-item').length).toBe(6);
+
+    const statusButtons = Array.from(
+      compiled.querySelectorAll('.status-btn')
+    ) as HTMLButtonElement[];
+    const completedButton = statusButtons.find(
+      (button) => button.textContent?.trim() === 'Completed'
+    );
+    expect(completedButton).toBeDefined();
+    completedButton?.click();
+    fixture.detectChanges();
+
+    expect(compiled.querySelectorAll('.todo-item').length).toBe(2);
+
+    const resetButton = compiled.querySelector('.reset-btn') as HTMLButtonElement | null;
+    expect(resetButton).not.toBeNull();
+    resetButton?.click();
+    fixture.detectChanges();
+
+    expect(compiled.querySelectorAll('.todo-item').length).toBe(6);
   });
 });

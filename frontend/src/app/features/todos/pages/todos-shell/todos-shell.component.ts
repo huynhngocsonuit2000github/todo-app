@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -10,24 +9,30 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-
 import {
+  DEFAULT_TODO_QUERY,
   TodoApiError,
-  TodoDeadlineStatus,
   TodoItem,
   mapTodoDtoToModel,
-} from '../../../core/models/todo.models';
-import { TODO_API_SERVICE } from '../../../core/services/todo-api.token';
-import { TODO_MOCK_CLOCK } from '../../../core/services/todo-mock.service';
+} from '../../../../core/models/todo.models';
+import type {
+  NormalizedTodoQuery,
+  TodoItemDto,
+  TodoQueryParameters,
+} from '../../../../core/models/todo.models';
+import { TODO_API_SERVICE } from '../../../../core/services/todo-api.token';
+import { TODO_MOCK_CLOCK } from '../../../../core/services/todo-mock.service';
 import {
   TodoFormComponent,
   TodoFormSubmitEvent,
 } from '../../components/todo-form/todo-form.component';
+import { TodoListComponent } from '../../components/todo-list/todo-list.component';
+import { TodoQueryBarComponent } from '../../components/todo-query-bar/todo-query-bar.component';
 
 @Component({
   selector: 'app-todos-shell',
   standalone: true,
-  imports: [DatePipe, TodoFormComponent],
+  imports: [TodoQueryBarComponent, TodoListComponent, TodoFormComponent],
   templateUrl: './todos-shell.component.html',
   styleUrl: './todos-shell.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -39,17 +44,22 @@ export class TodosShellComponent implements OnInit {
 
   private readonly todoForm = viewChild(TodoFormComponent);
 
-  readonly todos = signal<readonly TodoItem[]>([]);
-  readonly loading = signal(false);
+  readonly query = signal<NormalizedTodoQuery>(DEFAULT_TODO_QUERY);
+  readonly items = signal<readonly TodoItemDto[]>([]);
+  readonly totalCount = signal<number>(0);
+  readonly loading = signal<boolean>(true);
+  readonly pendingIds = signal<readonly number[]>([]);
+  readonly errorMessage = signal<string | null>(null);
+  readonly actionErrorMessage = signal<string | null>(null);
+
   readonly saving = signal(false);
   readonly editingTodo = signal<TodoItem | null>(null);
-  readonly loadError = signal<string | null>(null);
   readonly formError = signal<string | null>(null);
   readonly formFieldErrors = signal<Record<string, string[]> | null>(null);
   readonly statusMessage = signal<string | null>(null);
 
   readonly itemCountLabel = computed(() => {
-    const count = this.todos().length;
+    const count = this.items().length;
     return count === 1 ? '1 item' : `${count} items`;
   });
 
@@ -57,37 +67,116 @@ export class TodosShellComponent implements OnInit {
     this.loadTodos();
   }
 
-  loadTodos(): void {
-    this.loading.set(true);
-    this.loadError.set(null);
+  onToggleCompletion(item: TodoItemDto): void {
+    this.actionErrorMessage.set(null);
+    this.setPending(item.id, true);
 
     this.todoApi
-      .listTodos()
+      .updateTodoCompletion(item.id, { isCompleted: !item.isCompleted })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (updated) => {
+          this.items.update((current) =>
+            current.map((entry) => (entry.id === updated.id ? updated : entry))
+          );
+          this.setPending(item.id, false);
+        },
+        error: () => {
+          this.actionErrorMessage.set('Unable to update todo completion status.');
+          this.setPending(item.id, false);
+        },
+      });
+  }
+
+  onDeleteTodo(item: TodoItemDto): void {
+    this.actionErrorMessage.set(null);
+    this.setPending(item.id, true);
+
+    this.todoApi
+      .deleteTodo(item.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.items.update((current) => {
+            const next = current.filter((entry) => entry.id !== item.id);
+            this.totalCount.set(next.length);
+            return next;
+          });
+          if (this.editingTodo()?.id === item.id) {
+            this.editingTodo.set(null);
+          }
+          this.setPending(item.id, false);
+        },
+        error: () => {
+          this.actionErrorMessage.set('Unable to delete todo right now.');
+          this.setPending(item.id, false);
+        },
+      });
+  }
+
+  private setPending(id: number, pending: boolean): void {
+    this.pendingIds.update((ids) => {
+      if (pending) {
+        return ids.includes(id) ? ids : [...ids, id];
+      }
+      return ids.filter((entry) => entry !== id);
+    });
+  }
+
+  onQueryChange(parameters: TodoQueryParameters): void {
+    this.query.update((current) => ({
+      ...current,
+      search: parameters.search ?? current.search,
+      status: parameters.status ?? current.status,
+      deadline: parameters.deadline ?? current.deadline,
+      sortBy: parameters.sortBy ?? current.sortBy,
+      sortDirection: parameters.sortDirection ?? current.sortDirection,
+    }));
+    this.loadTodos();
+  }
+
+  onResetQuery(): void {
+    this.query.set(DEFAULT_TODO_QUERY);
+    this.loadTodos();
+  }
+
+  loadTodos(): void {
+    this.loading.set(true);
+    this.errorMessage.set(null);
+    const current = this.query();
+
+    this.todoApi
+      .listTodos({
+        search: current.search,
+        status: current.status,
+        deadline: current.deadline,
+        sortBy: current.sortBy,
+        sortDirection: current.sortDirection,
+      })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (response) => {
-          const nowUtc = this.nowUtc();
-          this.todos.set(
-            response.items.map((dto) => mapTodoDtoToModel(dto, nowUtc))
-          );
+          this.items.set(response.items);
+          this.totalCount.set(response.totalCount);
           this.loading.set(false);
         },
         error: (err: unknown) => {
-          this.loadError.set(this.extractErrorMessage(err, 'Unable to load todos.'));
+          this.errorMessage.set(this.extractErrorMessage(err, 'Unable to load todos.'));
           this.loading.set(false);
         },
       });
   }
+
   startCreate(): void {
     this.editingTodo.set(null);
     this.clearFormErrors();
     this.todoForm()?.resetForm();
   }
 
-  startEditing(todo: TodoItem): void {
+  startEditing(todo: TodoItemDto): void {
     this.clearFormErrors();
     this.statusMessage.set(null);
-    this.editingTodo.set({ ...todo });
+    this.editingTodo.set(mapTodoDtoToModel(todo, this.nowUtc()));
   }
 
   onFormCancel(): void {

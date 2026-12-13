@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
 
 import {
   TodoDeadlineStatus,
@@ -18,10 +18,43 @@ import {
 export class TodoListComponent {
   readonly items = input<readonly TodoItemDto[]>([]);
   readonly loading = input<boolean>(false);
+  readonly pendingIds = input<readonly number[]>([]);
+  readonly editingId = input<number | null>(null);
   readonly emptyTitle = input<string>('No todos yet');
   readonly emptyDescription = input<string>(
     'Tasks will appear here once created or when filters match existing items.'
   );
+
+  readonly toggleCompletion = output<TodoItemDto>();
+  readonly deleteTodo = output<TodoItemDto>();
+  readonly editTodo = output<TodoItemDto>();
+
+  readonly confirmingDeleteId = signal<number | null>(null);
+
+  isPending(id: number): boolean {
+    return this.pendingIds().includes(id);
+  }
+
+  onToggleCompletion(item: TodoItemDto): void {
+    this.toggleCompletion.emit(item);
+  }
+
+  onEditTodo(item: TodoItemDto): void {
+    this.editTodo.emit(item);
+  }
+
+  requestDelete(id: number): void {
+    this.confirmingDeleteId.set(id);
+  }
+
+  cancelDelete(): void {
+    this.confirmingDeleteId.set(null);
+  }
+
+  confirmDelete(item: TodoItemDto): void {
+    this.confirmingDeleteId.set(null);
+    this.deleteTodo.emit(item);
+  }
 
   getDeadlineStatus(item: TodoItemDto): TodoDeadlineStatus {
     return computeTodoDeadlineStatus(item.deadline, item.isCompleted);

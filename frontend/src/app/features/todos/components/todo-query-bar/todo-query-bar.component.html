@@ -1,0 +1,80 @@
+<section class="query-bar" aria-label="Search and filter todos">
+  <div class="query-row">
+    <div class="search-field">
+      <label class="sr-only" for="todo-search-input">Search todos</label>
+      <input
+        id="todo-search-input"
+        class="search-input"
+        type="search"
+        placeholder="Search by title or description..."
+        [value]="query().search"
+        (input)="onSearchInput($event)"
+      />
+    </div>
+
+    <div class="status-group" role="group" aria-label="Filter by completion status">
+      @for (status of statusFilters; track status) {
+        <button
+          type="button"
+          class="status-btn"
+          [class.active]="query().status === status"
+          [attr.aria-pressed]="query().status === status"
+          (click)="onStatusSelect(status)"
+        >
+          {{ statusLabels[status] }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <div class="query-row controls-row">
+    <div class="select-group">
+      <label class="control-label" for="todo-deadline-filter">Deadline</label>
+      <select
+        id="todo-deadline-filter"
+        class="control-select"
+        [value]="query().deadline"
+        (change)="onDeadlineChange($event)"
+      >
+        @for (deadline of deadlineFilters; track deadline) {
+          <option [value]="deadline">{{ deadlineLabels[deadline] }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="select-group">
+      <label class="control-label" for="todo-sort-by">Sort by</label>
+      <select
+        id="todo-sort-by"
+        class="control-select"
+        [value]="query().sortBy"
+        (change)="onSortByChange($event)"
+      >
+        @for (field of sortFields; track field) {
+          <option [value]="field">{{ sortFieldLabels[field] }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="select-group">
+      <label class="control-label" for="todo-sort-direction">Order</label>
+      <select
+        id="todo-sort-direction"
+        class="control-select"
+        [value]="query().sortDirection"
+        (change)="onSortDirectionChange($event)"
+      >
+        @for (direction of sortDirections; track direction) {
+          <option [value]="direction">{{ sortDirectionLabels[direction] }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="query-meta">
+      <span class="result-count">{{ totalCount() }} {{ totalCount() === 1 ? 'item' : 'items' }}</span>
+      @if (hasActiveFilters()) {
+        <button type="button" class="reset-btn" (click)="onReset()">Reset</button>
+      }
+    </div>
+  </div>
+</section>

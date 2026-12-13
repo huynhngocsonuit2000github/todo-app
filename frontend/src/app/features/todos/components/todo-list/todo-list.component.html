@@ -54,6 +54,67 @@
           <time class="todo-created" [attr.datetime]="item.createdAt">
             Created {{ item.createdAt | date: 'MMM d, y' : 'UTC' }}
           </time>
+
+          <div class="todo-actions">
+            <button
+              type="button"
+              class="action-btn action-btn--edit edit-todo-btn"
+              [disabled]="isPending(item.id)"
+              [attr.aria-pressed]="editingId() === item.id"
+              [attr.aria-label]="'Edit ' + item.title"
+              (click)="onEditTodo(item)"
+            >
+              {{ editingId() === item.id ? 'Editing' : 'Edit' }}
+            </button>
+
+            <button
+              type="button"
+              class="action-btn action-btn--toggle"
+              [class.action-btn--reopen]="item.isCompleted"
+              [disabled]="isPending(item.id)"
+              [attr.aria-pressed]="item.isCompleted"
+              [attr.aria-label]="(item.isCompleted ? 'Reopen ' : 'Complete ') + item.title"
+              (click)="onToggleCompletion(item)"
+            >
+              {{ item.isCompleted ? 'Reopen' : 'Complete' }}
+            </button>
+
+            @if (confirmingDeleteId() === item.id) {
+              <div
+                class="delete-confirm"
+                role="group"
+                [attr.aria-label]="'Confirm delete ' + item.title"
+              >
+                <span class="delete-confirm-label">Delete?</span>
+                <button
+                  type="button"
+                  class="action-btn action-btn--danger"
+                  [disabled]="isPending(item.id)"
+                  (click)="confirmDelete(item)"
+                >
+                  Confirm
+                </button>
+                <button
+                  type="button"
+                  class="action-btn action-btn--secondary"
+                  [disabled]="isPending(item.id)"
+                  (click)="cancelDelete()"
+                >
+                  Cancel
+                </button>
+              </div>
+            } @else {
+              <button
+                type="button"
+                class="action-btn action-btn--delete"
+                [disabled]="isPending(item.id)"
+                [attr.aria-label]="'Delete ' + item.title"
+                (click)="requestDelete(item.id)"
+              >
+                Delete
+              </button>
+            }
+          </div>
         </div>
       </li>
     }
