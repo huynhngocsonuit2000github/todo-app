@@ -22,6 +22,13 @@
         </span>
       </div>
 
+      <app-todo-query-bar
+        [query]="query()"
+        [totalCount]="totalCount()"
+        (queryChange)="onQueryChange($event)"
+        (resetQuery)="onResetQuery()"
+      />
+
       @if (errorMessage()) {
         <div class="empty-shell" role="alert">
           <p class="empty-title">Could not load todos</p>

@@ -1,0 +1,25 @@
+@if (errorMessage()) {
+  <div class="stats-status stats-error" role="alert">
+    {{ errorMessage() }}
+  </div>
+}
+
+@if (loading()) {
+  <div class="stats-status" role="status" aria-live="polite">
+    Loading statistics...
+  </div>
+}
+
+<div class="stats-grid" role="list" aria-label="Todo statistics summary">
+  @for (card of cards(); track card.id) {
+    <article
+      class="surface-card stat-card"
+      [attr.data-stat-id]="card.id"
+      [attr.data-tone]="card.tone"
+      role="listitem"
+    >
+      <span class="stat-label">{{ card.label }}</span>
+      <strong class="stat-value">{{ card.value }}</strong>
+    </article>
+  }
+</div>
