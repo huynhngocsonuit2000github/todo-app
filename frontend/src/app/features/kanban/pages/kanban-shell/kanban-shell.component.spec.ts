@@ -124,7 +124,7 @@ describe('KanbanShellComponent', () => {
     apiSpy.updateTodoStatus.and.returnValue(of(updatedDto));
 
     const dragEvent = { preventDefault: jasmine.createSpy('preventDefault') } as unknown as DragEvent;
-    component.onDragStart(3);
+    component.onDragStart(dragEvent, 3);
     component.onDragOver(dragEvent, 'inProgress');
     await component.onDrop(dragEvent, 'inProgress');
     fixture.detectChanges();

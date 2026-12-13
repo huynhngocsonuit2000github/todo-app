@@ -40,7 +40,7 @@ describe('AppComponent', () => {
     const navLinks = Array.from(compiled.querySelectorAll('.desktop-nav .nav-link')).map((el) =>
       el.textContent?.trim()
     );
-    expect(navLinks).toEqual(['Todos', 'Calendar', 'Statistics', 'Settings']);
+    expect(navLinks).toEqual(['Todos', 'Kanban', 'Calendar', 'Statistics', 'Settings']);
   });
 
   it('redirects root path to /todos and navigates to /calendar and /statistics', async () => {

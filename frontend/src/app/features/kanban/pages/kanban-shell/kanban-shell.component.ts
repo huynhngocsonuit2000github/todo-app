@@ -132,6 +132,10 @@ export class KanbanShellComponent implements OnInit {
   }
 
   async moveTodoToStatus(todoId: number, targetStatus: TodoStatus): Promise<void> {
+    if (this.updatingIds().has(todoId)) {
+      return;
+    }
+
     const previousTodos = this.todos();
     const existing = previousTodos.find((item) => item.id === todoId);
     if (!existing || existing.status === targetStatus) {

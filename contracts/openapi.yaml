@@ -1053,6 +1053,8 @@ components:
       properties:
         isCompleted:
           type: boolean
+          description: Target completion state.
+          example: true
 
     UpdateTodoStatusRequest:
       type: object
@@ -1071,8 +1073,6 @@ components:
         - done
       description: Workflow status of a todo item.
       example: todo
-          description: Target completion state.
-          example: true
 
     SubtaskItemDto:
       type: object

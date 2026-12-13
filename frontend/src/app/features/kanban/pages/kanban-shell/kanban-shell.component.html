@@ -80,7 +80,7 @@
                     (change)="onStatusSelectChange(item.id, $event)"
                   >
                     @for (opt of columns; track opt.status) {
-                      <option [value]="opt.status">{{ opt.label }}</option>
+                      <option [value]="opt.status" [selected]="opt.status === item.status">{{ opt.label }}</option>
                     }
                   </select>
                 </div>

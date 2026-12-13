@@ -24,6 +24,7 @@ import {
   TodoQueryParameters,
   TodoSortField,
   TodoStatisticsDto,
+  TodoStatus,
   UpdateCategoryRequest,
   UpdateSubtaskCompletionRequest,
   UpdateSubtaskRequest,
@@ -648,11 +649,25 @@ export class TodoMockService implements TodoApiService {
           ? this.tagsSignal().filter((t) => request.tagIds!.includes(t.id))
           : existing.tags;
 
+      const nextStatus: TodoStatus =
+        request.status !== undefined && request.status !== null
+          ? request.status
+          : request.isCompleted
+            ? 'done'
+            : existing.status === 'done' || existing.status === undefined
+              ? 'todo'
+              : existing.status;
+      const nextIsCompleted =
+        request.status !== undefined && request.status !== null
+          ? nextStatus === 'done'
+          : request.isCompleted;
+
       const updated: TodoItemDto = {
         id: existing.id,
         title: request.title.trim(),
         description: request.description?.trim() ?? '',
-        isCompleted: request.isCompleted,
+        isCompleted: nextIsCompleted,
+        status: nextStatus,
         createdAt: existing.createdAt,
         deadline: normalizeToUtcIsoString(request.deadline),
         priority: request.priority ?? existing.priority,
@@ -694,10 +709,16 @@ export class TodoMockService implements TodoApiService {
         );
       }
 
+      const nextStatus: TodoStatus = request.isCompleted
+        ? 'done'
+        : existing.status === 'done' || existing.status === undefined
+          ? 'todo'
+          : existing.status;
+
       const updated: TodoItemDto = {
         ...existing,
         isCompleted: request.isCompleted,
-        status: request.isCompleted ? 'done' : 'todo',
+        status: nextStatus,
       };
 
       if (existing.isCompleted !== request.isCompleted) {
