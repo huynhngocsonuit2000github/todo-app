@@ -8,8 +8,8 @@ public static class TodoApiRoutes
     public const string HealthPlain = "/health";
     public const string Health = "/api/health";
     public const string Todos = "/api/todos";
-    public const string TodoByIdTemplate = "/api/todos/{id:int}";
-    public const string TodoCompletionTemplate = "/api/todos/{id:int}/completion";
+    public const string TodoByIdTemplate = "/api/todos/{id}";
+    public const string TodoCompletionTemplate = "/api/todos/{id}/completion";
     public const string Statistics = "/api/todos/statistics";
 
     public static string TodoById(int id) => $"{Todos}/{id}";

@@ -148,16 +148,16 @@ export function computeTodoDeadlineStatus(
     return 'none';
   }
 
-  if (isCompleted) {
-    return 'completed';
-  }
-
   const deadlineMs = Date.parse(deadline);
-  const nowMs = nowUtc.getTime();
   if (Number.isNaN(deadlineMs)) {
     return 'none';
   }
 
+  if (isCompleted) {
+    return 'completed';
+  }
+
+  const nowMs = nowUtc.getTime();
   if (deadlineMs < nowMs) {
     return 'overdue';
   }

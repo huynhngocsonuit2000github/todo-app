@@ -1,4 +1,9 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.Extensions.Primitives;
 using TodoApp.Api.Contracts;
 using Xunit;
 
@@ -95,6 +100,38 @@ public sealed class TodoContractValidationTests
         Assert.Empty(Validate(request));
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void UpdateTodoRequest_BlankTitle_FailsValidation(string blankTitle)
+    {
+        var request = new UpdateTodoRequest
+        {
+            Title = blankTitle,
+            IsCompleted = false
+        };
+
+        var errors = Validate(request);
+
+        Assert.Contains(errors, error => error.MemberNames.Contains(nameof(UpdateTodoRequest.Title)));
+    }
+
+    [Fact]
+    public void UpdateTodoRequest_ExceedingLengthLimits_FailsValidation()
+    {
+        var request = new UpdateTodoRequest
+        {
+            Title = new string('t', TodoContractConstants.TitleMaxLength + 1),
+            Description = new string('d', TodoContractConstants.DescriptionMaxLength + 1),
+            IsCompleted = true
+        };
+
+        var errors = Validate(request);
+
+        Assert.Contains(errors, error => error.MemberNames.Contains(nameof(UpdateTodoRequest.Title)));
+        Assert.Contains(errors, error => error.MemberNames.Contains(nameof(UpdateTodoRequest.Description)));
+    }
+
     [Fact]
     public void UpdateTodoCompletionRequest_RequiresIsCompleted()
     {
@@ -155,5 +192,149 @@ public sealed class TodoContractValidationTests
             errors,
             error => error.MemberNames.Contains(nameof(TodoQueryParameters.DeadlineFrom))
                 && error.MemberNames.Contains(nameof(TodoQueryParameters.DeadlineTo)));
+    }
+
+    [Fact]
+    public void TodoQueryParameters_UndefinedEnumValues_FailValidation()
+    {
+        var invalid = new TodoQueryParameters
+        {
+            Status = (TodoCompletionFilter)999,
+            Deadline = (TodoDeadlineFilter)999,
+            SortBy = (TodoSortField)42,
+            SortDirection = (SortDirection)99
+        };
+
+        var errors = Validate(invalid);
+
+        Assert.Contains(errors, error => error.MemberNames.Contains(nameof(TodoQueryParameters.Status)));
+        Assert.Contains(errors, error => error.MemberNames.Contains(nameof(TodoQueryParameters.Deadline)));
+        Assert.Contains(errors, error => error.MemberNames.Contains(nameof(TodoQueryParameters.SortBy)));
+        Assert.Contains(errors, error => error.MemberNames.Contains(nameof(TodoQueryParameters.SortDirection)));
+    }
+
+    [Fact]
+    public void TodoQueryParameters_UnspecifiedDeadlineKind_FailsValidation()
+    {
+        var invalidFrom = new TodoQueryParameters
+        {
+            DeadlineFrom = new DateTime(2026, 12, 20, 18, 30, 0, DateTimeKind.Unspecified)
+        };
+        var invalidTo = new TodoQueryParameters
+        {
+            DeadlineTo = new DateTime(2026, 12, 20, 18, 30, 0, DateTimeKind.Unspecified)
+        };
+
+        Assert.Contains(
+            Validate(invalidFrom),
+            error => error.MemberNames.Contains(nameof(TodoQueryParameters.DeadlineFrom)));
+        Assert.Contains(
+            Validate(invalidTo),
+            error => error.MemberNames.Contains(nameof(TodoQueryParameters.DeadlineTo)));
+    }
+
+    [Fact]
+    public void TodoQueryParameters_DeadlineRangeProperties_UseUtcDateTimeModelBinder()
+    {
+        var fromAttr = typeof(TodoQueryParameters)
+            .GetProperty(nameof(TodoQueryParameters.DeadlineFrom))!
+            .GetCustomAttributes(typeof(ModelBinderAttribute), inherit: false)
+            .Cast<ModelBinderAttribute>()
+            .Single();
+        var toAttr = typeof(TodoQueryParameters)
+            .GetProperty(nameof(TodoQueryParameters.DeadlineTo))!
+            .GetCustomAttributes(typeof(ModelBinderAttribute), inherit: false)
+            .Cast<ModelBinderAttribute>()
+            .Single();
+
+        Assert.Equal(typeof(UtcDateTimeModelBinder), fromAttr.BinderType);
+        Assert.Equal(typeof(UtcDateTimeModelBinder), toAttr.BinderType);
+    }
+
+    [Theory]
+    [InlineData("2026-12-20T18:30:00Z", 2026, 12, 20, 18, 30, 0)]
+    [InlineData("2026-12-20T20:30:00+02:00", 2026, 12, 20, 18, 30, 0)]
+    [InlineData("2026-12-20T13:30:00-05:00", 2026, 12, 20, 18, 30, 0)]
+    public async Task UtcDateTimeModelBinder_ValidTimestamps_BindToUtc(
+        string rawValue,
+        int year,
+        int month,
+        int day,
+        int hour,
+        int minute,
+        int second)
+    {
+        var context = await BindQueryTimestampAsync(nameof(TodoQueryParameters.DeadlineFrom), rawValue);
+
+        Assert.True(context.ModelState.IsValid);
+        Assert.True(context.Result.IsModelSet);
+        var bound = Assert.IsType<DateTime>(context.Result.Model);
+        Assert.Equal(DateTimeKind.Utc, bound.Kind);
+        Assert.Equal(new DateTime(year, month, day, hour, minute, second, DateTimeKind.Utc), bound);
+    }
+
+    [Theory]
+    [InlineData("2026-12-20")]
+    [InlineData("2026-12-20T18:30:00")]
+    [InlineData("   ")]
+    [InlineData("not-a-date")]
+    public async Task UtcDateTimeModelBinder_NaiveOrInvalidTimestamps_AddModelError(string rawValue)
+    {
+        var context = await BindQueryTimestampAsync(nameof(TodoQueryParameters.DeadlineTo), rawValue);
+
+        Assert.False(context.ModelState.IsValid);
+        Assert.False(context.Result.IsModelSet);
+        Assert.True(context.ModelState.ContainsKey(nameof(TodoQueryParameters.DeadlineTo)));
+    }
+
+    [Fact]
+    public async Task UtcDateTimeModelBinder_OmittedOrEmptyNullableQueryValue_DoesNotFail()
+    {
+        var omitted = await BindQueryTimestampAsync(
+            nameof(TodoQueryParameters.DeadlineFrom),
+            rawValue: null,
+            includeParameter: false);
+        Assert.True(omitted.ModelState.IsValid);
+        Assert.False(omitted.Result.IsModelSet);
+
+        var empty = await BindQueryTimestampAsync(nameof(TodoQueryParameters.DeadlineFrom), string.Empty);
+        Assert.True(empty.ModelState.IsValid);
+        Assert.True(empty.Result.IsModelSet);
+        Assert.Null(empty.Result.Model);
+    }
+
+    [Fact]
+    public void TodoApiRoutes_TemplatesAllowInvalidIdsToReachValidation()
+    {
+        Assert.Equal("/api/todos/{id}", TodoApiRoutes.TodoByIdTemplate);
+        Assert.Equal("/api/todos/{id}/completion", TodoApiRoutes.TodoCompletionTemplate);
+        Assert.Equal("/api/todos/42", TodoApiRoutes.TodoById(42));
+        Assert.Equal("/api/todos/42/completion", TodoApiRoutes.TodoCompletion(42));
+    }
+
+    private static async Task<DefaultModelBindingContext> BindQueryTimestampAsync(
+        string propertyName,
+        string? rawValue,
+        bool includeParameter = true)
+    {
+        var values = includeParameter
+            ? new Dictionary<string, StringValues> { [propertyName] = new StringValues(rawValue) }
+            : new Dictionary<string, StringValues>();
+
+        var context = new DefaultModelBindingContext
+        {
+            ModelMetadata = new EmptyModelMetadataProvider()
+                .GetMetadataForProperty(typeof(TodoQueryParameters), propertyName),
+            ModelName = propertyName,
+            ModelState = new ModelStateDictionary(),
+            ValueProvider = new QueryStringValueProvider(
+                BindingSource.Query,
+                new QueryCollection(values),
+                CultureInfo.InvariantCulture)
+        };
+
+        var binder = new UtcDateTimeModelBinder();
+        await binder.BindModelAsync(context);
+        return context;
     }
 }

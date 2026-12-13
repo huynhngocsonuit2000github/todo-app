@@ -43,20 +43,17 @@ public static class TodoJsonOptions
 /// </summary>
 public sealed class UtcDateTimeJsonConverter : JsonConverter<DateTime>
 {
-    private const string InvalidTimestampMessage =
-        "Timestamp must be an ISO-8601 string with UTC 'Z' or an explicit timezone offset (e.g., '2026-12-20T18:30:00Z').";
-
     public override DateTime Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         if (reader.TokenType != JsonTokenType.String)
         {
-            throw new JsonException(InvalidTimestampMessage);
+            throw new JsonException(TodoDeadlineConventions.InvalidTimestampMessage);
         }
 
         var raw = reader.GetString();
         if (!TodoDeadlineConventions.TryParseIso8601Utc(raw, out var utcValue))
         {
-            throw new JsonException(InvalidTimestampMessage);
+            throw new JsonException(TodoDeadlineConventions.InvalidTimestampMessage);
         }
 
         return utcValue;

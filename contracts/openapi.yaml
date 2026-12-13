@@ -78,14 +78,16 @@ paths:
           required: false
           description: Completion filter.
           schema:
-            $ref: '#/components/schemas/TodoCompletionFilter'
+            allOf:
+              - $ref: '#/components/schemas/TodoCompletionFilter'
             default: all
         - name: deadline
           in: query
           required: false
           description: Deadline classification filter evaluated against the current server UTC time.
           schema:
-            $ref: '#/components/schemas/TodoDeadlineFilter'
+            allOf:
+              - $ref: '#/components/schemas/TodoDeadlineFilter'
             default: all
         - name: deadlineFrom
           in: query
@@ -106,14 +108,16 @@ paths:
           required: false
           description: Field used to sort returned todos.
           schema:
-            $ref: '#/components/schemas/TodoSortField'
+            allOf:
+              - $ref: '#/components/schemas/TodoSortField'
             default: createdAt
         - name: sortDirection
           in: query
           required: false
           description: Sort ordering direction.
           schema:
-            $ref: '#/components/schemas/SortDirection'
+            allOf:
+              - $ref: '#/components/schemas/SortDirection'
             default: desc
       responses:
         '200':
@@ -638,6 +642,7 @@ components:
             - TODO_NOT_FOUND
             - UNSUPPORTED_MEDIA_TYPE
             - INTERNAL_SERVER_ERROR
+            - null
           example: TODO_NOT_FOUND
         traceId:
           type: string

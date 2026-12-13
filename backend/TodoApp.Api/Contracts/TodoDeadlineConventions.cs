@@ -20,6 +20,9 @@ public enum TodoDeadlineStatus
 /// </summary>
 public static partial class TodoDeadlineConventions
 {
+    public const string InvalidTimestampMessage =
+        "Timestamp must be an ISO-8601 string with UTC 'Z' or an explicit timezone offset (e.g., '2026-12-20T18:30:00Z').";
+
     [GeneratedRegex(
         @"^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(\.\d{1,7})?([Zz]|[+-]\d{2}:\d{2})$",
         RegexOptions.CultureInvariant)]

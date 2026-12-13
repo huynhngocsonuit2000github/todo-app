@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc;
 
 namespace TodoApp.Api.Contracts;
 
@@ -55,21 +56,52 @@ public sealed record TodoQueryParameters : IValidatableObject
         ErrorMessage = "Search query must not exceed 200 characters.")]
     public string? Search { get; init; }
 
+    [EnumDataType(
+        typeof(TodoCompletionFilter),
+        ErrorMessage = "Status must be one of: all, active, completed.")]
     public TodoCompletionFilter Status { get; init; } = TodoCompletionFilter.All;
 
+    [EnumDataType(
+        typeof(TodoDeadlineFilter),
+        ErrorMessage = "Deadline must be one of: all, overdue, dueToday, upcoming, hasDeadline, none.")]
     public TodoDeadlineFilter Deadline { get; init; } = TodoDeadlineFilter.All;
 
+    [ModelBinder(BinderType = typeof(UtcDateTimeModelBinder))]
     public DateTime? DeadlineFrom { get; init; }
 
+    [ModelBinder(BinderType = typeof(UtcDateTimeModelBinder))]
     public DateTime? DeadlineTo { get; init; }
 
+    [EnumDataType(
+        typeof(TodoSortField),
+        ErrorMessage = "SortBy must be one of: createdAt, deadline, title, isCompleted.")]
     public TodoSortField SortBy { get; init; } = TodoSortField.CreatedAt;
 
+    [EnumDataType(
+        typeof(SortDirection),
+        ErrorMessage = "SortDirection must be one of: asc, desc.")]
     public SortDirection SortDirection { get; init; } = SortDirection.Desc;
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (DeadlineFrom.HasValue && DeadlineTo.HasValue)
+        if (DeadlineFrom.HasValue && DeadlineFrom.Value.Kind == DateTimeKind.Unspecified)
+        {
+            yield return new ValidationResult(
+                TodoDeadlineConventions.InvalidTimestampMessage,
+                new[] { nameof(DeadlineFrom) });
+        }
+
+        if (DeadlineTo.HasValue && DeadlineTo.Value.Kind == DateTimeKind.Unspecified)
+        {
+            yield return new ValidationResult(
+                TodoDeadlineConventions.InvalidTimestampMessage,
+                new[] { nameof(DeadlineTo) });
+        }
+
+        if (DeadlineFrom.HasValue
+            && DeadlineTo.HasValue
+            && DeadlineFrom.Value.Kind != DateTimeKind.Unspecified
+            && DeadlineTo.Value.Kind != DateTimeKind.Unspecified)
         {
             var fromUtc = TodoDeadlineConventions.NormalizeToUtc(DeadlineFrom.Value);
             var toUtc = TodoDeadlineConventions.NormalizeToUtc(DeadlineTo.Value);
