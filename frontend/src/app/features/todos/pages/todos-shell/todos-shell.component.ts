@@ -19,9 +19,11 @@ import type {
   NormalizedTodoQuery,
   TodoItemDto,
   TodoQueryParameters,
+  TodoStatisticsDto,
 } from '../../../../core/models/todo.models';
 import { TODO_API_SERVICE } from '../../../../core/services/todo-api.token';
 import { TODO_MOCK_CLOCK } from '../../../../core/services/todo-mock.service';
+import { TodoStatisticsPanelComponent } from '../../../statistics/components/todo-statistics-panel/todo-statistics-panel.component';
 import {
   TodoFormComponent,
   TodoFormSubmitEvent,
@@ -32,7 +34,12 @@ import { TodoQueryBarComponent } from '../../components/todo-query-bar/todo-quer
 @Component({
   selector: 'app-todos-shell',
   standalone: true,
-  imports: [TodoQueryBarComponent, TodoListComponent, TodoFormComponent],
+  imports: [
+    TodoQueryBarComponent,
+    TodoListComponent,
+    TodoFormComponent,
+    TodoStatisticsPanelComponent,
+  ],
   templateUrl: './todos-shell.component.html',
   styleUrl: './todos-shell.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -57,6 +64,9 @@ export class TodosShellComponent implements OnInit {
   readonly formError = signal<string | null>(null);
   readonly formFieldErrors = signal<Record<string, string[]> | null>(null);
   readonly statusMessage = signal<string | null>(null);
+  readonly statistics = signal<TodoStatisticsDto | null>(null);
+  readonly statisticsLoading = signal<boolean>(true);
+  readonly statisticsError = signal<string | null>(null);
 
   readonly itemCountLabel = computed(() => {
     const count = this.items().length;
@@ -65,6 +75,7 @@ export class TodosShellComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadTodos();
+    this.loadStatistics();
   }
 
   onToggleCompletion(item: TodoItemDto): void {
@@ -75,11 +86,10 @@ export class TodosShellComponent implements OnInit {
       .updateTodoCompletion(item.id, { isCompleted: !item.isCompleted })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (updated) => {
-          this.items.update((current) =>
-            current.map((entry) => (entry.id === updated.id ? updated : entry))
-          );
+        next: () => {
           this.setPending(item.id, false);
+          this.loadTodos();
+          this.loadStatistics();
         },
         error: () => {
           this.actionErrorMessage.set('Unable to update todo completion status.');
@@ -97,15 +107,12 @@ export class TodosShellComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
-          this.items.update((current) => {
-            const next = current.filter((entry) => entry.id !== item.id);
-            this.totalCount.set(next.length);
-            return next;
-          });
           if (this.editingTodo()?.id === item.id) {
             this.editingTodo.set(null);
           }
           this.setPending(item.id, false);
+          this.loadTodos();
+          this.loadStatistics();
         },
         error: () => {
           this.actionErrorMessage.set('Unable to delete todo right now.');
@@ -198,6 +205,7 @@ export class TodosShellComponent implements OnInit {
             this.statusMessage.set(`Created "${created.title}".`);
             this.todoForm()?.resetForm();
             this.loadTodos();
+            this.loadStatistics();
           },
           error: (err: unknown) => {
             this.handleSaveError(err, 'Unable to create todo.');
@@ -215,6 +223,7 @@ export class TodosShellComponent implements OnInit {
           this.editingTodo.set(null);
           this.statusMessage.set(`Updated "${updated.title}".`);
           this.loadTodos();
+          this.loadStatistics();
         },
         error: (err: unknown) => {
           this.handleSaveError(err, 'Unable to update todo.');
@@ -235,6 +244,27 @@ export class TodosShellComponent implements OnInit {
       case 'none':
         return 'No deadline';
     }
+  }
+
+  loadStatistics(): void {
+    this.statisticsLoading.set(true);
+    this.statisticsError.set(null);
+
+    this.todoApi
+      .getStatistics()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (stats) => {
+          this.statistics.set(stats);
+          this.statisticsLoading.set(false);
+        },
+        error: (err: unknown) => {
+          this.statisticsError.set(
+            this.extractErrorMessage(err, 'Unable to load todo statistics.')
+          );
+          this.statisticsLoading.set(false);
+        },
+      });
   }
 
   private nowUtc(): Date {

@@ -233,4 +233,29 @@ describe('TodosShellComponent', () => {
 
     expect(compiled.querySelectorAll('.todo-item').length).toBe(6);
   });
+
+  it('loads global statistics and refreshes them after mutations', () => {
+    const totalStat = (): string | undefined =>
+      host.querySelector('[data-stat-id="total"] .stat-value')?.textContent?.trim();
+    const completedStat = (): string | undefined =>
+      host.querySelector('[data-stat-id="completed"] .stat-value')?.textContent?.trim();
+
+    expect(totalStat()).toBe('6');
+    expect(completedStat()).toBe('2');
+
+    setInput('input[formControlName="title"]', 'Statistics refresh check');
+    submitForm();
+
+    expect(totalStat()).toBe('7');
+
+    const toggleButtons = Array.from(
+      host.querySelectorAll('.action-btn--toggle')
+    ) as HTMLButtonElement[];
+    const completeBtn = toggleButtons.find((btn) => btn.textContent?.trim() === 'Complete');
+    expect(completeBtn).toBeDefined();
+    completeBtn?.click();
+    fixture.detectChanges();
+
+    expect(completedStat()).toBe('3');
+  });
 });
