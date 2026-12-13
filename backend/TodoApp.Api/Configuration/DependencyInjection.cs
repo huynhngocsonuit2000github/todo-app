@@ -1,4 +1,5 @@
 using TodoApp.Api.Contracts;
+using TodoApp.Api.Services;
 
 namespace TodoApp.Api.Configuration;
 
@@ -67,6 +68,7 @@ public static class DependencyInjection
         ArgumentNullException.ThrowIfNull(services);
 
         services.AddSingleton(TimeProvider.System);
+        services.AddScoped<ITodoReadService, TodoReadService>();
 
         return services;
     }
