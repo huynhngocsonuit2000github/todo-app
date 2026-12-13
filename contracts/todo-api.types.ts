@@ -9,6 +9,9 @@ export const TODO_API_ROUTES = {
   todos: '/api/todos',
   todoById: (id: number): string => `/api/todos/${id}`,
   todoCompletion: (id: number): string => `/api/todos/${id}/completion`,
+  subtasks: (todoId: number): string => `/api/todos/${todoId}/subtasks`,
+  subtaskById: (todoId: number, subtaskId: number): string => `/api/todos/${todoId}/subtasks/${subtaskId}`,
+  subtaskCompletion: (todoId: number, subtaskId: number): string => `/api/todos/${todoId}/subtasks/${subtaskId}/completion`,
   statistics: '/api/todos/statistics',
 } as const;
 
@@ -24,6 +27,7 @@ export const API_ERROR_CODES = {
   validationError: 'VALIDATION_ERROR',
   invalidRequest: 'INVALID_REQUEST',
   todoNotFound: 'TODO_NOT_FOUND',
+  subtaskNotFound: 'SUBTASK_NOT_FOUND',
   unsupportedMediaType: 'UNSUPPORTED_MEDIA_TYPE',
   internalServerError: 'INTERNAL_SERVER_ERROR',
 } as const;
@@ -104,6 +108,33 @@ export interface UpdateTodoRequest {
 
 export interface UpdateTodoCompletionRequest {
   isCompleted: boolean;
+}
+
+export interface SubtaskItemDto {
+  id: number;
+  todoId: number;
+  title: string;
+  isCompleted: boolean;
+}
+
+export interface CreateSubtaskRequest {
+  title: string;
+}
+
+export interface UpdateSubtaskRequest {
+  title: string;
+  isCompleted: boolean;
+}
+
+export interface UpdateSubtaskCompletionRequest {
+  isCompleted: boolean;
+}
+
+export interface SubtaskListResponse {
+  items: SubtaskItemDto[];
+  totalCount: number;
+  completedCount: number;
+  completionPercentage: number;
 }
 
 export interface TodoQueryParameters {

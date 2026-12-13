@@ -246,4 +246,46 @@ describe('TodoHttpService', () => {
     expect(apiError.status).toBe(504);
     expect(apiError.errorCode).toBe(API_ERROR_CODES.internalServerError);
   });
+
+  it('performs subtask CRUD and completion operations', () => {
+    service.getSubtasks(1).subscribe((res) => {
+      expect(res.totalCount).toBe(1);
+    });
+    httpMock.expectOne(TODO_API_ROUTES.subtasks(1)).flush({
+      items: [{ id: 10, todoId: 1, title: 'Sub 1', isCompleted: false }],
+      totalCount: 1,
+      completedCount: 0,
+      completionPercentage: 0,
+    });
+
+    service.createSubtask(1, { title: 'Sub 2' }).subscribe((res) => {
+      expect(res.id).toBe(11);
+    });
+    const createReq = httpMock.expectOne(TODO_API_ROUTES.subtasks(1));
+    expect(createReq.request.method).toBe('POST');
+    createReq.flush({ id: 11, todoId: 1, title: 'Sub 2', isCompleted: false });
+
+    service
+      .updateSubtask(1, 11, { title: 'Sub 2 edited', isCompleted: true })
+      .subscribe((res) => {
+        expect(res.title).toBe('Sub 2 edited');
+      });
+    const updateReq = httpMock.expectOne(TODO_API_ROUTES.subtaskById(1, 11));
+    expect(updateReq.request.method).toBe('PUT');
+    updateReq.flush({ id: 11, todoId: 1, title: 'Sub 2 edited', isCompleted: true });
+
+    service
+      .updateSubtaskCompletion(1, 11, { isCompleted: false })
+      .subscribe((res) => {
+        expect(res.isCompleted).toBe(false);
+      });
+    const patchReq = httpMock.expectOne(TODO_API_ROUTES.subtaskCompletion(1, 11));
+    expect(patchReq.request.method).toBe('PATCH');
+    patchReq.flush({ id: 11, todoId: 1, title: 'Sub 2 edited', isCompleted: false });
+
+    service.deleteSubtask(1, 11).subscribe();
+    const deleteReq = httpMock.expectOne(TODO_API_ROUTES.subtaskById(1, 11));
+    expect(deleteReq.request.method).toBe('DELETE');
+    deleteReq.flush(null);
+  });
 });

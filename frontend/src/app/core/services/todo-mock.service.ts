@@ -2,9 +2,16 @@ import { InjectionToken, Injectable, inject, signal } from '@angular/core';
 import { Observable, defer, of, throwError } from 'rxjs';
 
 import {
+  API_ERROR_CODES,
+  API_ERROR_TYPES,
+  ApiErrorResponse,
+  CreateSubtaskRequest,
   CreateTodoRequest,
   HealthStatusResponse,
+  SubtaskItemDto,
+  SubtaskListResponse,
   TODO_API_ROUTES,
+  TODO_VALIDATION_LIMITS,
   TodoApiError,
   TodoApiService,
   TodoItemDto,
@@ -13,6 +20,8 @@ import {
   TodoQueryParameters,
   TodoSortField,
   TodoStatisticsDto,
+  UpdateSubtaskCompletionRequest,
+  UpdateSubtaskRequest,
   UpdateTodoCompletionRequest,
   UpdateTodoRequest,
   computeTodoCompletionRate,
@@ -122,7 +131,9 @@ export function createDefaultTodoSeed(nowUtc: Date = new Date()): TodoItemDto[] 
 export class TodoMockService implements TodoApiService {
   private readonly clock = inject(TODO_MOCK_CLOCK);
   private readonly itemsSignal = signal<TodoItemDto[]>([]);
+  private readonly subtasksSignal = signal<SubtaskItemDto[]>([]);
   private nextId = 1;
+  private nextSubtaskId = 1;
 
   /** Readonly reactive snapshot of stored Todo DTOs. */
   readonly todos = this.itemsSignal.asReadonly();
@@ -146,6 +157,8 @@ export class TodoMockService implements TodoApiService {
     this.itemsSignal.set(cloned);
     const maxId = cloned.reduce((max, item) => Math.max(max, item.id), 0);
     this.nextId = maxId + 1;
+    this.subtasksSignal.set([]);
+    this.nextSubtaskId = 1;
   }
 
   /**
@@ -154,6 +167,8 @@ export class TodoMockService implements TodoApiService {
   clear(): void {
     this.itemsSignal.set([]);
     this.nextId = 1;
+    this.subtasksSignal.set([]);
+    this.nextSubtaskId = 1;
   }
 
   /**
@@ -407,6 +422,221 @@ export class TodoMockService implements TodoApiService {
       }
 
       this.itemsSignal.update((items) => items.filter((item) => item.id !== id));
+      this.subtasksSignal.update((subtasks) => subtasks.filter((s) => s.todoId !== id));
+      return of(undefined);
+    });
+  }
+
+  getSubtasks(todoId: number): Observable<SubtaskListResponse> {
+    return defer(() => {
+      const idErrors = validateTodoId(todoId);
+      if (hasErrors(idErrors)) {
+        return throwError(
+          () =>
+            new TodoApiError(
+              createValidationErrorResponse(idErrors, TODO_API_ROUTES.subtasks(todoId))
+            )
+        );
+      }
+
+      const exists = this.itemsSignal().some((item) => item.id === todoId);
+      if (!exists) {
+        return throwError(
+          () =>
+            new TodoApiError(
+              createTodoNotFoundErrorResponse(todoId, TODO_API_ROUTES.subtasks(todoId))
+            )
+        );
+      }
+
+      const items = this.subtasksSignal()
+        .filter((s) => s.todoId === todoId)
+        .map((s) => ({ ...s }));
+      const totalCount = items.length;
+      const completedCount = items.filter((s) => s.isCompleted).length;
+      const completionPercentage =
+        totalCount === 0 ? 0 : Math.round((completedCount * 100) / totalCount);
+
+      return of({ items, totalCount, completedCount, completionPercentage });
+    });
+  }
+
+  createSubtask(
+    todoId: number,
+    request: CreateSubtaskRequest
+  ): Observable<SubtaskItemDto> {
+    return defer(() => {
+      const errors = validateTodoId(todoId);
+      validateSubtaskTitle(request?.title, errors);
+      if (hasErrors(errors)) {
+        return throwError(
+          () =>
+            new TodoApiError(
+              createValidationErrorResponse(errors, TODO_API_ROUTES.subtasks(todoId))
+            )
+        );
+      }
+
+      const exists = this.itemsSignal().some((item) => item.id === todoId);
+      if (!exists) {
+        return throwError(
+          () =>
+            new TodoApiError(
+              createTodoNotFoundErrorResponse(todoId, TODO_API_ROUTES.subtasks(todoId))
+            )
+        );
+      }
+
+      const created: SubtaskItemDto = {
+        id: this.nextSubtaskId++,
+        todoId,
+        title: request.title.trim(),
+        isCompleted: false,
+      };
+      this.subtasksSignal.update((subtasks) => [...subtasks, created]);
+      return of({ ...created });
+    });
+  }
+
+  updateSubtask(
+    todoId: number,
+    subtaskId: number,
+    request: UpdateSubtaskRequest
+  ): Observable<SubtaskItemDto> {
+    return defer(() => {
+      const instance = TODO_API_ROUTES.subtaskById(todoId, subtaskId);
+      const errors = {
+        ...validateTodoId(todoId),
+        ...validateTodoId(subtaskId),
+      };
+      validateSubtaskTitle(request?.title, errors);
+      if (typeof request?.isCompleted !== 'boolean') {
+        errors['isCompleted'] = ['IsCompleted is required.'];
+      }
+      if (hasErrors(errors)) {
+        return throwError(
+          () => new TodoApiError(createValidationErrorResponse(errors, instance))
+        );
+      }
+
+      const todoExists = this.itemsSignal().some((item) => item.id === todoId);
+      if (!todoExists) {
+        return throwError(
+          () => new TodoApiError(createTodoNotFoundErrorResponse(todoId, instance))
+        );
+      }
+
+      const current = this.subtasksSignal();
+      const index = current.findIndex(
+        (s) => s.id === subtaskId && s.todoId === todoId
+      );
+      if (index === -1) {
+        return throwError(
+          () =>
+            new TodoApiError(
+              createSubtaskNotFoundErrorResponse(todoId, subtaskId, instance)
+            )
+        );
+      }
+
+      const updated: SubtaskItemDto = {
+        ...current[index],
+        title: request.title.trim(),
+        isCompleted: request.isCompleted,
+      };
+      this.subtasksSignal.update((subtasks) =>
+        subtasks.map((s, i) => (i === index ? updated : s))
+      );
+      return of({ ...updated });
+    });
+  }
+
+  updateSubtaskCompletion(
+    todoId: number,
+    subtaskId: number,
+    request: UpdateSubtaskCompletionRequest
+  ): Observable<SubtaskItemDto> {
+    return defer(() => {
+      const instance = TODO_API_ROUTES.subtaskCompletion(todoId, subtaskId);
+      const errors = {
+        ...validateTodoId(todoId),
+        ...validateTodoId(subtaskId),
+      };
+      if (typeof request?.isCompleted !== 'boolean') {
+        errors['isCompleted'] = ['IsCompleted is required.'];
+      }
+      if (hasErrors(errors)) {
+        return throwError(
+          () => new TodoApiError(createValidationErrorResponse(errors, instance))
+        );
+      }
+
+      const todoExists = this.itemsSignal().some((item) => item.id === todoId);
+      if (!todoExists) {
+        return throwError(
+          () => new TodoApiError(createTodoNotFoundErrorResponse(todoId, instance))
+        );
+      }
+
+      const current = this.subtasksSignal();
+      const index = current.findIndex(
+        (s) => s.id === subtaskId && s.todoId === todoId
+      );
+      if (index === -1) {
+        return throwError(
+          () =>
+            new TodoApiError(
+              createSubtaskNotFoundErrorResponse(todoId, subtaskId, instance)
+            )
+        );
+      }
+
+      const updated: SubtaskItemDto = {
+        ...current[index],
+        isCompleted: request.isCompleted,
+      };
+      this.subtasksSignal.update((subtasks) =>
+        subtasks.map((s, i) => (i === index ? updated : s))
+      );
+      return of({ ...updated });
+    });
+  }
+
+  deleteSubtask(todoId: number, subtaskId: number): Observable<void> {
+    return defer(() => {
+      const instance = TODO_API_ROUTES.subtaskById(todoId, subtaskId);
+      const errors = {
+        ...validateTodoId(todoId),
+        ...validateTodoId(subtaskId),
+      };
+      if (hasErrors(errors)) {
+        return throwError(
+          () => new TodoApiError(createValidationErrorResponse(errors, instance))
+        );
+      }
+
+      const todoExists = this.itemsSignal().some((item) => item.id === todoId);
+      if (!todoExists) {
+        return throwError(
+          () => new TodoApiError(createTodoNotFoundErrorResponse(todoId, instance))
+        );
+      }
+
+      const exists = this.subtasksSignal().some(
+        (s) => s.id === subtaskId && s.todoId === todoId
+      );
+      if (!exists) {
+        return throwError(
+          () =>
+            new TodoApiError(
+              createSubtaskNotFoundErrorResponse(todoId, subtaskId, instance)
+            )
+        );
+      }
+
+      this.subtasksSignal.update((subtasks) =>
+        subtasks.filter((s) => !(s.id === subtaskId && s.todoId === todoId))
+      );
       return of(undefined);
     });
   }
@@ -469,6 +699,37 @@ function cloneTodoDto(dto: TodoItemDto): TodoItemDto {
 
 function hasErrors(errors: Record<string, string[]>): boolean {
   return Object.keys(errors).length > 0;
+}
+
+function validateSubtaskTitle(
+  title: unknown,
+  errors: Record<string, string[]>
+): void {
+  if (typeof title !== 'string' || title.trim().length === 0) {
+    errors['title'] = ['Title is required.'];
+    return;
+  }
+
+  if (title.trim().length > TODO_VALIDATION_LIMITS.titleMaxLength) {
+    errors['title'] = [
+      `Title must be ${TODO_VALIDATION_LIMITS.titleMaxLength} characters or fewer.`,
+    ];
+  }
+}
+
+function createSubtaskNotFoundErrorResponse(
+  todoId: number,
+  subtaskId: number,
+  instance: string
+): ApiErrorResponse {
+  return {
+    type: API_ERROR_TYPES.notFound,
+    title: 'Subtask not found',
+    status: 404,
+    detail: `Subtask ${subtaskId} for todo ${todoId} was not found.`,
+    instance,
+    errorCode: API_ERROR_CODES.subtaskNotFound,
+  };
 }
 
 const PRIORITY_RANK: Record<TodoPriority, number> = {

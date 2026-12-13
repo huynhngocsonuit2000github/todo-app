@@ -58,6 +58,11 @@
   min-width: 0;
 }
 
+app-subtask-checklist {
+  width: 100%;
+  flex: 1 0 100%;
+}
+
 .todo-header {
   display: flex;
   align-items: center;

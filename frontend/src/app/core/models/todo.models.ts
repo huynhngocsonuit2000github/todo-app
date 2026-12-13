@@ -11,10 +11,13 @@ import type {
   ApiErrorCode,
   ApiErrorResponse,
   ApiValidationErrorResponse,
+  CreateSubtaskRequest,
   CreateTodoRequest,
   HealthStatusResponse,
   IsoUtcDateTimeString,
   SortDirection,
+  SubtaskItemDto,
+  SubtaskListResponse,
   TodoCompletionFilter,
   TodoDeadlineFilter,
   TodoDeadlineStatus,
@@ -25,6 +28,8 @@ import type {
   TodoQueryParameters,
   TodoSortField,
   TodoStatisticsDto,
+  UpdateSubtaskCompletionRequest,
+  UpdateSubtaskRequest,
   UpdateTodoCompletionRequest,
   UpdateTodoRequest,
 } from '../contracts/todo-contracts';
@@ -41,10 +46,13 @@ export type {
   ApiErrorCode,
   ApiErrorResponse,
   ApiValidationErrorResponse,
+  CreateSubtaskRequest,
   CreateTodoRequest,
   HealthStatusResponse,
   IsoUtcDateTimeString,
   SortDirection,
+  SubtaskItemDto,
+  SubtaskListResponse,
   TodoCompletionFilter,
   TodoDeadlineFilter,
   TodoDeadlineStatus,
@@ -55,6 +63,8 @@ export type {
   TodoQueryParameters,
   TodoSortField,
   TodoStatisticsDto,
+  UpdateSubtaskCompletionRequest,
+  UpdateSubtaskRequest,
   UpdateTodoCompletionRequest,
   UpdateTodoRequest,
 };
@@ -171,6 +181,22 @@ export interface TodoApiService {
   ): Observable<TodoItemDto>;
   deleteTodo(id: number): Observable<void>;
   getStatistics(): Observable<TodoStatisticsDto>;
+  getSubtasks(todoId: number): Observable<SubtaskListResponse>;
+  createSubtask(
+    todoId: number,
+    request: CreateSubtaskRequest
+  ): Observable<SubtaskItemDto>;
+  updateSubtask(
+    todoId: number,
+    subtaskId: number,
+    request: UpdateSubtaskRequest
+  ): Observable<SubtaskItemDto>;
+  updateSubtaskCompletion(
+    todoId: number,
+    subtaskId: number,
+    request: UpdateSubtaskCompletionRequest
+  ): Observable<SubtaskItemDto>;
+  deleteSubtask(todoId: number, subtaskId: number): Observable<void>;
 }
 
 /**

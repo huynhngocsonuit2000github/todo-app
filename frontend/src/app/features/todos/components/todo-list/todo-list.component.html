@@ -67,6 +67,16 @@
           <div class="todo-actions">
             <button
               type="button"
+              class="action-btn action-btn--subtasks"
+              [attr.aria-expanded]="isSubtasksExpanded(item.id)"
+              [attr.aria-label]="'Toggle subtasks for ' + item.title"
+              (click)="toggleSubtasks(item.id)"
+            >
+              {{ isSubtasksExpanded(item.id) ? 'Hide Subtasks' : 'Subtasks' }}
+            </button>
+
+            <button
+              type="button"
               class="action-btn action-btn--edit edit-todo-btn"
               [disabled]="isPending(item.id)"
               [attr.aria-pressed]="editingId() === item.id"
@@ -125,6 +135,10 @@
             }
           </div>
         </div>
+
+        @if (isSubtasksExpanded(item.id)) {
+          <app-subtask-checklist [todoId]="item.id" />
+        }
       </li>
     }
   </ul>
