@@ -105,6 +105,16 @@ public enum TodoPriority
 }
 
 /// <summary>
+/// Workflow status levels supported for Todo items.
+/// </summary>
+public enum TodoStatus
+{
+    Todo = 0,
+    InProgress = 1,
+    Done = 2
+}
+
+/// <summary>
 /// Canonical representation of a Todo item returned by the REST API.
 /// </summary>
 public sealed record TodoItemDto(
@@ -117,7 +127,8 @@ public sealed record TodoItemDto(
     TodoPriority Priority = TodoPriority.Medium,
     int? CategoryId = null,
     CategoryDto? Category = null,
-    IReadOnlyList<TagDto>? Tags = null);
+    IReadOnlyList<TagDto>? Tags = null,
+    TodoStatus Status = TodoStatus.Todo);
 
 /// <summary>
 /// Request payload for creating a new Todo item (<c>POST /api/todos</c>).
@@ -150,6 +161,11 @@ public sealed record CreateTodoRequest
     public int? CategoryId { get; init; }
 
     public IReadOnlyList<int>? TagIds { get; init; }
+
+    [EnumDataType(
+        typeof(TodoStatus),
+        ErrorMessage = "Status must be one of: todo, inProgress, done.")]
+    public TodoStatus? Status { get; init; }
 }
 
 /// <summary>
@@ -186,6 +202,11 @@ public sealed record UpdateTodoRequest
     public int? CategoryId { get; init; }
 
     public IReadOnlyList<int>? TagIds { get; init; }
+
+    [EnumDataType(
+        typeof(TodoStatus),
+        ErrorMessage = "Status must be one of: todo, inProgress, done.")]
+    public TodoStatus? Status { get; init; }
 }
 
 /// <summary>
@@ -195,6 +216,18 @@ public sealed record UpdateTodoCompletionRequest
 {
     [Required(ErrorMessage = "IsCompleted is required.")]
     public bool? IsCompleted { get; init; }
+}
+
+/// <summary>
+/// Request payload for updating a Todo item's workflow status (<c>PATCH /api/todos/{id}/status</c>).
+/// </summary>
+public sealed record UpdateTodoStatusRequest
+{
+    [Required(ErrorMessage = "Status is required.")]
+    [EnumDataType(
+        typeof(TodoStatus),
+        ErrorMessage = "Status must be one of: todo, inProgress, done.")]
+    public TodoStatus? Status { get; init; }
 }
 
 /// <summary>

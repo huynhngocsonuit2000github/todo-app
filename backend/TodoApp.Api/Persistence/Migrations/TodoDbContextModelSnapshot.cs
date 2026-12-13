@@ -116,6 +116,9 @@ namespace TodoApp.Api.Persistence.Migrations
                     b.Property<TodoPriority>("Priority")
                         .HasColumnType("INTEGER");
 
+                    b.Property<TodoStatus>("Status")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -132,6 +135,8 @@ namespace TodoApp.Api.Persistence.Migrations
                     b.HasIndex("IsCompleted");
 
                     b.HasIndex("Priority");
+
+                    b.HasIndex("Status");
 
                     b.ToTable("Todos");
                 });

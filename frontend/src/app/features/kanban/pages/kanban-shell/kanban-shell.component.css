@@ -1,0 +1,214 @@
+.kanban-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.kanban-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.kanban-header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  color: var(--text-primary, #111827);
+}
+
+.kanban-subtitle {
+  margin: 0.25rem 0 0;
+  color: var(--text-secondary, #6b7280);
+  font-size: 0.9rem;
+}
+
+.refresh-btn {
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border-subtle, #d1d5db);
+  background: var(--surface-card, #ffffff);
+  color: var(--text-primary, #111827);
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.kanban-error {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  background: rgba(239, 68, 68, 0.12);
+  color: #dc2626;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+.dismiss-btn {
+  background: transparent;
+  border: none;
+  color: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kanban-loading {
+  padding: 2rem;
+  text-align: center;
+  color: var(--text-secondary, #6b7280);
+}
+
+.kanban-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.kanban-column {
+  background: var(--surface-muted, #f3f4f6);
+  border: 2px solid transparent;
+  border-radius: 0.75rem;
+  padding: 0.875rem;
+  min-height: 22rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.kanban-column--drag-over {
+  border-color: var(--accent-primary, #3b82f6);
+  background: rgba(59, 130, 246, 0.08);
+}
+
+.column-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.column-header h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary, #111827);
+}
+
+.column-count {
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.15rem 0.55rem;
+  border-radius: 9999px;
+  background: var(--surface-card, #ffffff);
+  color: var(--text-secondary, #4b5563);
+}
+
+.column-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.kanban-card {
+  background: var(--surface-card, #ffffff);
+  border: 1px solid var(--border-subtle, #e5e7eb);
+  border-radius: 0.6rem;
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  cursor: grab;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.kanban-card--dragging {
+  opacity: 0.5;
+}
+
+.kanban-card--updating {
+  opacity: 0.7;
+}
+
+.card-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.priority-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: capitalize;
+  padding: 0.15rem 0.45rem;
+  border-radius: 0.35rem;
+}
+
+.priority-badge--low {
+  background: rgba(16, 185, 129, 0.14);
+  color: #059669;
+}
+
+.priority-badge--medium {
+  background: rgba(245, 158, 11, 0.16);
+  color: #d97706;
+}
+
+.priority-badge--high {
+  background: rgba(239, 68, 68, 0.14);
+  color: #dc2626;
+}
+
+.category-pill {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #ffffff;
+  padding: 0.15rem 0.5rem;
+  border-radius: 9999px;
+}
+
+.card-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-primary, #111827);
+  word-break: break-word;
+}
+
+.card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.card-deadline {
+  font-size: 0.78rem;
+  color: var(--text-secondary, #6b7280);
+}
+
+.status-select {
+  font-size: 0.78rem;
+  padding: 0.2rem 0.4rem;
+  border-radius: 0.35rem;
+  border: 1px solid var(--border-subtle, #d1d5db);
+  background: var(--surface-card, #ffffff);
+  color: var(--text-primary, #111827);
+}
+
+.column-empty {
+  margin: 0.5rem 0;
+  font-size: 0.85rem;
+  color: var(--text-secondary, #6b7280);
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .kanban-board {
+    grid-template-columns: 1fr;
+  }
+}

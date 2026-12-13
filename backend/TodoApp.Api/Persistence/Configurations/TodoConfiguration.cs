@@ -41,6 +41,9 @@ public sealed class TodoConfiguration : IEntityTypeConfiguration<Todo>
         builder.Property(todo => todo.Priority)
             .IsRequired();
 
+        builder.Property(todo => todo.Status)
+            .IsRequired();
+
         builder.Property(todo => todo.CategoryId)
             .IsRequired(false);
 
@@ -53,6 +56,7 @@ public sealed class TodoConfiguration : IEntityTypeConfiguration<Todo>
         builder.HasIndex(todo => todo.Deadline);
         builder.HasIndex(todo => todo.CreatedAt);
         builder.HasIndex(todo => todo.Priority);
+        builder.HasIndex(todo => todo.Status);
         builder.HasIndex(todo => todo.CategoryId);
     }
 }

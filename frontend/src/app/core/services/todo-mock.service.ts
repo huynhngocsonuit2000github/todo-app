@@ -30,6 +30,7 @@ import {
   UpdateTagRequest,
   UpdateTodoCompletionRequest,
   UpdateTodoRequest,
+  UpdateTodoStatusRequest,
   computeTodoCompletionRate,
   computeTodoDeadlineStatus,
   createTodoNotFoundErrorResponse,
@@ -701,6 +702,44 @@ export class TodoMockService implements TodoApiService {
           items.map((item) => (item.id === id ? updated : item))
         );
       }
+
+      return of(cloneTodoDto(updated));
+    });
+  }
+
+  updateTodoStatus(
+    id: number,
+    request: UpdateTodoStatusRequest
+  ): Observable<TodoItemDto> {
+    return defer(() => {
+      const instance = TODO_API_ROUTES.todoStatus(id);
+      const idErrors = validateTodoId(id);
+      if (hasErrors(idErrors)) {
+        return throwError(
+          () => new TodoApiError(createValidationErrorResponse(idErrors, instance))
+        );
+      }
+
+      const currentItems = this.itemsSignal();
+      const index = currentItems.findIndex((item) => item.id === id);
+      if (index === -1) {
+        return throwError(
+          () => new TodoApiError(createTodoNotFoundErrorResponse(id, instance))
+        );
+      }
+
+      const existing = currentItems[index];
+      const updated: TodoItemDto = {
+        ...existing,
+        status: request.status,
+        isCompleted: request.status === 'done',
+      };
+
+      this.itemsSignal.set([
+        ...currentItems.slice(0, index),
+        updated,
+        ...currentItems.slice(index + 1),
+      ]);
 
       return of(cloneTodoDto(updated));
     });

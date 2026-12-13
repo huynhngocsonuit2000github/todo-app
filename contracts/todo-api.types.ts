@@ -9,6 +9,7 @@ export const TODO_API_ROUTES = {
   todos: '/api/todos',
   todoById: (id: number): string => `/api/todos/${id}`,
   todoCompletion: (id: number): string => `/api/todos/${id}/completion`,
+  todoStatus: (id: number): string => `/api/todos/${id}/status`,
   subtasks: (todoId: number): string => `/api/todos/${todoId}/subtasks`,
   subtaskById: (todoId: number, subtaskId: number): string => `/api/todos/${todoId}/subtasks/${subtaskId}`,
   subtaskCompletion: (todoId: number, subtaskId: number): string => `/api/todos/${todoId}/subtasks/${subtaskId}/completion`,
@@ -58,6 +59,8 @@ export const API_ERROR_TYPES = {
 export type TodoCompletionFilter = 'all' | 'active' | 'completed';
 
 export type TodoPriority = 'low' | 'medium' | 'high';
+
+export type TodoStatus = 'todo' | 'inProgress' | 'done';
 
 export type TodoPriorityFilter = 'all' | TodoPriority;
 
@@ -134,6 +137,7 @@ export interface TodoItemDto {
   createdAt: IsoUtcDateTimeString;
   deadline: IsoUtcDateTimeString | null;
   priority: TodoPriority;
+  status?: TodoStatus;
   categoryId?: number | null;
   category?: CategoryDto | null;
   tags?: TagDto[];
@@ -144,6 +148,7 @@ export interface CreateTodoRequest {
   description?: string | null;
   deadline?: IsoUtcDateTimeString | null;
   priority?: TodoPriority | null;
+  status?: TodoStatus | null;
   categoryId?: number | null;
   tagIds?: number[];
 }
@@ -154,12 +159,17 @@ export interface UpdateTodoRequest {
   isCompleted: boolean;
   deadline?: IsoUtcDateTimeString | null;
   priority?: TodoPriority | null;
+  status?: TodoStatus | null;
   categoryId?: number | null;
   tagIds?: number[];
 }
 
 export interface UpdateTodoCompletionRequest {
   isCompleted: boolean;
+}
+
+export interface UpdateTodoStatusRequest {
+  status: TodoStatus;
 }
 
 export interface SubtaskItemDto {

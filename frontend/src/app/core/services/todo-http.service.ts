@@ -30,6 +30,7 @@ import {
   UpdateTagRequest,
   UpdateTodoCompletionRequest,
   UpdateTodoRequest,
+  UpdateTodoStatusRequest,
 } from '../models/todo.models';
 
 /**
@@ -80,6 +81,18 @@ export class TodoHttpService implements TodoApiService {
     return this.http
       .patch<TodoItemDto>(
         this.buildUrl(TODO_API_ROUTES.todoCompletion(id)),
+        request
+      )
+      .pipe(catchError((error: unknown) => this.handleError(error)));
+  }
+
+  updateTodoStatus(
+    id: number,
+    request: UpdateTodoStatusRequest
+  ): Observable<TodoItemDto> {
+    return this.http
+      .patch<TodoItemDto>(
+        this.buildUrl(TODO_API_ROUTES.todoStatus(id)),
         request
       )
       .pipe(catchError((error: unknown) => this.handleError(error)));

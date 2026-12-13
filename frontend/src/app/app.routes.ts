@@ -15,6 +15,14 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'kanban',
+    title: 'Kanban | TodoApp',
+    loadComponent: () =>
+      import('./features/kanban/pages/kanban-shell/kanban-shell.component').then(
+        (m) => m.KanbanShellComponent
+      ),
+  },
+  {
     path: 'calendar',
     title: 'Calendar | TodoApp',
     loadComponent: () =>

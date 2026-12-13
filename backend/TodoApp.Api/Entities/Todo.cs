@@ -23,6 +23,8 @@ public class Todo
 
     public TodoPriority Priority { get; set; } = TodoPriority.Medium;
 
+    public TodoStatus Status { get; set; } = TodoStatus.Todo;
+
     public int? CategoryId { get; set; }
 
     public Category? Category { get; set; }
