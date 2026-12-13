@@ -1,0 +1,444 @@
+using System.Net;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using TodoApp.Api.Entities;
+using TodoApp.Api.Persistence;
+using Xunit;
+
+namespace TodoApp.Api.Tests.Persistence;
+
+/// <summary>
+/// Migration, schema, and SQLite persistence tests for <see cref="TodoDbContext"/>.
+/// </summary>
+public sealed class TodoPersistenceTests : IDisposable
+{
+    private const string InitialMigrationId = "20261213072000_InitialCreate";
+    private readonly string _tempDirectory;
+
+    public TodoPersistenceTests()
+    {
+        _tempDirectory = Path.Combine(
+            Path.GetTempPath(),
+            $"todoapp-persistence-tests-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(_tempDirectory);
+    }
+
+    public void Dispose()
+    {
+        SqliteConnection.ClearAllPools();
+
+        if (Directory.Exists(_tempDirectory))
+        {
+            try
+            {
+                Directory.Delete(_tempDirectory, recursive: true);
+            }
+            catch (IOException)
+            {
+                // Best-effort cleanup for temporary test database files.
+            }
+        }
+    }
+
+    [Fact]
+    public async Task InitialMigration_AppliesCleanlyAndCreatesExpectedTodosSchema()
+    {
+        var dbPath = Path.Combine(_tempDirectory, "nested", "schema-check.db");
+        var connectionString = $"Data Source={dbPath}";
+        SqliteConnectionHelper.EnsureDatabaseDirectoryExists(connectionString);
+
+        await using var dbContext = CreateDbContext(connectionString);
+        await dbContext.Database.MigrateAsync();
+
+        var appliedMigrations = (await dbContext.Database.GetAppliedMigrationsAsync()).ToList();
+        var pendingMigrations = (await dbContext.Database.GetPendingMigrationsAsync()).ToList();
+
+        Assert.Contains(InitialMigrationId, appliedMigrations);
+        Assert.Empty(pendingMigrations);
+        Assert.True(File.Exists(dbPath));
+
+        var columns = await GetTableColumnsAsync(connectionString, "Todos");
+        Assert.Equal(6, columns.Count);
+        AssertColumn(columns, "Id", "INTEGER", notNull: true, isPrimaryKey: true);
+        AssertColumn(columns, "Title", "TEXT", notNull: true, isPrimaryKey: false);
+        AssertColumn(columns, "Description", "TEXT", notNull: true, isPrimaryKey: false);
+        AssertColumn(columns, "IsCompleted", "INTEGER", notNull: true, isPrimaryKey: false);
+        AssertColumn(columns, "CreatedAt", "TEXT", notNull: true, isPrimaryKey: false);
+        AssertColumn(columns, "Deadline", "TEXT", notNull: false, isPrimaryKey: false);
+
+        var indexes = await GetTableIndexesAsync(connectionString, "Todos");
+        Assert.Contains("IX_Todos_CreatedAt", indexes);
+        Assert.Contains("IX_Todos_Deadline", indexes);
+        Assert.Contains("IX_Todos_IsCompleted", indexes);
+    }
+
+    [Fact]
+    public async Task InitialMigration_SupportsRollbackAndReapply()
+    {
+        var dbPath = Path.Combine(_tempDirectory, "rollback-check.db");
+        var connectionString = $"Data Source={dbPath}";
+
+        await using var dbContext = CreateDbContext(connectionString);
+        await dbContext.Database.MigrateAsync();
+        Assert.True(await TableExistsAsync(connectionString, "Todos"));
+
+        var migrator = dbContext.GetService<IMigrator>();
+        await migrator.MigrateAsync("0");
+        Assert.False(await TableExistsAsync(connectionString, "Todos"));
+
+        await migrator.MigrateAsync();
+        Assert.True(await TableExistsAsync(connectionString, "Todos"));
+        Assert.Contains(InitialMigrationId, await dbContext.Database.GetAppliedMigrationsAsync());
+    }
+
+    [Fact]
+    public void ModelSnapshot_MatchesCurrentDbContextModel()
+    {
+        var dbPath = Path.Combine(_tempDirectory, "snapshot-check.db");
+        using var dbContext = CreateDbContext($"Data Source={dbPath}");
+
+        var migrationsAssembly = dbContext.GetService<IMigrationsAssembly>();
+        var modelDiffer = dbContext.GetService<IMigrationsModelDiffer>();
+        var runtimeInitializer = dbContext.GetService<IModelRuntimeInitializer>();
+        var designTimeModel = dbContext.GetService<IDesignTimeModel>().Model;
+
+        Assert.NotNull(migrationsAssembly.ModelSnapshot);
+
+        var snapshotModel = migrationsAssembly.ModelSnapshot.Model;
+        if (snapshotModel is IMutableModel mutableModel)
+        {
+            snapshotModel = mutableModel.FinalizeModel();
+        }
+
+        snapshotModel = runtimeInitializer.Initialize(snapshotModel);
+
+        var hasDifferences = modelDiffer.HasDifferences(
+            snapshotModel.GetRelationalModel(),
+            designTimeModel.GetRelationalModel());
+
+        Assert.False(hasDifferences);
+    }
+
+    [Fact]
+    public async Task Todos_PersistAndRetainAllFieldsAcrossDbContextInstances()
+    {
+        var dbPath = Path.Combine(_tempDirectory, "persist-records.db");
+        var connectionString = $"Data Source={dbPath}";
+        var createdAt = new DateTime(2026, 12, 13, 8, 30, 0, DateTimeKind.Utc);
+        var deadline = new DateTime(2026, 12, 20, 17, 0, 0, DateTimeKind.Utc);
+
+        int firstId;
+        int secondId;
+
+        await using (var writerContext = CreateDbContext(connectionString))
+        {
+            await writerContext.Database.MigrateAsync();
+
+            var withDeadline = new Todo
+            {
+                Title = "Prepare quarterly release",
+                Description = "Verify migrations and persistence layer.",
+                IsCompleted = false,
+                CreatedAt = createdAt,
+                Deadline = deadline
+            };
+
+            var withoutDeadline = new Todo
+            {
+                Title = "Archive old notes",
+                Description = string.Empty,
+                IsCompleted = true,
+                CreatedAt = createdAt.AddMinutes(5),
+                Deadline = null
+            };
+
+            writerContext.Todos.AddRange(withDeadline, withoutDeadline);
+            await writerContext.SaveChangesAsync();
+
+            firstId = withDeadline.Id;
+            secondId = withoutDeadline.Id;
+        }
+
+        Assert.True(firstId > 0);
+        Assert.True(secondId > firstId);
+
+        await using var readerContext = CreateDbContext(connectionString);
+        var persistedTodos = await readerContext.Todos
+            .AsNoTracking()
+            .OrderBy(todo => todo.Id)
+            .ToListAsync();
+
+        Assert.Equal(2, persistedTodos.Count);
+
+        Assert.Equal(firstId, persistedTodos[0].Id);
+        Assert.Equal("Prepare quarterly release", persistedTodos[0].Title);
+        Assert.Equal("Verify migrations and persistence layer.", persistedTodos[0].Description);
+        Assert.False(persistedTodos[0].IsCompleted);
+        Assert.Equal(createdAt, persistedTodos[0].CreatedAt);
+        Assert.Equal(deadline, persistedTodos[0].Deadline);
+
+        Assert.Equal(secondId, persistedTodos[1].Id);
+        Assert.Equal("Archive old notes", persistedTodos[1].Title);
+        Assert.Equal(string.Empty, persistedTodos[1].Description);
+        Assert.True(persistedTodos[1].IsCompleted);
+        Assert.Equal(createdAt.AddMinutes(5), persistedTodos[1].CreatedAt);
+        Assert.Null(persistedTodos[1].Deadline);
+    }
+
+    [Fact]
+    public async Task Todos_SupportUpdateAndDeletePersistence()
+    {
+        var dbPath = Path.Combine(_tempDirectory, "update-delete.db");
+        var connectionString = $"Data Source={dbPath}";
+        var createdAt = new DateTime(2026, 12, 13, 9, 0, 0, DateTimeKind.Utc);
+        var updatedDeadline = new DateTime(2026, 12, 24, 12, 0, 0, DateTimeKind.Utc);
+
+        int todoId;
+        await using (var createContext = CreateDbContext(connectionString))
+        {
+            await createContext.Database.MigrateAsync();
+
+            var todo = new Todo
+            {
+                Title = "Initial title",
+                Description = "Initial description",
+                IsCompleted = false,
+                CreatedAt = createdAt,
+                Deadline = null
+            };
+
+            createContext.Todos.Add(todo);
+            await createContext.SaveChangesAsync();
+            todoId = todo.Id;
+        }
+
+        await using (var updateContext = CreateDbContext(connectionString))
+        {
+            var todo = await updateContext.Todos.SingleAsync(item => item.Id == todoId);
+            todo.Title = "Updated title";
+            todo.Description = "Updated description";
+            todo.IsCompleted = true;
+            todo.Deadline = updatedDeadline;
+            await updateContext.SaveChangesAsync();
+        }
+
+        await using (var verifyUpdateContext = CreateDbContext(connectionString))
+        {
+            var todo = await verifyUpdateContext.Todos.SingleAsync(item => item.Id == todoId);
+            Assert.Equal("Updated title", todo.Title);
+            Assert.Equal("Updated description", todo.Description);
+            Assert.True(todo.IsCompleted);
+            Assert.Equal(updatedDeadline, todo.Deadline);
+
+            verifyUpdateContext.Todos.Remove(todo);
+            await verifyUpdateContext.SaveChangesAsync();
+        }
+
+        await using var verifyDeleteContext = CreateDbContext(connectionString);
+        var remainingCount = await verifyDeleteContext.Todos.CountAsync();
+        Assert.Equal(0, remainingCount);
+    }
+
+    [Fact]
+    public async Task Database_EnforcesRequiredTitleConstraint()
+    {
+        var dbPath = Path.Combine(_tempDirectory, "constraints-check.db");
+        var connectionString = $"Data Source={dbPath}";
+
+        await using var dbContext = CreateDbContext(connectionString);
+        await dbContext.Database.MigrateAsync();
+
+        dbContext.Todos.Add(new Todo
+        {
+            Title = null!,
+            Description = "Missing title",
+            IsCompleted = false,
+            CreatedAt = DateTime.UtcNow,
+            Deadline = null
+        });
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => dbContext.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task HostStartup_InitializesDatabaseAndRetainsTodosAcrossRestart()
+    {
+        var dbPath = Path.Combine(_tempDirectory, "host-restart", "todoapp.db");
+        var connectionString = $"Data Source={dbPath}";
+        var createdAt = new DateTime(2026, 12, 13, 10, 0, 0, DateTimeKind.Utc);
+        var deadline = new DateTime(2026, 12, 15, 18, 0, 0, DateTimeKind.Utc);
+
+        int persistedId;
+
+        using (var firstHost = new SqliteWebApplicationFactory(connectionString))
+        {
+            using var client = firstHost.CreateClient();
+            using var healthResponse = await client.GetAsync("/health");
+            Assert.Equal(HttpStatusCode.OK, healthResponse.StatusCode);
+
+            using var scope = firstHost.Services.CreateScope();
+            var dbContext = scope.ServiceProvider.GetRequiredService<TodoDbContext>();
+
+            var todo = new Todo
+            {
+                Title = "Survive application restart",
+                Description = "Stored in file-backed SQLite database.",
+                IsCompleted = false,
+                CreatedAt = createdAt,
+                Deadline = deadline
+            };
+
+            dbContext.Todos.Add(todo);
+            await dbContext.SaveChangesAsync();
+            persistedId = todo.Id;
+        }
+
+        SqliteConnection.ClearAllPools();
+
+        using (var restartedHost = new SqliteWebApplicationFactory(connectionString))
+        {
+            using var client = restartedHost.CreateClient();
+            using var healthResponse = await client.GetAsync("/health");
+            Assert.Equal(HttpStatusCode.OK, healthResponse.StatusCode);
+
+            using var scope = restartedHost.Services.CreateScope();
+            var dbContext = scope.ServiceProvider.GetRequiredService<TodoDbContext>();
+
+            var retained = await dbContext.Todos
+                .AsNoTracking()
+                .SingleOrDefaultAsync(item => item.Id == persistedId);
+
+            Assert.NotNull(retained);
+            Assert.Equal("Survive application restart", retained.Title);
+            Assert.Equal("Stored in file-backed SQLite database.", retained.Description);
+            Assert.False(retained.IsCompleted);
+            Assert.Equal(createdAt, retained.CreatedAt);
+            Assert.Equal(deadline, retained.Deadline);
+        }
+    }
+
+    [Fact]
+    public void DesignTimeFactory_CreatesSqliteConfiguredDbContext()
+    {
+        var factory = new TodoDbContextFactory();
+        using var dbContext = factory.CreateDbContext(Array.Empty<string>());
+
+        Assert.NotNull(dbContext);
+        Assert.True(dbContext.Database.IsSqlite());
+    }
+
+    private static TodoDbContext CreateDbContext(string connectionString)
+    {
+        var options = new DbContextOptionsBuilder<TodoDbContext>()
+            .UseSqlite(
+                connectionString,
+                sqliteOptions => sqliteOptions.MigrationsAssembly(typeof(TodoDbContext).Assembly.GetName().Name))
+            .Options;
+
+        return new TodoDbContext(options);
+    }
+
+    private static async Task<bool> TableExistsAsync(string connectionString, string tableName)
+    {
+        await using var connection = new SqliteConnection(connectionString);
+        await connection.OpenAsync();
+
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = $name;";
+        command.Parameters.AddWithValue("$name", tableName);
+
+        var count = Convert.ToInt32(await command.ExecuteScalarAsync());
+        return count == 1;
+    }
+
+    private static async Task<Dictionary<string, ColumnInfo>> GetTableColumnsAsync(
+        string connectionString,
+        string tableName)
+    {
+        var columns = new Dictionary<string, ColumnInfo>(StringComparer.Ordinal);
+
+        await using var connection = new SqliteConnection(connectionString);
+        await connection.OpenAsync();
+
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"PRAGMA table_info('{tableName}');";
+
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            var name = reader.GetString(1);
+            var type = reader.GetString(2);
+            var notNull = reader.GetInt32(3) == 1;
+            var isPrimaryKey = reader.GetInt32(5) == 1;
+            columns[name] = new ColumnInfo(name, type, notNull, isPrimaryKey);
+        }
+
+        return columns;
+    }
+
+    private static async Task<HashSet<string>> GetTableIndexesAsync(
+        string connectionString,
+        string tableName)
+    {
+        var indexes = new HashSet<string>(StringComparer.Ordinal);
+
+        await using var connection = new SqliteConnection(connectionString);
+        await connection.OpenAsync();
+
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = $tableName;";
+        command.Parameters.AddWithValue("$tableName", tableName);
+
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            indexes.Add(reader.GetString(0));
+        }
+
+        return indexes;
+    }
+
+    private static void AssertColumn(
+        IReadOnlyDictionary<string, ColumnInfo> columns,
+        string name,
+        string expectedType,
+        bool notNull,
+        bool isPrimaryKey)
+    {
+        Assert.True(columns.TryGetValue(name, out var column), $"Expected column '{name}' to exist.");
+        Assert.Equal(expectedType, column.Type);
+        Assert.Equal(notNull, column.NotNull);
+        Assert.Equal(isPrimaryKey, column.IsPrimaryKey);
+    }
+
+    private sealed record ColumnInfo(string Name, string Type, bool NotNull, bool IsPrimaryKey);
+
+    private sealed class SqliteWebApplicationFactory : WebApplicationFactory<Program>
+    {
+        private readonly string _connectionString;
+
+        public SqliteWebApplicationFactory(string connectionString)
+        {
+            _connectionString = connectionString;
+        }
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.ConfigureAppConfiguration((_, config) =>
+            {
+                config.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["ConnectionStrings:DefaultConnection"] = _connectionString,
+                    ["Persistence:AutoMigrate"] = "true"
+                });
+            });
+        }
+    }
+}
