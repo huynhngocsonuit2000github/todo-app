@@ -81,4 +81,101 @@ describe('TodoListComponent', () => {
 
     expect(rows[2].querySelector('.status-badge--upcoming')?.textContent?.trim()).toBe('Upcoming');
   });
+
+  it('emits toggleCompletion when Complete or Reopen is clicked', () => {
+    const items: TodoItemDto[] = [
+      {
+        id: 10,
+        title: 'Active task',
+        description: '',
+        isCompleted: false,
+        createdAt: '2026-12-01T00:00:00.000Z',
+        deadline: null,
+      },
+      {
+        id: 11,
+        title: 'Done task',
+        description: '',
+        isCompleted: true,
+        createdAt: '2026-12-01T00:00:00.000Z',
+        deadline: null,
+      },
+    ];
+
+    const emitted: TodoItemDto[] = [];
+    fixture.componentInstance.toggleCompletion.subscribe((item) => emitted.push(item));
+    fixture.componentRef.setInput('items', items);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const toggleButtons = compiled.querySelectorAll<HTMLButtonElement>('.action-btn--toggle');
+    expect(toggleButtons[0].textContent?.trim()).toBe('Complete');
+    expect(toggleButtons[1].textContent?.trim()).toBe('Reopen');
+
+    toggleButtons[0].click();
+    toggleButtons[1].click();
+
+    expect(emitted.map((i) => i.id)).toEqual([10, 11]);
+  });
+
+  it('requires confirmation before emitting deleteTodo and supports cancel', () => {
+    const items: TodoItemDto[] = [
+      {
+        id: 20,
+        title: 'Task to delete',
+        description: '',
+        isCompleted: false,
+        createdAt: '2026-12-01T00:00:00.000Z',
+        deadline: null,
+      },
+    ];
+
+    const deleted: TodoItemDto[] = [];
+    fixture.componentInstance.deleteTodo.subscribe((item) => deleted.push(item));
+    fixture.componentRef.setInput('items', items);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const deleteBtn = compiled.querySelector<HTMLButtonElement>('.action-btn--delete');
+    expect(deleteBtn).toBeTruthy();
+    deleteBtn?.click();
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('.delete-confirm')).toBeTruthy();
+    const cancelBtn = compiled.querySelector<HTMLButtonElement>('.action-btn--secondary');
+    cancelBtn?.click();
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('.delete-confirm')).toBeNull();
+    expect(deleted.length).toBe(0);
+
+    compiled.querySelector<HTMLButtonElement>('.action-btn--delete')?.click();
+    fixture.detectChanges();
+    compiled.querySelector<HTMLButtonElement>('.action-btn--danger')?.click();
+    fixture.detectChanges();
+
+    expect(deleted.map((i) => i.id)).toEqual([20]);
+    expect(compiled.querySelector('.delete-confirm')).toBeNull();
+  });
+
+  it('disables action buttons for pending item IDs', () => {
+    const items: TodoItemDto[] = [
+      {
+        id: 30,
+        title: 'Pending task',
+        description: '',
+        isCompleted: false,
+        createdAt: '2026-12-01T00:00:00.000Z',
+        deadline: null,
+      },
+    ];
+
+    fixture.componentRef.setInput('items', items);
+    fixture.componentRef.setInput('pendingIds', [30]);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector<HTMLButtonElement>('.action-btn--toggle')?.disabled).toBeTrue();
+    expect(compiled.querySelector<HTMLButtonElement>('.action-btn--delete')?.disabled).toBeTrue();
+  });
 });

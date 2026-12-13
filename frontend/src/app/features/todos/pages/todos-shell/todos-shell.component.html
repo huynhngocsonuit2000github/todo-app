@@ -22,13 +22,25 @@
         </span>
       </div>
 
+      @if (actionErrorMessage()) {
+        <div class="empty-shell" role="alert">
+          <p class="empty-description">{{ actionErrorMessage() }}</p>
+        </div>
+      }
+
       @if (errorMessage()) {
         <div class="empty-shell" role="alert">
           <p class="empty-title">Could not load todos</p>
           <p class="empty-description">{{ errorMessage() }}</p>
         </div>
       } @else {
-        <app-todo-list [items]="items()" [loading]="loading()" />
+        <app-todo-list
+          [items]="items()"
+          [loading]="loading()"
+          [pendingIds]="pendingIds()"
+          (toggleCompletion)="onToggleCompletion($event)"
+          (deleteTodo)="onDeleteTodo($event)"
+        />
       }
     </div>
 

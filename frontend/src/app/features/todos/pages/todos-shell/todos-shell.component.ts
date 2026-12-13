@@ -26,7 +26,9 @@ export class TodosShellComponent implements OnInit {
   readonly items = signal<readonly TodoItemDto[]>([]);
   readonly totalCount = signal<number>(0);
   readonly loading = signal<boolean>(true);
+  readonly pendingIds = signal<readonly number[]>([]);
   readonly errorMessage = signal<string | null>(null);
+  readonly actionErrorMessage = signal<string | null>(null);
 
   readonly workspaceSlots: readonly WorkspaceSlotSummary[] = [
     {
@@ -45,6 +47,59 @@ export class TodosShellComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadTodos();
+  }
+
+  onToggleCompletion(item: TodoItemDto): void {
+    this.actionErrorMessage.set(null);
+    this.setPending(item.id, true);
+
+    this.todoApi
+      .updateTodoCompletion(item.id, { isCompleted: !item.isCompleted })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (updated) => {
+          this.items.update((current) =>
+            current.map((entry) => (entry.id === updated.id ? updated : entry))
+          );
+          this.setPending(item.id, false);
+        },
+        error: () => {
+          this.actionErrorMessage.set('Unable to update todo completion status.');
+          this.setPending(item.id, false);
+        },
+      });
+  }
+
+  onDeleteTodo(item: TodoItemDto): void {
+    this.actionErrorMessage.set(null);
+    this.setPending(item.id, true);
+
+    this.todoApi
+      .deleteTodo(item.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.items.update((current) => {
+            const next = current.filter((entry) => entry.id !== item.id);
+            this.totalCount.set(next.length);
+            return next;
+          });
+          this.setPending(item.id, false);
+        },
+        error: () => {
+          this.actionErrorMessage.set('Unable to delete todo right now.');
+          this.setPending(item.id, false);
+        },
+      });
+  }
+
+  private setPending(id: number, pending: boolean): void {
+    this.pendingIds.update((ids) => {
+      if (pending) {
+        return ids.includes(id) ? ids : [...ids, id];
+      }
+      return ids.filter((entry) => entry !== id);
+    });
   }
 
   private loadTodos(): void {
