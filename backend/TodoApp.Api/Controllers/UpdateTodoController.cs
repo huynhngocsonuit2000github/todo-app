@@ -64,6 +64,10 @@ public sealed class UpdateTodoController : ControllerBase
         todo.Title = request.Title.Trim();
         todo.Description = request.Description?.Trim() ?? string.Empty;
         todo.Deadline = TodoDeadlineConventions.NormalizeToUtc(request.Deadline);
+        if (request.Priority.HasValue)
+        {
+            todo.Priority = request.Priority.Value;
+        }
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
@@ -77,7 +81,8 @@ public sealed class UpdateTodoController : ControllerBase
             Description: todo.Description,
             IsCompleted: todo.IsCompleted,
             CreatedAt: TodoDeadlineConventions.NormalizeToUtc(todo.CreatedAt),
-            Deadline: TodoDeadlineConventions.NormalizeToUtc(todo.Deadline));
+            Deadline: TodoDeadlineConventions.NormalizeToUtc(todo.Deadline),
+            Priority: todo.Priority);
 
     private static ObjectResult CreateProblemResult(ApiErrorResponse error) =>
         new(error)

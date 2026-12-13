@@ -136,6 +136,7 @@ export class TodosShellComponent implements OnInit {
       ...current,
       search: parameters.search ?? current.search,
       status: parameters.status ?? current.status,
+      priority: parameters.priority ?? current.priority,
       deadline: parameters.deadline ?? current.deadline,
       sortBy: parameters.sortBy ?? current.sortBy,
       sortDirection: parameters.sortDirection ?? current.sortDirection,
@@ -157,6 +158,7 @@ export class TodosShellComponent implements OnInit {
       .listTodos({
         search: current.search,
         status: current.status,
+        priority: current.priority,
         deadline: current.deadline,
         sortBy: current.sortBy,
         sortDirection: current.sortDirection,

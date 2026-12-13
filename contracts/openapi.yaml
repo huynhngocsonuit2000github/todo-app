@@ -13,7 +13,7 @@ info:
       - `deadline` is optional (`null` means no deadline). Past deadlines are permitted.
       - Completed todos are never classified as overdue.
     - **Errors**: All error responses use RFC 7807 `application/problem+json` (`ApiErrorResponse` or `ApiValidationErrorResponse`).
-    - **Out of Scope**: Authentication, authorization, multiple users, categories, priority levels, and reminder notifications.
+    - **Out of Scope**: Authentication, authorization, multiple users, categories, and reminder notifications.
 
 servers:
   - url: http://localhost:5000
@@ -81,6 +81,14 @@ paths:
             allOf:
               - $ref: '#/components/schemas/TodoCompletionFilter'
             default: all
+        - name: priority
+          in: query
+          required: false
+          description: Priority level filter.
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/TodoPriorityFilter'
+            default: all
         - name: deadline
           in: query
           required: false
@@ -136,7 +144,7 @@ paths:
       operationId: createTodo
       summary: Create a new todo
       description: |
-        Creates a new todo item. `id` and `createdAt` (UTC) are server-assigned, and `isCompleted` initializes to `false`.
+        Creates a new todo item. `id` and `createdAt` (UTC) are server-assigned, `isCompleted` initializes to `false`, and `priority` defaults to `medium`.
         `title` is trimmed before persistence; omitted or `null` `description` is normalized to an empty string (`""`).
       requestBody:
         required: true
@@ -210,8 +218,8 @@ paths:
       operationId: updateTodo
       summary: Update an existing todo
       description: |
-        Replaces editable fields (`title`, `description`, `isCompleted`, `deadline`) of an existing todo.
-        `id` and `createdAt` are immutable. Sending `deadline: null` clears any existing deadline.
+        Replaces editable fields (`title`, `description`, `deadline`, and optional `priority`) of an existing todo.
+        `id`, `isCompleted`, and `createdAt` are immutable via PUT. Sending `deadline: null` clears any existing deadline; omitting or sending `priority: null` preserves the existing priority.
       requestBody:
         required: true
         content:
@@ -384,6 +392,7 @@ components:
         - isCompleted
         - createdAt
         - deadline
+        - priority
       properties:
         id:
           type: integer
@@ -413,6 +422,8 @@ components:
           nullable: true
           description: Optional UTC deadline timestamp (ISO-8601 with `Z`), or `null` when unset.
           example: '2026-12-20T18:00:00.0000000Z'
+        priority:
+          $ref: '#/components/schemas/TodoPriority'
 
     CreateTodoRequest:
       type: object
@@ -438,6 +449,12 @@ components:
           nullable: true
           description: Optional ISO-8601 timestamp with `Z` or explicit timezone offset (`±HH:MM`), or `null`.
           example: '2026-12-20T18:00:00Z'
+        priority:
+          allOf:
+            - $ref: '#/components/schemas/TodoPriority'
+          nullable: true
+          description: Optional task priority (`low`, `medium`, `high`); omitted or `null` defaults to `medium`.
+          example: medium
 
     UpdateTodoRequest:
       type: object
@@ -468,6 +485,12 @@ components:
           nullable: true
           description: Optional ISO-8601 timestamp with `Z` or explicit timezone offset (`±HH:MM`); `null` clears the deadline.
           example: '2026-12-21T12:00:00Z'
+        priority:
+          allOf:
+            - $ref: '#/components/schemas/TodoPriority'
+          nullable: true
+          description: Optional task priority (`low`, `medium`, `high`); omitted or `null` preserves existing priority.
+          example: high
 
     UpdateTodoCompletionRequest:
       type: object
@@ -573,6 +596,21 @@ components:
         - active
         - completed
 
+    TodoPriority:
+      type: string
+      enum:
+        - low
+        - medium
+        - high
+
+    TodoPriorityFilter:
+      type: string
+      enum:
+        - all
+        - low
+        - medium
+        - high
+
     TodoDeadlineFilter:
       type: string
       enum:
@@ -600,6 +638,7 @@ components:
         - deadline
         - title
         - isCompleted
+        - priority
 
     SortDirection:
       type: string

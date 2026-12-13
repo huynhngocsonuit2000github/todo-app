@@ -82,6 +82,7 @@ describe('todo.models', () => {
         isCompleted: false,
         createdAt: '2026-12-10T08:00:00.000Z',
         deadline: '2026-12-13T23:59:59.000Z',
+        priority: 'high',
       };
 
       const model = mapTodoDtoToModel(dto, referenceNowUtc);
@@ -93,6 +94,7 @@ describe('todo.models', () => {
       expect(model.createdAt).toBeInstanceOf(Date);
       expect(model.deadline).toBeInstanceOf(Date);
       expect(model.deadlineStatus).toBe('dueToday');
+      expect(model.priority).toBe('high');
 
       const roundTripped = mapTodoModelToDto(model);
       expect(roundTripped).toEqual(dto);
@@ -122,11 +124,13 @@ describe('todo.models', () => {
           title: '  New Task  ',
           description: '  Details  ',
           deadline,
+          priority: 'high',
         })
       ).toEqual({
         title: 'New Task',
         description: 'Details',
         deadline: '2026-12-20T18:00:00.000Z',
+        priority: 'high',
       });
 
       expect(
@@ -141,6 +145,7 @@ describe('todo.models', () => {
         description: '',
         isCompleted: true,
         deadline: null,
+        priority: 'medium',
       });
     });
   });
@@ -168,11 +173,13 @@ describe('todo.models', () => {
         normalizeTodoQuery({
           search: '  contracts  ',
           status: 'active',
+          priority: 'high',
           deadlineFrom: '2026-12-20T20:00:00+02:00',
         })
       ).toEqual({
         search: 'contracts',
         status: 'active',
+        priority: 'high',
         deadline: 'all',
         deadlineFrom: '2026-12-20T18:00:00.000Z',
         deadlineTo: null,
@@ -191,10 +198,12 @@ describe('todo.models', () => {
         title: '   ',
         description: 'd'.repeat(TODO_VALIDATION_LIMITS.descriptionMaxLength + 1),
         deadline: '2026-12-20T18:00:00',
+        priority: 'urgent' as unknown as 'medium',
       });
       expect(createErrors['title']).toBeDefined();
       expect(createErrors['description']).toBeDefined();
       expect(createErrors['deadline']).toBeDefined();
+      expect(createErrors['priority']).toBeDefined();
 
       const updateErrors = validateUpdateTodoRequest({
         title: 't'.repeat(TODO_VALIDATION_LIMITS.titleMaxLength + 1),
@@ -211,10 +220,12 @@ describe('todo.models', () => {
 
       const queryErrors = validateTodoQueryParameters({
         search: 's'.repeat(TODO_VALIDATION_LIMITS.searchMaxLength + 1),
+        priority: 'urgent' as unknown as 'high',
         deadlineFrom: '2026-12-21T00:00:00Z',
         deadlineTo: '2026-12-20T23:59:59Z',
       });
       expect(queryErrors['search']).toBeDefined();
+      expect(queryErrors['priority']).toBeDefined();
       expect(queryErrors['deadlineFrom']).toBeDefined();
       expect(queryErrors['deadlineTo']).toBeDefined();
     });

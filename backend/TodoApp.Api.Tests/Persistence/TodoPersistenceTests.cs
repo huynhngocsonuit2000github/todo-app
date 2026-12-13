@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using TodoApp.Api.Contracts;
 using TodoApp.Api.Entities;
 using TodoApp.Api.Persistence;
 using Xunit;
@@ -20,6 +21,7 @@ namespace TodoApp.Api.Tests.Persistence;
 public sealed class TodoPersistenceTests : IDisposable
 {
     private const string InitialMigrationId = "20261213072000_InitialCreate";
+    private const string AddPriorityMigrationId = "20261213120000_AddTodoPriority";
     private readonly string _tempDirectory;
 
     public TodoPersistenceTests()
@@ -61,22 +63,104 @@ public sealed class TodoPersistenceTests : IDisposable
         var pendingMigrations = (await dbContext.Database.GetPendingMigrationsAsync()).ToList();
 
         Assert.Contains(InitialMigrationId, appliedMigrations);
+        Assert.Contains(AddPriorityMigrationId, appliedMigrations);
         Assert.Empty(pendingMigrations);
         Assert.True(File.Exists(dbPath));
 
         var columns = await GetTableColumnsAsync(connectionString, "Todos");
-        Assert.Equal(6, columns.Count);
+        Assert.Equal(7, columns.Count);
         AssertColumn(columns, "Id", "INTEGER", notNull: true, isPrimaryKey: true);
         AssertColumn(columns, "Title", "TEXT", notNull: true, isPrimaryKey: false);
         AssertColumn(columns, "Description", "TEXT", notNull: true, isPrimaryKey: false);
         AssertColumn(columns, "IsCompleted", "INTEGER", notNull: true, isPrimaryKey: false);
         AssertColumn(columns, "CreatedAt", "TEXT", notNull: true, isPrimaryKey: false);
         AssertColumn(columns, "Deadline", "TEXT", notNull: false, isPrimaryKey: false);
+        AssertColumn(columns, "Priority", "INTEGER", notNull: true, isPrimaryKey: false);
 
         var indexes = await GetTableIndexesAsync(connectionString, "Todos");
         Assert.Contains("IX_Todos_CreatedAt", indexes);
         Assert.Contains("IX_Todos_Deadline", indexes);
         Assert.Contains("IX_Todos_IsCompleted", indexes);
+        Assert.Contains("IX_Todos_Priority", indexes);
+    }
+
+    [Fact]
+    public async Task AddTodoPriorityMigration_PreservesExistingV1RecordsAndDefaultsPriorityToMedium()
+    {
+        var dbPath = Path.Combine(_tempDirectory, "v1-to-priority-migration.db");
+        var connectionString = $"Data Source={dbPath}";
+
+        await using (var v1Context = CreateDbContext(connectionString))
+        {
+            var migrator = v1Context.GetService<IMigrator>();
+            await migrator.MigrateAsync(InitialMigrationId);
+
+            await using var connection = new SqliteConnection(connectionString);
+            await connection.OpenAsync();
+            await using var cmd = connection.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO Todos (Title, Description, IsCompleted, CreatedAt, Deadline)
+                VALUES
+                  ('Legacy active task', 'Created under V1 schema', 0, '2026-12-10 08:00:00', '2026-12-20 18:00:00'),
+                  ('Legacy completed task', 'No deadline in V1', 1, '2026-12-11 09:30:00', NULL);
+                """;
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        await using (var v2Context = CreateDbContext(connectionString))
+        {
+            await v2Context.Database.MigrateAsync();
+
+            var migrated = await v2Context.Todos
+                .AsNoTracking()
+                .OrderBy(todo => todo.Id)
+                .ToListAsync();
+
+            Assert.Equal(2, migrated.Count);
+
+            Assert.Equal("Legacy active task", migrated[0].Title);
+            Assert.Equal("Created under V1 schema", migrated[0].Description);
+            Assert.False(migrated[0].IsCompleted);
+            Assert.Equal(TodoPriority.Medium, migrated[0].Priority);
+            Assert.NotNull(migrated[0].Deadline);
+
+            Assert.Equal("Legacy completed task", migrated[1].Title);
+            Assert.Equal("No deadline in V1", migrated[1].Description);
+            Assert.True(migrated[1].IsCompleted);
+            Assert.Equal(TodoPriority.Medium, migrated[1].Priority);
+            Assert.Null(migrated[1].Deadline);
+
+            v2Context.Todos.AddRange(
+                new Todo
+                {
+                    Title = "Low priority item",
+                    Description = string.Empty,
+                    IsCompleted = false,
+                    CreatedAt = new DateTime(2026, 12, 13, 12, 0, 0, DateTimeKind.Utc),
+                    Priority = TodoPriority.Low
+                },
+                new Todo
+                {
+                    Title = "High priority item",
+                    Description = string.Empty,
+                    IsCompleted = false,
+                    CreatedAt = new DateTime(2026, 12, 13, 12, 5, 0, DateTimeKind.Utc),
+                    Priority = TodoPriority.High
+                });
+            await v2Context.SaveChangesAsync();
+        }
+
+        await using var readerContext = CreateDbContext(connectionString);
+        var allTodos = await readerContext.Todos
+            .AsNoTracking()
+            .OrderBy(todo => todo.Id)
+            .ToListAsync();
+
+        Assert.Equal(4, allTodos.Count);
+        Assert.Equal(TodoPriority.Medium, allTodos[0].Priority);
+        Assert.Equal(TodoPriority.Medium, allTodos[1].Priority);
+        Assert.Equal(TodoPriority.Low, allTodos[2].Priority);
+        Assert.Equal(TodoPriority.High, allTodos[3].Priority);
     }
 
     [Fact]
@@ -96,6 +180,7 @@ public sealed class TodoPersistenceTests : IDisposable
         await migrator.MigrateAsync();
         Assert.True(await TableExistsAsync(connectionString, "Todos"));
         Assert.Contains(InitialMigrationId, await dbContext.Database.GetAppliedMigrationsAsync());
+        Assert.Contains(AddPriorityMigrationId, await dbContext.Database.GetAppliedMigrationsAsync());
     }
 
     [Fact]

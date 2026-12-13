@@ -99,6 +99,7 @@ export class TodoHttpService implements TodoApiService {
     const entries: Array<[keyof TodoQueryParameters, string | undefined]> = [
       ['search', query.search],
       ['status', query.status],
+      ['priority', query.priority],
       ['deadline', query.deadline],
       ['deadlineFrom', query.deadlineFrom],
       ['deadlineTo', query.deadlineTo],

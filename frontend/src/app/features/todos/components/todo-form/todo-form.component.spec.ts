@@ -155,21 +155,30 @@ describe('TodoFormComponent', () => {
           title: 'Draft release notes',
           description: 'Include migration summary',
           deadline: expectedDeadlineIso,
+          priority: 'medium',
         },
         formValue: {
           title: '  Draft release notes  ',
           description: '  Include migration summary  ',
           deadline: parseDeadlineInput(localDeadline),
+          priority: 'medium',
           isCompleted: false,
         },
       });
     });
 
-    it('emits null deadline when deadline is omitted', () => {
+    it('emits null deadline and selected priority when priority is changed', () => {
       const emitted: TodoFormSubmitEvent[] = [];
       component.save.subscribe((event) => emitted.push(event));
 
       setInputValue('input[formControlName="title"]', 'Quick task');
+      const prioritySelect = host.querySelector(
+        'select[formControlName="priority"]'
+      ) as HTMLSelectElement;
+      prioritySelect.value = 'high';
+      prioritySelect.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+
       submitForm();
 
       expect(emitted.length).toBe(1);
@@ -178,6 +187,7 @@ describe('TodoFormComponent', () => {
           title: 'Quick task',
           description: '',
           deadline: null,
+          priority: 'high',
         });
       }
     });
@@ -192,6 +202,7 @@ describe('TodoFormComponent', () => {
       createdAt: new Date('2026-12-10T08:00:00.000Z'),
       deadline: new Date(2026, 11, 20, 15, 30, 0, 0),
       deadlineStatus: 'upcoming',
+      priority: 'high',
     };
 
     beforeEach(() => {
@@ -211,6 +222,9 @@ describe('TodoFormComponent', () => {
       const descEl = host.querySelector(
         'textarea[formControlName="description"]'
       ) as HTMLTextAreaElement;
+      const priorityEl = host.querySelector(
+        'select[formControlName="priority"]'
+      ) as HTMLSelectElement;
       const deadlineEl = host.querySelector(
         'input[formControlName="deadline"]'
       ) as HTMLInputElement;
@@ -220,16 +234,24 @@ describe('TodoFormComponent', () => {
 
       expect(titleEl.value).toBe('Review pull request');
       expect(descEl.value).toBe('Verify contract tests and UI layout.');
+      expect(priorityEl.value).toBe('high');
       expect(deadlineEl.value).toBe('2026-12-20T15:30');
       expect(completedEl.checked).toBeFalse();
     });
 
-    it('allows clearing optional deadline and toggling completion on update', () => {
+    it('allows clearing optional deadline, updating priority, and toggling completion on update', () => {
       const emitted: TodoFormSubmitEvent[] = [];
       component.save.subscribe((event) => emitted.push(event));
 
       setInputValue('input[formControlName="title"]', '  Review pull request (final)  ');
       setInputValue('textarea[formControlName="description"]', '  Approved  ');
+
+      const priorityEl = host.querySelector(
+        'select[formControlName="priority"]'
+      ) as HTMLSelectElement;
+      priorityEl.value = 'low';
+      priorityEl.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
 
       const clearDeadlineBtn = host.querySelector(
         '.clear-deadline-btn'
@@ -254,6 +276,7 @@ describe('TodoFormComponent', () => {
           description: 'Approved',
           isCompleted: true,
           deadline: null,
+          priority: 'low',
         });
       }
     });

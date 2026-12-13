@@ -19,6 +19,8 @@ export type {
   TodoDeadlineStatus,
   TodoItemDto,
   TodoListResponse,
+  TodoPriority,
+  TodoPriorityFilter,
   TodoQueryParameters,
   TodoSortField,
   TodoStatisticsDto,

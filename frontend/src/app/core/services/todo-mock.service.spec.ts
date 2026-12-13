@@ -216,6 +216,38 @@ describe('TodoMockService', () => {
       );
     });
 
+    it('filters by priority and sorts by priority deterministically', () => {
+      const highOnly = subscribeSync(service.listTodos({ priority: 'high' }));
+      expect(highOnly.items.map((t) => t.id)).toEqual([2, 1]);
+
+      const lowOnly = subscribeSync(service.listTodos({ priority: 'low' }));
+      expect(lowOnly.items.map((t) => t.id)).toEqual([6, 4]);
+
+      const sortedDesc = subscribeSync(
+        service.listTodos({ sortBy: 'priority', sortDirection: 'desc' })
+      );
+      expect(sortedDesc.items.map((t) => t.priority)).toEqual([
+        'high',
+        'high',
+        'medium',
+        'medium',
+        'low',
+        'low',
+      ]);
+
+      const sortedAsc = subscribeSync(
+        service.listTodos({ sortBy: 'priority', sortDirection: 'asc' })
+      );
+      expect(sortedAsc.items.map((t) => t.priority)).toEqual([
+        'low',
+        'low',
+        'medium',
+        'medium',
+        'high',
+        'high',
+      ]);
+    });
+
     it('rejects invalid query parameters with 400 VALIDATION_ERROR', () => {
       const error = captureErrorSync(
         service.listTodos({
@@ -244,6 +276,7 @@ describe('TodoMockService', () => {
       expect(created.title).toBe('New mock task');
       expect(created.description).toBe('');
       expect(created.isCompleted).toBeFalse();
+      expect(created.priority).toBe('medium');
       expect(created.createdAt).toBe(fixedNow.toISOString());
       expect(created.deadline).toBe('2026-12-20T18:30:00.000Z');
 
@@ -367,6 +400,7 @@ describe('TodoMockService', () => {
           isCompleted: true,
           createdAt: '2026-12-13T08:00:00.000Z',
           deadline: null,
+          priority: 'high',
         },
       ];
       service.seed(customSeed);

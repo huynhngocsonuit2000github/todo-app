@@ -3,6 +3,16 @@ using System.ComponentModel.DataAnnotations;
 namespace TodoApp.Api.Contracts;
 
 /// <summary>
+/// Priority levels supported for Todo items.
+/// </summary>
+public enum TodoPriority
+{
+    Low = 0,
+    Medium = 1,
+    High = 2
+}
+
+/// <summary>
 /// Canonical representation of a Todo item returned by the REST API.
 /// </summary>
 public sealed record TodoItemDto(
@@ -11,7 +21,8 @@ public sealed record TodoItemDto(
     string Description,
     bool IsCompleted,
     DateTime CreatedAt,
-    DateTime? Deadline);
+    DateTime? Deadline,
+    TodoPriority Priority = TodoPriority.Medium);
 
 /// <summary>
 /// Request payload for creating a new Todo item (<c>POST /api/todos</c>).
@@ -31,6 +42,11 @@ public sealed record CreateTodoRequest
     public string? Description { get; init; }
 
     public DateTime? Deadline { get; init; }
+
+    [EnumDataType(
+        typeof(TodoPriority),
+        ErrorMessage = "Priority must be one of: low, medium, high.")]
+    public TodoPriority? Priority { get; init; }
 }
 
 /// <summary>
@@ -54,6 +70,11 @@ public sealed record UpdateTodoRequest
     public bool? IsCompleted { get; init; }
 
     public DateTime? Deadline { get; init; }
+
+    [EnumDataType(
+        typeof(TodoPriority),
+        ErrorMessage = "Priority must be one of: low, medium, high.")]
+    public TodoPriority? Priority { get; init; }
 }
 
 /// <summary>
