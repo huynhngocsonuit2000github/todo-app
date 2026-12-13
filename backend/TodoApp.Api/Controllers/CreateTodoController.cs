@@ -66,6 +66,19 @@ public sealed class CreateTodoController : ControllerBase
             return ValidationProblem(ModelState);
         }
 
+        if (request.CategoryId.HasValue)
+        {
+            var categoryExists = await _dbContext.Categories
+                .AnyAsync(c => c.Id == request.CategoryId.Value, cancellationToken);
+            if (!categoryExists)
+            {
+                ModelState.AddModelError(
+                    nameof(request.CategoryId),
+                    $"Category {request.CategoryId.Value} was not found.");
+                return ValidationProblem(ModelState);
+            }
+        }
+
         var createdAtUtc = _timeProvider.GetUtcNow().UtcDateTime;
         var normalizedDeadline = TodoDeadlineConventions.NormalizeToUtc(request.Deadline);
         var priority = request.Priority ?? TodoPriority.Medium;

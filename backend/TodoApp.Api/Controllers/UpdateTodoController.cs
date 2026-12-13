@@ -60,6 +60,19 @@ public sealed class UpdateTodoController : ControllerBase
                     HttpContext.TraceIdentifier));
         }
 
+        if (request.CategoryId.HasValue)
+        {
+            var categoryExists = await _dbContext.Categories
+                .AnyAsync(c => c.Id == request.CategoryId.Value, cancellationToken);
+            if (!categoryExists)
+            {
+                ModelState.AddModelError(
+                    nameof(request.CategoryId),
+                    $"Category {request.CategoryId.Value} was not found.");
+                return ValidationProblem(ModelState);
+            }
+        }
+
         // Preserve todo.IsCompleted and todo.CreatedAt; PUT only updates editable metadata.
         // Completion state transitions are handled exclusively by PATCH /api/todos/{id}/completion.
         todo.Title = request.Title.Trim();

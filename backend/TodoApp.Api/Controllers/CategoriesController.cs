@@ -11,6 +11,7 @@ namespace TodoApp.Api.Controllers;
 /// Handles CRUD operations for Todo categories (<c>/api/categories</c>).
 /// </summary>
 [ApiController]
+[TodoValidationProblemFilter]
 [Route(TodoApiRoutes.Categories)]
 public sealed class CategoriesController : ControllerBase
 {
@@ -48,7 +49,8 @@ public sealed class CategoriesController : ControllerBase
 
         if (category is null)
         {
-            return NotFound();
+            return CreateProblemResult(
+                ApiErrorResponse.CategoryNotFound(id, Request?.Path.Value, HttpContext?.TraceIdentifier));
         }
 
         return Ok(new CategoryDto(category.Id, category.Name, category.Color));
@@ -81,7 +83,11 @@ public sealed class CategoriesController : ControllerBase
             .AnyAsync(c => c.Name.ToLower() == normalizedName.ToLower(), cancellationToken);
         if (exists)
         {
-            return Conflict(new { message = $"Category '{normalizedName}' already exists." });
+            return CreateProblemResult(
+                ApiErrorResponse.ConflictError(
+                    $"Category '{normalizedName}' already exists.",
+                    Request?.Path.Value,
+                    HttpContext?.TraceIdentifier));
         }
 
         var category = new Category
@@ -91,7 +97,18 @@ public sealed class CategoriesController : ControllerBase
         };
 
         _dbContext.Categories.Add(category);
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            return CreateProblemResult(
+                ApiErrorResponse.ConflictError(
+                    $"Category '{normalizedName}' already exists.",
+                    Request?.Path.Value,
+                    HttpContext?.TraceIdentifier));
+        }
 
         var dto = new CategoryDto(category.Id, category.Name, category.Color);
         return Created(TodoApiRoutes.CategoryById(category.Id), dto);
@@ -117,7 +134,8 @@ public sealed class CategoriesController : ControllerBase
             .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
         if (category is null)
         {
-            return NotFound();
+            return CreateProblemResult(
+                ApiErrorResponse.CategoryNotFound(id, Request?.Path.Value, HttpContext?.TraceIdentifier));
         }
 
         var normalizedName = request.Name?.Trim() ?? string.Empty;
@@ -133,12 +151,27 @@ public sealed class CategoriesController : ControllerBase
             .AnyAsync(c => c.Id != id && c.Name.ToLower() == normalizedName.ToLower(), cancellationToken);
         if (duplicateExists)
         {
-            return Conflict(new { message = $"Category '{normalizedName}' already exists." });
+            return CreateProblemResult(
+                ApiErrorResponse.ConflictError(
+                    $"Category '{normalizedName}' already exists.",
+                    Request?.Path.Value,
+                    HttpContext?.TraceIdentifier));
         }
 
         category.Name = normalizedName;
         category.Color = normalizedColor;
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            return CreateProblemResult(
+                ApiErrorResponse.ConflictError(
+                    $"Category '{normalizedName}' already exists.",
+                    Request?.Path.Value,
+                    HttpContext?.TraceIdentifier));
+        }
 
         return Ok(new CategoryDto(category.Id, category.Name, category.Color));
     }
@@ -154,7 +187,8 @@ public sealed class CategoriesController : ControllerBase
             .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
         if (category is null)
         {
-            return NotFound();
+            return CreateProblemResult(
+                ApiErrorResponse.CategoryNotFound(id, Request?.Path.Value, HttpContext?.TraceIdentifier));
         }
 
         _dbContext.Categories.Remove(category);
@@ -162,4 +196,11 @@ public sealed class CategoriesController : ControllerBase
 
         return NoContent();
     }
+
+    private ObjectResult CreateProblemResult(ApiErrorResponse error) =>
+        new(error)
+        {
+            StatusCode = error.Status,
+            ContentTypes = { "application/problem+json" }
+        };
 }

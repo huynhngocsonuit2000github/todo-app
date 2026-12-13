@@ -164,9 +164,34 @@ export class TodoMockService implements TodoApiService {
 
   createCategory(request: CreateCategoryRequest): Observable<CategoryDto> {
     return defer(() => {
+      const name = (request.name ?? '').trim();
+      if (!name || name.length > 100) {
+        return throwError(
+          () =>
+            new TodoApiError({
+              type: API_ERROR_TYPES.validationFailed,
+              title: 'Validation failed.',
+              status: 400,
+              detail: 'Name must be between 1 and 100 characters.',
+              errorCode: API_ERROR_CODES.validationError,
+            })
+        );
+      }
+      if (this.categoriesSignal().some((c) => c.name.toLowerCase() === name.toLowerCase())) {
+        return throwError(
+          () =>
+            new TodoApiError({
+              type: 'https://todo-app.contracts/errors/conflict',
+              title: 'Resource conflict.',
+              status: 409,
+              detail: `Category '${name}' already exists.`,
+              errorCode: 'CONFLICT',
+            })
+        );
+      }
       const created: CategoryDto = {
         id: this.nextCategoryId++,
-        name: request.name.trim(),
+        name,
         color: request.color || '#3b82f6',
       };
       this.categoriesSignal.update((items) => [...items, created]);
@@ -176,9 +201,47 @@ export class TodoMockService implements TodoApiService {
 
   updateCategory(id: number, request: UpdateCategoryRequest): Observable<CategoryDto> {
     return defer(() => {
+      const existing = this.categoriesSignal().find((item) => item.id === id);
+      if (!existing) {
+        return throwError(
+          () =>
+            new TodoApiError({
+              type: API_ERROR_TYPES.notFound,
+              title: 'Category was not found.',
+              status: 404,
+              detail: `No category exists with id ${id}.`,
+              errorCode: 'CATEGORY_NOT_FOUND',
+            })
+        );
+      }
+      const name = (request.name ?? '').trim();
+      if (!name || name.length > 100) {
+        return throwError(
+          () =>
+            new TodoApiError({
+              type: API_ERROR_TYPES.validationFailed,
+              title: 'Validation failed.',
+              status: 400,
+              detail: 'Name must be between 1 and 100 characters.',
+              errorCode: API_ERROR_CODES.validationError,
+            })
+        );
+      }
+      if (this.categoriesSignal().some((c) => c.id !== id && c.name.toLowerCase() === name.toLowerCase())) {
+        return throwError(
+          () =>
+            new TodoApiError({
+              type: 'https://todo-app.contracts/errors/conflict',
+              title: 'Resource conflict.',
+              status: 409,
+              detail: `Category '${name}' already exists.`,
+              errorCode: 'CONFLICT',
+            })
+        );
+      }
       const updated: CategoryDto = {
         id,
-        name: request.name.trim(),
+        name,
         color: request.color || '#3b82f6',
       };
       this.categoriesSignal.update((items) =>
@@ -193,6 +256,19 @@ export class TodoMockService implements TodoApiService {
 
   deleteCategory(id: number): Observable<void> {
     return defer(() => {
+      const existing = this.categoriesSignal().find((item) => item.id === id);
+      if (!existing) {
+        return throwError(
+          () =>
+            new TodoApiError({
+              type: API_ERROR_TYPES.notFound,
+              title: 'Category was not found.',
+              status: 404,
+              detail: `No category exists with id ${id}.`,
+              errorCode: 'CATEGORY_NOT_FOUND',
+            })
+        );
+      }
       this.categoriesSignal.update((items) => items.filter((item) => item.id !== id));
       this.itemsSignal.update((todos) =>
         todos.map((t) => (t.categoryId === id ? { ...t, categoryId: null, category: null } : t))
@@ -207,9 +283,34 @@ export class TodoMockService implements TodoApiService {
 
   createTag(request: CreateTagRequest): Observable<TagDto> {
     return defer(() => {
+      const name = (request.name ?? '').trim();
+      if (!name || name.length > 100) {
+        return throwError(
+          () =>
+            new TodoApiError({
+              type: API_ERROR_TYPES.validationFailed,
+              title: 'Validation failed.',
+              status: 400,
+              detail: 'Name must be between 1 and 100 characters.',
+              errorCode: API_ERROR_CODES.validationError,
+            })
+        );
+      }
+      if (this.tagsSignal().some((t) => t.name.toLowerCase() === name.toLowerCase())) {
+        return throwError(
+          () =>
+            new TodoApiError({
+              type: 'https://todo-app.contracts/errors/conflict',
+              title: 'Resource conflict.',
+              status: 409,
+              detail: `Tag '${name}' already exists.`,
+              errorCode: 'CONFLICT',
+            })
+        );
+      }
       const created: TagDto = {
         id: this.nextTagId++,
-        name: request.name.trim(),
+        name,
         color: request.color || '#10b981',
       };
       this.tagsSignal.update((items) => [...items, created]);
@@ -219,9 +320,47 @@ export class TodoMockService implements TodoApiService {
 
   updateTag(id: number, request: UpdateTagRequest): Observable<TagDto> {
     return defer(() => {
+      const existing = this.tagsSignal().find((item) => item.id === id);
+      if (!existing) {
+        return throwError(
+          () =>
+            new TodoApiError({
+              type: API_ERROR_TYPES.notFound,
+              title: 'Tag was not found.',
+              status: 404,
+              detail: `No tag exists with id ${id}.`,
+              errorCode: 'TAG_NOT_FOUND',
+            })
+        );
+      }
+      const name = (request.name ?? '').trim();
+      if (!name || name.length > 100) {
+        return throwError(
+          () =>
+            new TodoApiError({
+              type: API_ERROR_TYPES.validationFailed,
+              title: 'Validation failed.',
+              status: 400,
+              detail: 'Name must be between 1 and 100 characters.',
+              errorCode: API_ERROR_CODES.validationError,
+            })
+        );
+      }
+      if (this.tagsSignal().some((t) => t.id !== id && t.name.toLowerCase() === name.toLowerCase())) {
+        return throwError(
+          () =>
+            new TodoApiError({
+              type: 'https://todo-app.contracts/errors/conflict',
+              title: 'Resource conflict.',
+              status: 409,
+              detail: `Tag '${name}' already exists.`,
+              errorCode: 'CONFLICT',
+            })
+        );
+      }
       const updated: TagDto = {
         id,
-        name: request.name.trim(),
+        name,
         color: request.color || '#10b981',
       };
       this.tagsSignal.update((items) =>
@@ -243,6 +382,19 @@ export class TodoMockService implements TodoApiService {
 
   deleteTag(id: number): Observable<void> {
     return defer(() => {
+      const existing = this.tagsSignal().find((item) => item.id === id);
+      if (!existing) {
+        return throwError(
+          () =>
+            new TodoApiError({
+              type: API_ERROR_TYPES.notFound,
+              title: 'Tag was not found.',
+              status: 404,
+              detail: `No tag exists with id ${id}.`,
+              errorCode: 'TAG_NOT_FOUND',
+            })
+        );
+      }
       this.tagsSignal.update((items) => items.filter((item) => item.id !== id));
       this.itemsSignal.update((todos) =>
         todos.map((t) => ({

@@ -1,6 +1,12 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using TodoApp.Api.Contracts;
 using TodoApp.Api.Controllers;
 using TodoApp.Api.Entities;
@@ -140,5 +146,121 @@ public sealed class CategoriesAndTagsControllerTests
         Assert.Single(byTag.Items);
         Assert.Equal("Buy milk", byTag.Items[0].Title);
         Assert.Single(byTag.Items[0].Tags ?? Array.Empty<TagDto>());
+    }
+
+    [Fact]
+    public async Task HttpEndpoints_CategoriesTagsAndTodoAssignments_HandleSuccessAndErrors()
+    {
+        var jsonOptions = TodoJsonOptions.CreateDefault();
+        using var factory = new CategoriesAndTagsApiFactory();
+        using var client = factory.CreateClient();
+
+        // Create category -> 201
+        var catRes = await client.PostAsJsonAsync(
+            TodoApiRoutes.Categories,
+            new CreateCategoryRequest { Name = "Work", Color = "#3b82f6" },
+            jsonOptions);
+        Assert.Equal(HttpStatusCode.Created, catRes.StatusCode);
+        var category = await catRes.Content.ReadFromJsonAsync<CategoryDto>(jsonOptions);
+        Assert.NotNull(category);
+
+        // Duplicate category -> 409 ApiErrorResponse
+        var dupCatRes = await client.PostAsJsonAsync(
+            TodoApiRoutes.Categories,
+            new CreateCategoryRequest { Name = "work", Color = "#000000" },
+            jsonOptions);
+        Assert.Equal(HttpStatusCode.Conflict, dupCatRes.StatusCode);
+        var dupCatErr = await dupCatRes.Content.ReadFromJsonAsync<ApiErrorResponse>(jsonOptions);
+        Assert.Equal(ApiErrorCodes.Conflict, dupCatErr?.ErrorCode);
+
+        // Missing category -> 404 ApiErrorResponse
+        var missingCatRes = await client.GetAsync(TodoApiRoutes.CategoryById(9999));
+        Assert.Equal(HttpStatusCode.NotFound, missingCatRes.StatusCode);
+        var missingCatErr = await missingCatRes.Content.ReadFromJsonAsync<ApiErrorResponse>(jsonOptions);
+        Assert.Equal(ApiErrorCodes.CategoryNotFound, missingCatErr?.ErrorCode);
+
+        // Create tag -> 201
+        var tagRes = await client.PostAsJsonAsync(
+            TodoApiRoutes.Tags,
+            new CreateTagRequest { Name = "Urgent", Color = "#ef4444" },
+            jsonOptions);
+        Assert.Equal(HttpStatusCode.Created, tagRes.StatusCode);
+        var tag = await tagRes.Content.ReadFromJsonAsync<TagDto>(jsonOptions);
+        Assert.NotNull(tag);
+
+        // Create todo with non-existent categoryId -> 400
+        var badTodoRes = await client.PostAsJsonAsync(
+            TodoApiRoutes.Todos,
+            new CreateTodoRequest { Title = "Invalid cat", CategoryId = 9999 },
+            jsonOptions);
+        Assert.Equal(HttpStatusCode.BadRequest, badTodoRes.StatusCode);
+
+        // Create todo with valid categoryId and tagIds -> 201
+        var todoRes = await client.PostAsJsonAsync(
+            TodoApiRoutes.Todos,
+            new CreateTodoRequest
+            {
+                Title = "Assigned todo",
+                CategoryId = category!.Id,
+                TagIds = new[] { tag!.Id }
+            },
+            jsonOptions);
+        Assert.Equal(HttpStatusCode.Created, todoRes.StatusCode);
+        var todo = await todoRes.Content.ReadFromJsonAsync<TodoItemDto>(jsonOptions);
+        Assert.NotNull(todo);
+        Assert.Equal(category.Id, todo!.CategoryId);
+        Assert.Single(todo.Tags ?? Array.Empty<TagDto>());
+
+        // Update todo clearing categoryId and tagIds -> 200
+        var updateTodoRes = await client.PutAsJsonAsync(
+            TodoApiRoutes.TodoById(todo.Id),
+            new UpdateTodoRequest
+            {
+                Title = "Assigned todo",
+                IsCompleted = false,
+                CategoryId = null,
+                TagIds = Array.Empty<int>()
+            },
+            jsonOptions);
+        Assert.Equal(HttpStatusCode.OK, updateTodoRes.StatusCode);
+        var updatedTodo = await updateTodoRes.Content.ReadFromJsonAsync<TodoItemDto>(jsonOptions);
+        Assert.Null(updatedTodo?.CategoryId);
+        Assert.Empty(updatedTodo?.Tags ?? Array.Empty<TagDto>());
+    }
+
+    private sealed class CategoriesAndTagsApiFactory : WebApplicationFactory<Program>
+    {
+        private readonly SqliteConnection _connection;
+
+        public CategoriesAndTagsApiFactory()
+        {
+            _connection = new SqliteConnection("Data Source=:memory:");
+            _connection.Open();
+        }
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.UseEnvironment("Testing");
+            builder.ConfigureServices(services =>
+            {
+                var descriptor = services.SingleOrDefault(
+                    d => d.ServiceType == typeof(DbContextOptions<TodoDbContext>));
+                if (descriptor is not null)
+                {
+                    services.Remove(descriptor);
+                }
+
+                services.AddDbContext<TodoDbContext>(options => options.UseSqlite(_connection));
+            });
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            if (disposing)
+            {
+                _connection.Dispose();
+            }
+        }
     }
 }

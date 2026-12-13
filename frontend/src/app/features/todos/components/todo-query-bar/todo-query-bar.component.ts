@@ -100,13 +100,13 @@ export class TodoQueryBarComponent {
   onCategoryChange(event: Event): void {
     const raw = (event.target as HTMLSelectElement).value;
     const categoryId = raw ? Number(raw) : null;
-    this.queryChange.emit({ categoryId });
+    this.emitQuery({ categoryId });
   }
 
   onTagChange(event: Event): void {
     const raw = (event.target as HTMLSelectElement).value;
     const tagId = raw ? Number(raw) : null;
-    this.queryChange.emit({ tagId });
+    this.emitQuery({ tagId });
   }
 
   onSearchInput(event: Event): void {
@@ -153,6 +153,8 @@ export class TodoQueryBarComponent {
       deadline: patch.deadline ?? current.deadline,
       sortBy: patch.sortBy ?? current.sortBy,
       sortDirection: patch.sortDirection ?? current.sortDirection,
+      categoryId: 'categoryId' in patch ? patch.categoryId : (current.categoryId ?? null),
+      tagId: 'tagId' in patch ? patch.tagId : (current.tagId ?? null),
     });
   }
 }

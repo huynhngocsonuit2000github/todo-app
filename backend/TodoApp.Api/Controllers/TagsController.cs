@@ -11,6 +11,7 @@ namespace TodoApp.Api.Controllers;
 /// Handles CRUD operations for Todo tags (<c>/api/tags</c>).
 /// </summary>
 [ApiController]
+[TodoValidationProblemFilter]
 [Route(TodoApiRoutes.Tags)]
 public sealed class TagsController : ControllerBase
 {
@@ -48,7 +49,8 @@ public sealed class TagsController : ControllerBase
 
         if (tag is null)
         {
-            return NotFound();
+            return CreateProblemResult(
+                ApiErrorResponse.TagNotFound(id, Request?.Path.Value, HttpContext?.TraceIdentifier));
         }
 
         return Ok(new TagDto(tag.Id, tag.Name, tag.Color));
@@ -81,7 +83,11 @@ public sealed class TagsController : ControllerBase
             .AnyAsync(t => t.Name.ToLower() == normalizedName.ToLower(), cancellationToken);
         if (exists)
         {
-            return Conflict(new { message = $"Tag '{normalizedName}' already exists." });
+            return CreateProblemResult(
+                ApiErrorResponse.ConflictError(
+                    $"Tag '{normalizedName}' already exists.",
+                    Request?.Path.Value,
+                    HttpContext?.TraceIdentifier));
         }
 
         var tag = new Tag
@@ -91,7 +97,18 @@ public sealed class TagsController : ControllerBase
         };
 
         _dbContext.Tags.Add(tag);
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            return CreateProblemResult(
+                ApiErrorResponse.ConflictError(
+                    $"Tag '{normalizedName}' already exists.",
+                    Request?.Path.Value,
+                    HttpContext?.TraceIdentifier));
+        }
 
         var dto = new TagDto(tag.Id, tag.Name, tag.Color);
         return Created(TodoApiRoutes.TagById(tag.Id), dto);
@@ -117,7 +134,8 @@ public sealed class TagsController : ControllerBase
             .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
         if (tag is null)
         {
-            return NotFound();
+            return CreateProblemResult(
+                ApiErrorResponse.TagNotFound(id, Request?.Path.Value, HttpContext?.TraceIdentifier));
         }
 
         var normalizedName = request.Name?.Trim() ?? string.Empty;
@@ -133,12 +151,27 @@ public sealed class TagsController : ControllerBase
             .AnyAsync(t => t.Id != id && t.Name.ToLower() == normalizedName.ToLower(), cancellationToken);
         if (duplicateExists)
         {
-            return Conflict(new { message = $"Tag '{normalizedName}' already exists." });
+            return CreateProblemResult(
+                ApiErrorResponse.ConflictError(
+                    $"Tag '{normalizedName}' already exists.",
+                    Request?.Path.Value,
+                    HttpContext?.TraceIdentifier));
         }
 
         tag.Name = normalizedName;
         tag.Color = normalizedColor;
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            return CreateProblemResult(
+                ApiErrorResponse.ConflictError(
+                    $"Tag '{normalizedName}' already exists.",
+                    Request?.Path.Value,
+                    HttpContext?.TraceIdentifier));
+        }
 
         return Ok(new TagDto(tag.Id, tag.Name, tag.Color));
     }
@@ -154,7 +187,8 @@ public sealed class TagsController : ControllerBase
             .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
         if (tag is null)
         {
-            return NotFound();
+            return CreateProblemResult(
+                ApiErrorResponse.TagNotFound(id, Request?.Path.Value, HttpContext?.TraceIdentifier));
         }
 
         _dbContext.Tags.Remove(tag);
@@ -162,4 +196,11 @@ public sealed class TagsController : ControllerBase
 
         return NoContent();
     }
+
+    private ObjectResult CreateProblemResult(ApiErrorResponse error) =>
+        new(error)
+        {
+            StatusCode = error.Status,
+            ContentTypes = { "application/problem+json" }
+        };
 }

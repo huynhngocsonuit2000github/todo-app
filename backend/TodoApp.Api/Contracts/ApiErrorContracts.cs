@@ -11,6 +11,9 @@ public static class ApiErrorCodes
     public const string InvalidRequest = "INVALID_REQUEST";
     public const string TodoNotFound = "TODO_NOT_FOUND";
     public const string SubtaskNotFound = "SUBTASK_NOT_FOUND";
+    public const string CategoryNotFound = "CATEGORY_NOT_FOUND";
+    public const string TagNotFound = "TAG_NOT_FOUND";
+    public const string Conflict = "CONFLICT";
     public const string UnsupportedMediaType = "UNSUPPORTED_MEDIA_TYPE";
     public const string InternalServerError = "INTERNAL_SERVER_ERROR";
 }
@@ -23,6 +26,7 @@ public static class ApiErrorTypes
     public const string ValidationFailed = "https://todo-app.contracts/errors/validation-failed";
     public const string InvalidRequest = "https://todo-app.contracts/errors/invalid-request";
     public const string NotFound = "https://todo-app.contracts/errors/not-found";
+    public const string Conflict = "https://todo-app.contracts/errors/conflict";
     public const string UnsupportedMediaType = "https://todo-app.contracts/errors/unsupported-media-type";
     public const string InternalServerError = "https://todo-app.contracts/errors/internal-server-error";
 }
@@ -55,6 +59,42 @@ public record ApiErrorResponse
             Detail = $"No todo item exists with id {id}.",
             Instance = instance ?? TodoApiRoutes.TodoById(id),
             ErrorCode = ApiErrorCodes.TodoNotFound,
+            TraceId = traceId
+        };
+
+    public static ApiErrorResponse CategoryNotFound(int id, string? instance = null, string? traceId = null) =>
+        new()
+        {
+            Type = ApiErrorTypes.NotFound,
+            Title = "Category was not found.",
+            Status = StatusCodes.Status404NotFound,
+            Detail = $"No category exists with id {id}.",
+            Instance = instance ?? TodoApiRoutes.CategoryById(id),
+            ErrorCode = ApiErrorCodes.CategoryNotFound,
+            TraceId = traceId
+        };
+
+    public static ApiErrorResponse TagNotFound(int id, string? instance = null, string? traceId = null) =>
+        new()
+        {
+            Type = ApiErrorTypes.NotFound,
+            Title = "Tag was not found.",
+            Status = StatusCodes.Status404NotFound,
+            Detail = $"No tag exists with id {id}.",
+            Instance = instance ?? TodoApiRoutes.TagById(id),
+            ErrorCode = ApiErrorCodes.TagNotFound,
+            TraceId = traceId
+        };
+
+    public static ApiErrorResponse ConflictError(string detail, string? instance = null, string? traceId = null) =>
+        new()
+        {
+            Type = ApiErrorTypes.Conflict,
+            Title = "Resource conflict.",
+            Status = StatusCodes.Status409Conflict,
+            Detail = detail,
+            Instance = instance,
+            ErrorCode = ApiErrorCodes.Conflict,
             TraceId = traceId
         };
 

@@ -143,6 +143,10 @@ public sealed record CreateTodoRequest
         ErrorMessage = "Priority must be one of: low, medium, high.")]
     public TodoPriority? Priority { get; init; }
 
+    [Range(
+        TodoContractConstants.MinId,
+        int.MaxValue,
+        ErrorMessage = "CategoryId must be a positive integer.")]
     public int? CategoryId { get; init; }
 
     public IReadOnlyList<int>? TagIds { get; init; }
@@ -175,6 +179,10 @@ public sealed record UpdateTodoRequest
         ErrorMessage = "Priority must be one of: low, medium, high.")]
     public TodoPriority? Priority { get; init; }
 
+    [Range(
+        TodoContractConstants.MinId,
+        int.MaxValue,
+        ErrorMessage = "CategoryId must be a positive integer.")]
     public int? CategoryId { get; init; }
 
     public IReadOnlyList<int>? TagIds { get; init; }

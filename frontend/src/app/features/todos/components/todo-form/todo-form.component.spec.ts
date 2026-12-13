@@ -221,6 +221,8 @@ describe('TodoFormComponent', () => {
           description: '',
           deadline: selectedDate.toISOString(),
           priority: 'medium',
+          categoryId: null,
+          tagIds: [],
         });
       }
     });
