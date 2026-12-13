@@ -7,12 +7,9 @@
     </p>
   </header>
 
-  <div class="stats-grid" role="list" aria-label="Todo statistics summary">
-    @for (card of cards; track card.id) {
-      <article class="surface-card stat-card" [attr.data-tone]="card.tone" role="listitem">
-        <span class="stat-label">{{ card.label }}</span>
-        <strong class="stat-value">{{ card.value }}</strong>
-      </article>
-    }
-  </div>
+  <app-todo-statistics-panel
+    [statistics]="statistics()"
+    [loading]="loading()"
+    [errorMessage]="errorMessage()"
+  />
 </section>

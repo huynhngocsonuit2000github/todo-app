@@ -17,15 +17,33 @@
     <div class="surface-card primary-panel" aria-label="Task list area">
       <div class="panel-header">
         <h2 class="panel-title">Task List</h2>
-        <span class="panel-meta">0 items</span>
+        <span class="panel-meta">{{ totalCount() }} {{ totalCount() === 1 ? 'item' : 'items' }}</span>
       </div>
 
-      <div class="empty-shell" role="status">
-        <p class="empty-title">Todo workspace initialized</p>
-        <p class="empty-description">
-          This layout region hosts search controls, status/deadline filters, and the interactive todo list.
-        </p>
-      </div>
+      <app-todo-query-bar
+        [query]="query()"
+        [totalCount]="totalCount()"
+        (queryChange)="onQueryChange($event)"
+        (resetQuery)="onResetQuery()"
+      />
+
+      @if (todos().length === 0) {
+        <div class="empty-shell" role="status">
+          <p class="empty-title">No matching todos</p>
+          <p class="empty-description">
+            Try adjusting your search or filter criteria, or create a new todo.
+          </p>
+        </div>
+      } @else {
+        <ul class="todo-summary-list">
+          @for (todo of todos(); track todo.id) {
+            <li class="todo-summary-item">
+              <span class="todo-summary-title">{{ todo.title }}</span>
+              <span class="todo-summary-status">{{ todo.isCompleted ? 'Completed' : 'Active' }}</span>
+            </li>
+          }
+        </ul>
+      }
     </div>
 
     <aside class="surface-card secondary-panel" aria-label="Workspace capabilities">
