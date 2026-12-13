@@ -4,40 +4,122 @@
       <p class="page-eyebrow">Workspace</p>
       <h1 id="todos-heading" class="page-title">Todos</h1>
       <p class="page-subtitle">
-        Responsive task workspace ready for todo management, deadline filtering, and API integration.
+        Create new tasks, edit existing records, and manage deadlines against the Todo workspace store.
       </p>
     </div>
     <div class="header-badge" aria-label="Application scope">
       <span class="badge-dot" aria-hidden="true"></span>
-      <span>Shell Ready</span>
+      <span>Create &amp; Edit Active</span>
     </div>
   </header>
 
   <div class="workspace-grid">
     <div class="surface-card primary-panel" aria-label="Task list area">
       <div class="panel-header">
-        <h2 class="panel-title">Task List</h2>
-        <span class="panel-meta">0 items</span>
+        <div class="panel-title-group">
+          <h2 class="panel-title">Task List</h2>
+          <span class="panel-meta">{{ itemCountLabel() }}</span>
+        </div>
+
+        @if (editingTodo() !== null) {
+          <button type="button" class="new-todo-btn" (click)="startCreate()">
+            + New Todo
+          </button>
+        }
       </div>
 
-      <div class="empty-shell" role="status">
-        <p class="empty-title">Todo workspace initialized</p>
-        <p class="empty-description">
-          This layout region hosts search controls, status/deadline filters, and the interactive todo list.
-        </p>
-      </div>
+      @if (statusMessage()) {
+        <div class="status-banner" role="status">
+          {{ statusMessage() }}
+        </div>
+      }
+
+      @if (loadError()) {
+        <div class="error-banner" role="alert">
+          {{ loadError() }}
+        </div>
+      }
+
+      @if (loading()) {
+        <div class="empty-shell" role="status">
+          <p class="empty-title">Loading todos...</p>
+        </div>
+      } @else if (todos().length === 0) {
+        <div class="empty-shell" role="status">
+          <p class="empty-title">No todos yet</p>
+          <p class="empty-description">
+            Use the Create Todo form to add your first task with an optional description and deadline.
+          </p>
+        </div>
+      } @else {
+        <ul class="todo-list" aria-label="Todo items">
+          @for (todo of todos(); track todo.id) {
+            <li
+              class="todo-item"
+              [class.todo-item-completed]="todo.isCompleted"
+              [class.todo-item-editing]="editingTodo()?.id === todo.id"
+            >
+              <div class="todo-item-main">
+                <div class="todo-item-header">
+                  <h3 class="todo-item-title">{{ todo.title }}</h3>
+                  <div class="todo-badges">
+                    <span
+                      class="status-pill"
+                      [attr.data-completed]="todo.isCompleted"
+                    >
+                      {{ todo.isCompleted ? 'Completed' : 'Active' }}
+                    </span>
+                    <span
+                      class="deadline-pill"
+                      [attr.data-deadline-status]="todo.deadlineStatus"
+                    >
+                      {{ deadlineStatusLabel(todo.deadlineStatus) }}
+                    </span>
+                  </div>
+                </div>
+
+                @if (todo.description) {
+                  <p class="todo-item-description">{{ todo.description }}</p>
+                }
+
+                <div class="todo-item-meta">
+                  <span>
+                    Created {{ todo.createdAt | date: 'MMM d, y, HH:mm' : 'UTC' }} UTC
+                  </span>
+                  @if (todo.deadline) {
+                    <span>
+                      Due {{ todo.deadline | date: 'MMM d, y, HH:mm' }}
+                    </span>
+                  }
+                </div>
+              </div>
+
+              <div class="todo-item-actions">
+                <button
+                  type="button"
+                  class="edit-todo-btn"
+                  [attr.aria-pressed]="editingTodo()?.id === todo.id"
+                  [attr.aria-label]="'Edit ' + todo.title"
+                  (click)="startEditing(todo)"
+                >
+                  {{ editingTodo()?.id === todo.id ? 'Editing' : 'Edit' }}
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+      }
     </div>
 
-    <aside class="surface-card secondary-panel" aria-label="Workspace capabilities">
-      <h2 class="panel-title">Workspace Capabilities</h2>
-      <ul class="slot-list">
-        @for (slot of workspaceSlots; track slot.label) {
-          <li class="slot-item">
-            <h3 class="slot-label">{{ slot.label }}</h3>
-            <p class="slot-detail">{{ slot.detail }}</p>
-          </li>
-        }
-      </ul>
+    <aside class="surface-card secondary-panel" aria-label="Todo editor">
+      <app-todo-form
+        [todo]="editingTodo()"
+        [submitting]="saving()"
+        [serverError]="formError()"
+        [fieldErrors]="formFieldErrors()"
+        (save)="onFormSubmit($event)"
+        (cancelled)="onFormCancel()"
+      />
     </aside>
   </div>
 </section>
