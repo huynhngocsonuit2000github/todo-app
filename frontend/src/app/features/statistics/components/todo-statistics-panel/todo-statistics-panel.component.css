@@ -3,12 +3,14 @@
   padding: 0.75rem 1rem;
   border-radius: 0.5rem;
   border: 1px solid var(--border-strong);
+  background-color: var(--bg-surface);
   color: var(--text-secondary);
   font-size: 0.875rem;
 }
 
 .stats-error {
   border-color: var(--status-danger);
+  background-color: var(--status-danger-soft);
   color: var(--status-danger);
 }
 

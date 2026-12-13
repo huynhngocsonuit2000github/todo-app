@@ -7,6 +7,35 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="TodoApp — manage tasks, deadlines, and completion statistics.">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script>
+    (function () {
+      var theme = 'light';
+      try {
+        var stored = window.localStorage.getItem('todoapp.theme');
+        if (stored === 'light' || stored === 'dark') {
+          theme = stored;
+        } else if (
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-color-scheme: dark)').matches
+        ) {
+          theme = 'dark';
+        }
+      } catch (e) {
+        try {
+          if (
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches
+          ) {
+            theme = 'dark';
+          }
+        } catch (err) {
+          theme = 'light';
+        }
+      }
+      document.documentElement.setAttribute('data-theme', theme);
+      document.documentElement.style.colorScheme = theme;
+    })();
+  </script>
 </head>
 <body>
   <app-root></app-root>
