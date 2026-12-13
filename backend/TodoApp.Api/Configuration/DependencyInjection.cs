@@ -70,6 +70,7 @@ public static class DependencyInjection
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<ITodoReadService, TodoReadService>();
         services.AddScoped<ITodoCompletionService, TodoCompletionService>();
+        services.AddScoped<ITodoStatisticsService, TodoStatisticsService>();
 
         return services;
     }
