@@ -32,6 +32,7 @@
               <input
                 type="text"
                 class="subtask-input"
+                [attr.maxlength]="maxTitleLength"
                 [ngModel]="editingTitle()"
                 (ngModelChange)="editingTitle.set($event)"
                 [attr.aria-label]="'Edit subtask ' + subtask.title"
@@ -100,6 +101,7 @@
       class="subtask-input"
       placeholder="Add a subtask..."
       name="newSubtaskTitle"
+      [attr.maxlength]="maxTitleLength"
       [ngModel]="newTitle()"
       (ngModelChange)="newTitle.set($event)"
       [disabled]="pending()"

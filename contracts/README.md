@@ -31,6 +31,11 @@ All routes are lowercase (`LowercaseUrls = true`) and serialize JSON using `came
 | Update todo | `PUT /api/todos/{id}` | Path: `id`, Body: `UpdateTodoRequest` | `200 OK` (`TodoItemDto`) | `400`, `404`, `415`, `500` |
 | Update completion | `PATCH /api/todos/{id}/completion` | Path: `id`, Body: `UpdateTodoCompletionRequest` | `200 OK` (`TodoItemDto`) | `400`, `404`, `415`, `500` |
 | Delete todo | `DELETE /api/todos/{id}` | Path: `id` | `204 No Content` | `400`, `404`, `500` |
+| List subtasks | `GET /api/todos/{todoId}/subtasks` | Path: `todoId` (int `>= 1`) | `200 OK` (`SubtaskListResponse`) | `400`, `404`, `500` |
+| Create subtask | `POST /api/todos/{todoId}/subtasks` | Path: `todoId`, Body: `CreateSubtaskRequest` | `201 Created` (`SubtaskItemDto`) | `400`, `404`, `415`, `500` |
+| Update subtask | `PUT /api/todos/{todoId}/subtasks/{subtaskId}` | Path: `todoId`, `subtaskId`, Body: `UpdateSubtaskRequest` | `200 OK` (`SubtaskItemDto`) | `400`, `404`, `415`, `500` |
+| Update subtask completion | `PATCH /api/todos/{todoId}/subtasks/{subtaskId}/completion` | Path: `todoId`, `subtaskId`, Body: `UpdateSubtaskCompletionRequest` | `200 OK` (`SubtaskItemDto`) | `400`, `404`, `415`, `500` |
+| Delete subtask | `DELETE /api/todos/{todoId}/subtasks/{subtaskId}` | Path: `todoId`, `subtaskId` | `204 No Content` | `400`, `404`, `500` |
 | Get statistics | `GET /api/todos/statistics` | None | `200 OK` (`TodoStatisticsDto`) | `500` |
 
 ---

@@ -1,3 +1,7 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using TodoApp.Api.Contracts;
@@ -107,5 +111,55 @@ public sealed class SubtaskEndpointsTests : IDisposable
 
         var remainingSubtasks = await _dbContext.Subtasks.CountAsync(s => s.TodoId == todo.Id);
         Assert.Equal(0, remainingSubtasks);
+    }
+}
+
+public sealed class SubtaskControllerIntegrationTests : IClassFixture<WebApplicationFactory<Program>>
+{
+    private readonly HttpClient _client;
+
+    public SubtaskControllerIntegrationTests(WebApplicationFactory<Program> factory)
+    {
+        _client = factory.CreateClient();
+    }
+
+    [Fact]
+    public async Task SubtaskEndpoints_EnforceContractsValidationAndIsolation()
+    {
+        var createTodoResponse = await _client.PostAsJsonAsync("/api/todos", new { title = "Parent Todo" });
+        Assert.Equal(HttpStatusCode.Created, createTodoResponse.StatusCode);
+        var todo = await createTodoResponse.Content.ReadFromJsonAsync<TodoItemDto>(TodoJsonOptions.CreateDefault());
+        Assert.NotNull(todo);
+
+        // Blank title returns 400 with VALIDATION_ERROR
+        var invalidCreate = await _client.PostAsJsonAsync($"/api/todos/{todo.Id}/subtasks", new { title = "   " });
+        Assert.Equal(HttpStatusCode.BadRequest, invalidCreate.StatusCode);
+        var validationError = await invalidCreate.Content.ReadFromJsonAsync<ApiValidationErrorResponse>(TodoJsonOptions.CreateDefault());
+        Assert.NotNull(validationError);
+        Assert.Equal(ApiErrorCodes.ValidationError, validationError.ErrorCode);
+
+        // Unsupported media type returns 415 with UNSUPPORTED_MEDIA_TYPE
+        using var textContent = new StringContent("{\"title\":\"x\"}", Encoding.UTF8, "text/plain");
+        var unsupported = await _client.PostAsync($"/api/todos/{todo.Id}/subtasks", textContent);
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, unsupported.StatusCode);
+
+        // Create subtask returns 201
+        var createSubtask = await _client.PostAsJsonAsync($"/api/todos/{todo.Id}/subtasks", new { title = "Subtask 1" });
+        Assert.Equal(HttpStatusCode.Created, createSubtask.StatusCode);
+        var created = await createSubtask.Content.ReadFromJsonAsync<SubtaskItemDto>(TodoJsonOptions.CreateDefault());
+        Assert.NotNull(created);
+
+        // Missing subtask on existing todo returns 404 SUBTASK_NOT_FOUND
+        var missingSubtask = await _client.PatchAsJsonAsync(
+            $"/api/todos/{todo.Id}/subtasks/99999/completion",
+            new { isCompleted = true });
+        Assert.Equal(HttpStatusCode.NotFound, missingSubtask.StatusCode);
+        var notFoundError = await missingSubtask.Content.ReadFromJsonAsync<ApiErrorResponse>(TodoJsonOptions.CreateDefault());
+        Assert.NotNull(notFoundError);
+        Assert.Equal(ApiErrorCodes.SubtaskNotFound, notFoundError.ErrorCode);
+
+        // Delete subtask returns 204
+        var deleteSubtask = await _client.DeleteAsync($"/api/todos/{todo.Id}/subtasks/{created.Id}");
+        Assert.Equal(HttpStatusCode.NoContent, deleteSubtask.StatusCode);
     }
 }

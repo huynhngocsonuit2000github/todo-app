@@ -51,4 +51,41 @@ describe('SubtaskChecklistComponent', () => {
     expect(component.completedCount()).toBe(0);
     expect(component.completionPercentage()).toBe(0);
   });
+
+  it('edits and cancels subtask title changes', () => {
+    const fixture = TestBed.createComponent(SubtaskChecklistComponent);
+    fixture.componentRef.setInput('todoId', todoId);
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+    component.newTitle.set('Editable subtask');
+    component.addSubtask();
+    fixture.detectChanges();
+
+    const subtask = component.subtasks()[0];
+    component.startEdit(subtask);
+    expect(component.editingSubtaskId()).toBe(subtask.id);
+
+    component.editingTitle.set('Changed');
+    component.cancelEdit();
+    expect(component.editingSubtaskId()).toBeNull();
+    expect(component.subtasks()[0].title).toBe('Editable subtask');
+
+    component.startEdit(subtask);
+    component.editingTitle.set('Updated subtask');
+    component.saveEdit(subtask);
+    fixture.detectChanges();
+
+    expect(component.editingSubtaskId()).toBeNull();
+    expect(component.subtasks()[0].title).toBe('Updated subtask');
+  });
+
+  it('renders an error alert when loading subtasks fails', () => {
+    const fixture = TestBed.createComponent(SubtaskChecklistComponent);
+    fixture.componentRef.setInput('todoId', 99999);
+    fixture.detectChanges();
+
+    const alert = fixture.nativeElement.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain('Unable to load subtasks.');
+  });
 });

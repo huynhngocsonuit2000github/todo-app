@@ -392,4 +392,60 @@ describe('TodoMockService', () => {
       expect(TestBed.inject(TODO_API_SERVICE)).toBe(service);
     });
   });
+
+  describe('subtask operations', () => {
+    it('clears subtasks on clear() and seed()', () => {
+      subscribeSync(service.createSubtask(1, { title: 'Subtask A' }));
+      expect(subscribeSync(service.getSubtasks(1)).totalCount).toBe(1);
+
+      service.clear();
+      service.seed([
+        {
+          id: 1,
+          title: 'Fresh todo',
+          description: '',
+          isCompleted: false,
+          createdAt: '2026-12-13T07:00:00Z',
+          deadline: null,
+        },
+      ]);
+      expect(subscribeSync(service.getSubtasks(1)).totalCount).toBe(0);
+    });
+
+    it('validates subtask title and returns SUBTASK_NOT_FOUND vs TODO_NOT_FOUND', () => {
+      const blankError = captureErrorSync(
+        service.createSubtask(1, { title: '   ' })
+      );
+      expect(blankError.status).toBe(400);
+      expect(blankError.validationErrors?.['title']).toBeDefined();
+
+      const missingTodoError = captureErrorSync(
+        service.updateSubtask(999, 1, { title: 'Valid', isCompleted: true })
+      );
+      expect(missingTodoError.status).toBe(404);
+      expect(missingTodoError.errorCode).toBe(API_ERROR_CODES.todoNotFound);
+
+      const missingSubtaskError = captureErrorSync(
+        service.updateSubtask(1, 999, { title: 'Valid', isCompleted: true })
+      );
+      expect(missingSubtaskError.status).toBe(404);
+      expect(missingSubtaskError.errorCode).toBe(API_ERROR_CODES.subtaskNotFound);
+
+      const missingDeleteError = captureErrorSync(service.deleteSubtask(1, 999));
+      expect(missingDeleteError.status).toBe(404);
+      expect(missingDeleteError.errorCode).toBe(API_ERROR_CODES.subtaskNotFound);
+    });
+
+    it('deletes subtasks when parent todo is deleted', () => {
+      const created = subscribeSync(
+        service.createSubtask(1, { title: 'Cascade me' })
+      );
+      expect(created.todoId).toBe(1);
+
+      subscribeSync(service.deleteTodo(1));
+      const lookupError = captureErrorSync(service.getSubtasks(1));
+      expect(lookupError.status).toBe(404);
+      expect(lookupError.errorCode).toBe(API_ERROR_CODES.todoNotFound);
+    });
+  });
 });

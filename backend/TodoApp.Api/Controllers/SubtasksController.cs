@@ -9,6 +9,7 @@ namespace TodoApp.Api.Controllers;
 /// Exposes REST endpoints for managing subtasks of a persisted todo item.
 /// </summary>
 [ApiController]
+[TodoValidationProblemFilter]
 [Route("api/todos/{todoId:int}/subtasks")]
 public sealed class SubtasksController : ControllerBase
 {
@@ -47,14 +48,20 @@ public sealed class SubtasksController : ControllerBase
     [ProducesResponseType(typeof(SubtaskItemDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiValidationErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status415UnsupportedMediaType)]
     public async Task<ActionResult<SubtaskItemDto>> Create(
         [FromRoute] int todoId,
-        [FromBody] CreateSubtaskRequest request,
+        [FromBody] CreateSubtaskRequest? request,
         CancellationToken cancellationToken)
     {
         if (todoId < TodoContractConstants.MinId)
         {
             return CreateIdValidationError("todoId", "TodoId must be a positive integer.");
+        }
+
+        if (request is null)
+        {
+            return CreateInvalidRequest("Request body is required.");
         }
 
         var created = await _subtaskService.CreateAsync(todoId, request, cancellationToken);
@@ -70,10 +77,11 @@ public sealed class SubtasksController : ControllerBase
     [ProducesResponseType(typeof(SubtaskItemDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiValidationErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status415UnsupportedMediaType)]
     public async Task<ActionResult<SubtaskItemDto>> Update(
         [FromRoute] int todoId,
         [FromRoute] int subtaskId,
-        [FromBody] UpdateSubtaskRequest request,
+        [FromBody] UpdateSubtaskRequest? request,
         CancellationToken cancellationToken)
     {
         if (todoId < TodoContractConstants.MinId)
@@ -84,6 +92,11 @@ public sealed class SubtasksController : ControllerBase
         if (subtaskId < TodoContractConstants.MinId)
         {
             return CreateIdValidationError("subtaskId", "SubtaskId must be a positive integer.");
+        }
+
+        if (request is null)
+        {
+            return CreateInvalidRequest("Request body is required.");
         }
 
         var (todoExists, updated) = await _subtaskService.UpdateAsync(todoId, subtaskId, request, cancellationToken);
@@ -104,10 +117,11 @@ public sealed class SubtasksController : ControllerBase
     [ProducesResponseType(typeof(SubtaskItemDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiValidationErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status415UnsupportedMediaType)]
     public async Task<ActionResult<SubtaskItemDto>> UpdateCompletion(
         [FromRoute] int todoId,
         [FromRoute] int subtaskId,
-        [FromBody] UpdateSubtaskCompletionRequest request,
+        [FromBody] UpdateSubtaskCompletionRequest? request,
         CancellationToken cancellationToken)
     {
         if (todoId < TodoContractConstants.MinId)
@@ -120,10 +134,20 @@ public sealed class SubtasksController : ControllerBase
             return CreateIdValidationError("subtaskId", "SubtaskId must be a positive integer.");
         }
 
+        if (request is null)
+        {
+            return CreateInvalidRequest("Request body is required.");
+        }
+
+        if (request.IsCompleted is not bool isCompleted)
+        {
+            return CreateIdValidationError("isCompleted", "IsCompleted is required.");
+        }
+
         var (todoExists, updated) = await _subtaskService.UpdateCompletionAsync(
             todoId,
             subtaskId,
-            request.IsCompleted!.Value,
+            isCompleted,
             cancellationToken);
 
         if (!todoExists)
@@ -176,6 +200,20 @@ public sealed class SubtasksController : ControllerBase
     {
         var error = ApiValidationErrorResponse.Create(
             new Dictionary<string, string[]> { [field] = new[] { message } },
+            instance: HttpContext?.Request.Path.Value,
+            traceId: Activity.Current?.Id ?? HttpContext?.TraceIdentifier);
+
+        return new ObjectResult(error)
+        {
+            StatusCode = StatusCodes.Status400BadRequest,
+            ContentTypes = { ProblemJsonMediaType }
+        };
+    }
+
+    private ActionResult CreateInvalidRequest(string detail)
+    {
+        var error = ApiErrorResponse.InvalidRequest(
+            detail,
             instance: HttpContext?.Request.Path.Value,
             traceId: Activity.Current?.Id ?? HttpContext?.TraceIdentifier);
 

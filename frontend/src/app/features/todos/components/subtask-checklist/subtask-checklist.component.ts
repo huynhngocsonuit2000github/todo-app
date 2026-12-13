@@ -9,7 +9,11 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
-import { SubtaskItemDto } from '../../../../core/models/todo.models';
+import { Subscription } from 'rxjs';
+import {
+  SubtaskItemDto,
+  TODO_VALIDATION_LIMITS,
+} from '../../../../core/models/todo.models';
 import { TODO_API_SERVICE } from '../../../../core/services/todo-api.token';
 
 @Component({
@@ -24,6 +28,7 @@ export class SubtaskChecklistComponent {
   private readonly todoApi = inject(TODO_API_SERVICE);
 
   readonly todoId = input.required<number>();
+  readonly maxTitleLength = TODO_VALIDATION_LIMITS.titleMaxLength;
 
   readonly subtasks = signal<readonly SubtaskItemDto[]>([]);
   readonly loading = signal<boolean>(false);
@@ -43,17 +48,21 @@ export class SubtaskChecklistComponent {
   });
 
   constructor() {
-    effect(() => {
+    effect((onCleanup) => {
       const id = this.todoId();
-      this.loadSubtasks(id);
+      this.editingSubtaskId.set(null);
+      this.editingTitle.set('');
+      this.newTitle.set('');
+      const sub = this.loadSubtasks(id);
+      onCleanup(() => sub.unsubscribe());
     });
   }
 
-  loadSubtasks(todoId: number): void {
+  loadSubtasks(todoId: number): Subscription {
     this.loading.set(true);
     this.errorMessage.set(null);
 
-    this.todoApi.getSubtasks(todoId).subscribe({
+    return this.todoApi.getSubtasks(todoId).subscribe({
       next: (response) => {
         this.subtasks.set(response.items);
         this.loading.set(false);
