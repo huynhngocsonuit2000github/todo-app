@@ -13,6 +13,7 @@ import {
   TodoApiService,
   TodoItemDto,
   TodoListResponse,
+  TodoPriority,
   TodoQueryParameters,
   TodoSortField,
   TodoStatisticsDto,
@@ -68,6 +69,7 @@ export function createDefaultTodoSeed(nowUtc: Date = new Date()): TodoItemDto[] 
       isCompleted: false,
       createdAt: new Date(nowMs - 5 * DAY_IN_MS).toISOString(),
       deadline: new Date(nowMs + 3 * DAY_IN_MS).toISOString(),
+      priority: 'high',
     },
     {
       id: 2,
@@ -76,6 +78,7 @@ export function createDefaultTodoSeed(nowUtc: Date = new Date()): TodoItemDto[] 
       isCompleted: false,
       createdAt: new Date(nowMs - 4 * DAY_IN_MS).toISOString(),
       deadline: endOfTodayUtc.toISOString(),
+      priority: 'high',
     },
     {
       id: 3,
@@ -84,6 +87,7 @@ export function createDefaultTodoSeed(nowUtc: Date = new Date()): TodoItemDto[] 
       isCompleted: false,
       createdAt: new Date(nowMs - 3 * DAY_IN_MS).toISOString(),
       deadline: new Date(nowMs - 2 * DAY_IN_MS).toISOString(),
+      priority: 'medium',
     },
     {
       id: 4,
@@ -92,6 +96,7 @@ export function createDefaultTodoSeed(nowUtc: Date = new Date()): TodoItemDto[] 
       isCompleted: false,
       createdAt: new Date(nowMs - 2 * DAY_IN_MS).toISOString(),
       deadline: null,
+      priority: 'low',
     },
     {
       id: 5,
@@ -100,6 +105,7 @@ export function createDefaultTodoSeed(nowUtc: Date = new Date()): TodoItemDto[] 
       isCompleted: true,
       createdAt: new Date(nowMs - 6 * DAY_IN_MS).toISOString(),
       deadline: new Date(nowMs - 1 * DAY_IN_MS).toISOString(),
+      priority: 'medium',
     },
     {
       id: 6,
@@ -108,6 +114,7 @@ export function createDefaultTodoSeed(nowUtc: Date = new Date()): TodoItemDto[] 
       isCompleted: true,
       createdAt: new Date(nowMs - 1 * DAY_IN_MS).toISOString(),
       deadline: null,
+      priority: 'low',
     },
   ];
 }
@@ -166,6 +173,9 @@ export class TodoMockService implements TodoApiService {
       this.categoriesSignal.update((items) =>
         items.map((item) => (item.id === id ? updated : item))
       );
+      this.itemsSignal.update((todos) =>
+        todos.map((t) => (t.categoryId === id ? { ...t, category: updated } : t))
+      );
       return of(updated);
     });
   }
@@ -205,6 +215,16 @@ export class TodoMockService implements TodoApiService {
       };
       this.tagsSignal.update((items) =>
         items.map((item) => (item.id === id ? updated : item))
+      );
+      this.itemsSignal.update((todos) =>
+        todos.map((t) =>
+          t.tags
+            ? {
+                ...t,
+                tags: t.tags.map((tag) => (tag.id === id ? updated : tag)),
+              }
+            : t
+        )
       );
       return of(updated);
     });
@@ -299,6 +319,21 @@ export class TodoMockService implements TodoApiService {
           return false;
         }
 
+        if (normalized.priority !== 'all' && item.priority !== normalized.priority) {
+          return false;
+        }
+
+        if (normalized.categoryId != null && item.categoryId !== normalized.categoryId) {
+          return false;
+        }
+
+        if (
+          normalized.tagId != null &&
+          !(item.tags ?? []).some((tag) => tag.id === normalized.tagId)
+        ) {
+          return false;
+        }
+
         if (normalized.deadline !== 'all') {
           if (normalized.deadline === 'hasDeadline') {
             if (item.deadline === null) {
@@ -379,6 +414,15 @@ export class TodoMockService implements TodoApiService {
         );
       }
 
+      const resolvedCategory =
+        request.categoryId != null
+          ? (this.categoriesSignal().find((c) => c.id === request.categoryId) ?? null)
+          : null;
+      const resolvedTags =
+        request.tagIds !== undefined
+          ? this.tagsSignal().filter((t) => request.tagIds!.includes(t.id))
+          : undefined;
+
       const created: TodoItemDto = {
         id: this.nextId++,
         title: request.title.trim(),
@@ -386,6 +430,11 @@ export class TodoMockService implements TodoApiService {
         isCompleted: false,
         createdAt: this.clock().toISOString(),
         deadline: normalizeToUtcIsoString(request.deadline),
+        priority: request.priority ?? 'medium',
+        ...(request.categoryId !== undefined
+          ? { categoryId: request.categoryId, category: resolvedCategory }
+          : {}),
+        ...(resolvedTags !== undefined ? { tags: resolvedTags } : {}),
       };
 
       this.itemsSignal.update((items) => [...items, created]);
@@ -416,6 +465,19 @@ export class TodoMockService implements TodoApiService {
       }
 
       const existing = currentItems[index];
+      const nextCategoryId =
+        request.categoryId !== undefined ? request.categoryId : existing.categoryId;
+      const nextCategory =
+        request.categoryId !== undefined
+          ? request.categoryId != null
+            ? (this.categoriesSignal().find((c) => c.id === request.categoryId) ?? null)
+            : null
+          : existing.category;
+      const nextTags =
+        request.tagIds !== undefined
+          ? this.tagsSignal().filter((t) => request.tagIds!.includes(t.id))
+          : existing.tags;
+
       const updated: TodoItemDto = {
         id: existing.id,
         title: request.title.trim(),
@@ -423,6 +485,10 @@ export class TodoMockService implements TodoApiService {
         isCompleted: request.isCompleted,
         createdAt: existing.createdAt,
         deadline: normalizeToUtcIsoString(request.deadline),
+        priority: request.priority ?? existing.priority,
+        ...(nextCategoryId !== undefined ? { categoryId: nextCategoryId } : {}),
+        ...(nextCategory !== undefined ? { category: nextCategory } : {}),
+        ...(nextTags !== undefined ? { tags: nextTags } : {}),
       };
 
       this.itemsSignal.update((items) =>
@@ -548,12 +614,24 @@ export class TodoMockService implements TodoApiService {
 }
 
 function cloneTodoDto(dto: TodoItemDto): TodoItemDto {
-  return { ...dto };
+  return {
+    ...dto,
+    ...(dto.category !== undefined
+      ? { category: dto.category ? { ...dto.category } : null }
+      : {}),
+    ...(dto.tags !== undefined ? { tags: dto.tags.map((t) => ({ ...t })) } : {}),
+  };
 }
 
 function hasErrors(errors: Record<string, string[]>): boolean {
   return Object.keys(errors).length > 0;
 }
+
+const PRIORITY_RANK: Record<TodoPriority, number> = {
+  low: 0,
+  medium: 1,
+  high: 2,
+};
 
 function compareTodos(
   a: TodoItemDto,
@@ -595,6 +673,9 @@ function compareTodos(
     }
     case 'isCompleted':
       primary = (Number(a.isCompleted) - Number(b.isCompleted)) * directionFactor;
+      break;
+    case 'priority':
+      primary = (PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]) * directionFactor;
       break;
   }
 

@@ -48,7 +48,8 @@ public sealed class TodoCompletionEndpointsTests
             Description = "Implement PATCH completion endpoint and tests.",
             IsCompleted = false,
             CreatedAt = createdAt,
-            Deadline = deadline
+            Deadline = deadline,
+            Priority = TodoPriority.High
         });
 
         using var client = factory.CreateClient();
@@ -68,6 +69,7 @@ public sealed class TodoCompletionEndpointsTests
             Assert.True(document.RootElement.TryGetProperty("description", out _));
             Assert.True(document.RootElement.TryGetProperty("isCompleted", out var completedElement));
             Assert.True(completedElement.GetBoolean());
+            Assert.Equal("high", document.RootElement.GetProperty("priority").GetString());
             Assert.EndsWith("Z", document.RootElement.GetProperty("createdAt").GetString());
             Assert.EndsWith("Z", document.RootElement.GetProperty("deadline").GetString());
         }
@@ -78,6 +80,7 @@ public sealed class TodoCompletionEndpointsTests
         Assert.Equal("Finish completion API", updated.Title);
         Assert.Equal("Implement PATCH completion endpoint and tests.", updated.Description);
         Assert.True(updated.IsCompleted);
+        Assert.Equal(TodoPriority.High, updated.Priority);
         Assert.Equal(createdAt, updated.CreatedAt);
         Assert.Equal(DateTimeKind.Utc, updated.CreatedAt.Kind);
         Assert.True(updated.Deadline.HasValue);

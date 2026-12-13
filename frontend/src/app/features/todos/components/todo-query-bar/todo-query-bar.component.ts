@@ -5,6 +5,7 @@ import {
   SORT_DIRECTIONS,
   TODO_COMPLETION_FILTERS,
   TODO_DEADLINE_FILTERS,
+  TODO_PRIORITY_FILTERS,
   TODO_SORT_FIELDS,
 } from '../../../../core/models/todo.models';
 import type {
@@ -14,6 +15,7 @@ import type {
   TagDto,
   TodoCompletionFilter,
   TodoDeadlineFilter,
+  TodoPriorityFilter,
   TodoQueryParameters,
   TodoSortField,
 } from '../../../../core/models/todo.models';
@@ -22,6 +24,13 @@ const STATUS_LABELS: Record<TodoCompletionFilter, string> = {
   all: 'All',
   active: 'Active',
   completed: 'Completed',
+};
+
+const PRIORITY_FILTER_LABELS: Record<TodoPriorityFilter, string> = {
+  all: 'All Priorities',
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
 };
 
 const DEADLINE_LABELS: Record<TodoDeadlineFilter, string> = {
@@ -38,6 +47,7 @@ const SORT_FIELD_LABELS: Record<TodoSortField, string> = {
   deadline: 'Deadline',
   title: 'Title',
   isCompleted: 'Completion',
+  priority: 'Priority',
 };
 
 const SORT_DIRECTION_LABELS: Record<SortDirection, string> = {
@@ -62,11 +72,13 @@ export class TodoQueryBarComponent {
   readonly resetQuery = output<void>();
 
   readonly statusFilters = TODO_COMPLETION_FILTERS;
+  readonly priorityFilters = TODO_PRIORITY_FILTERS;
   readonly deadlineFilters = TODO_DEADLINE_FILTERS;
   readonly sortFields = TODO_SORT_FIELDS;
   readonly sortDirections = SORT_DIRECTIONS;
 
   readonly statusLabels = STATUS_LABELS;
+  readonly priorityLabels = PRIORITY_FILTER_LABELS;
   readonly deadlineLabels = DEADLINE_LABELS;
   readonly sortFieldLabels = SORT_FIELD_LABELS;
   readonly sortDirectionLabels = SORT_DIRECTION_LABELS;
@@ -76,6 +88,7 @@ export class TodoQueryBarComponent {
     return (
       current.search.trim().length > 0 ||
       current.status !== DEFAULT_TODO_QUERY.status ||
+      current.priority !== DEFAULT_TODO_QUERY.priority ||
       current.deadline !== DEFAULT_TODO_QUERY.deadline ||
       current.sortBy !== DEFAULT_TODO_QUERY.sortBy ||
       current.sortDirection !== DEFAULT_TODO_QUERY.sortDirection ||
@@ -107,6 +120,11 @@ export class TodoQueryBarComponent {
     }
   }
 
+  onPriorityChange(event: Event): void {
+    const priority = (event.target as HTMLSelectElement).value as TodoPriorityFilter;
+    this.emitQuery({ priority });
+  }
+
   onDeadlineChange(event: Event): void {
     const deadline = (event.target as HTMLSelectElement).value as TodoDeadlineFilter;
     this.emitQuery({ deadline });
@@ -131,6 +149,7 @@ export class TodoQueryBarComponent {
     this.queryChange.emit({
       search: patch.search ?? current.search,
       status: patch.status ?? current.status,
+      priority: patch.priority ?? current.priority,
       deadline: patch.deadline ?? current.deadline,
       sortBy: patch.sortBy ?? current.sortBy,
       sortDirection: patch.sortDirection ?? current.sortDirection,

@@ -95,6 +95,16 @@ public sealed record UpdateTagRequest
 }
 
 /// <summary>
+/// Priority levels supported for Todo items.
+/// </summary>
+public enum TodoPriority
+{
+    Low = 0,
+    Medium = 1,
+    High = 2
+}
+
+/// <summary>
 /// Canonical representation of a Todo item returned by the REST API.
 /// </summary>
 public sealed record TodoItemDto(
@@ -104,6 +114,7 @@ public sealed record TodoItemDto(
     bool IsCompleted,
     DateTime CreatedAt,
     DateTime? Deadline,
+    TodoPriority Priority = TodoPriority.Medium,
     int? CategoryId = null,
     CategoryDto? Category = null,
     IReadOnlyList<TagDto>? Tags = null);
@@ -127,10 +138,18 @@ public sealed record CreateTodoRequest
 
     public DateTime? Deadline { get; init; }
 
+    [EnumDataType(
+        typeof(TodoPriority),
+        ErrorMessage = "Priority must be one of: low, medium, high.")]
+    public TodoPriority? Priority { get; init; }
+
     public int? CategoryId { get; init; }
 
     public IReadOnlyList<int>? TagIds { get; init; }
 }
+
+/// <summary>
+/// Request payload for updating an existing Todo item (<c>PUT /api/todos/{id}</c>).
 /// </summary>
 public sealed record UpdateTodoRequest
 {
@@ -151,10 +170,18 @@ public sealed record UpdateTodoRequest
 
     public DateTime? Deadline { get; init; }
 
+    [EnumDataType(
+        typeof(TodoPriority),
+        ErrorMessage = "Priority must be one of: low, medium, high.")]
+    public TodoPriority? Priority { get; init; }
+
     public int? CategoryId { get; init; }
 
     public IReadOnlyList<int>? TagIds { get; init; }
 }
+
+/// <summary>
+/// Request payload for updating only a Todo item's completion status (<c>PATCH /api/todos/{id}/completion</c>).
 /// </summary>
 public sealed record UpdateTodoCompletionRequest
 {

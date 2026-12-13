@@ -73,6 +73,37 @@
 
   <div class="form-field">
     <div class="field-label-row">
+      <label class="field-label" [attr.for]="priorityInputId">Priority</label>
+      <span
+        class="priority-preview"
+        [class.priority-preview--low]="selectedPriority === 'low'"
+        [class.priority-preview--medium]="selectedPriority === 'medium'"
+        [class.priority-preview--high]="selectedPriority === 'high'"
+      >
+        {{ priorityLabels[selectedPriority] }}
+      </span>
+    </div>
+    <select
+      class="field-input field-select"
+      [class.field-input-invalid]="priorityErrors.length > 0"
+      [attr.id]="priorityInputId"
+      formControlName="priority"
+      [attr.aria-invalid]="priorityErrors.length > 0"
+      [attr.aria-describedby]="priorityErrors.length > 0 ? priorityErrorId : null"
+    >
+      @for (option of priorityOptions; track option) {
+        <option [value]="option">{{ priorityLabels[option] }}</option>
+      }
+    </select>
+    @if (priorityErrors.length > 0) {
+      <p class="field-error" [attr.id]="priorityErrorId" role="alert">
+        {{ priorityErrors[0] }}
+      </p>
+    }
+  </div>
+
+  <div class="form-field">
+    <div class="field-label-row">
       <label class="field-label" [attr.for]="deadlineInputId">Deadline (optional)</label>
       @if (hasDeadlineValue) {
         <button

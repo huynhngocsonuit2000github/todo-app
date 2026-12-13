@@ -14,6 +14,17 @@ public enum TodoCompletionFilter
 }
 
 /// <summary>
+/// Priority filter values accepted by <c>GET /api/todos</c>.
+/// </summary>
+public enum TodoPriorityFilter
+{
+    All = 0,
+    Low = 1,
+    Medium = 2,
+    High = 3
+}
+
+/// <summary>
 /// Deadline classification filter values accepted by <c>GET /api/todos</c>.
 /// </summary>
 public enum TodoDeadlineFilter
@@ -34,7 +45,8 @@ public enum TodoSortField
     CreatedAt = 0,
     Deadline = 1,
     Title = 2,
-    IsCompleted = 3
+    IsCompleted = 3,
+    Priority = 4
 }
 
 /// <summary>
@@ -62,6 +74,11 @@ public sealed record TodoQueryParameters : IValidatableObject
     public TodoCompletionFilter Status { get; init; } = TodoCompletionFilter.All;
 
     [EnumDataType(
+        typeof(TodoPriorityFilter),
+        ErrorMessage = "Priority must be one of: all, low, medium, high.")]
+    public TodoPriorityFilter Priority { get; init; } = TodoPriorityFilter.All;
+
+    [EnumDataType(
         typeof(TodoDeadlineFilter),
         ErrorMessage = "Deadline must be one of: all, overdue, dueToday, upcoming, hasDeadline, none.")]
     public TodoDeadlineFilter Deadline { get; init; } = TodoDeadlineFilter.All;
@@ -74,7 +91,7 @@ public sealed record TodoQueryParameters : IValidatableObject
 
     [EnumDataType(
         typeof(TodoSortField),
-        ErrorMessage = "SortBy must be one of: createdAt, deadline, title, isCompleted.")]
+        ErrorMessage = "SortBy must be one of: createdAt, deadline, title, isCompleted, priority.")]
     public TodoSortField SortBy { get; init; } = TodoSortField.CreatedAt;
 
     [EnumDataType(

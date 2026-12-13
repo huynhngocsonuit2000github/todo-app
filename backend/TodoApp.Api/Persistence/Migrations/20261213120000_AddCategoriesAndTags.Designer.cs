@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using TodoApp.Api.Contracts;
 using TodoApp.Api.Persistence;
 
 #nullable disable
@@ -11,7 +12,7 @@ using TodoApp.Api.Persistence;
 namespace TodoApp.Api.Persistence.Migrations
 {
     [DbContext(typeof(TodoDbContext))]
-    [Migration("20261213120000_AddCategoriesAndTags")]
+    [Migration("20261213120500_AddCategoriesAndTags")]
     partial class AddCategoriesAndTags
     {
         /// <inheritdoc />
@@ -91,6 +92,9 @@ namespace TodoApp.Api.Persistence.Migrations
                     b.Property<bool>("IsCompleted")
                         .HasColumnType("INTEGER");
 
+                    b.Property<TodoPriority>("Priority")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -105,6 +109,8 @@ namespace TodoApp.Api.Persistence.Migrations
                     b.HasIndex("Deadline");
 
                     b.HasIndex("IsCompleted");
+
+                    b.HasIndex("Priority");
 
                     b.ToTable("Todos", (string)null);
                 });

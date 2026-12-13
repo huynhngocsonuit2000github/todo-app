@@ -24,6 +24,8 @@ import type {
   TodoDeadlineStatus,
   TodoItemDto,
   TodoListResponse,
+  TodoPriority,
+  TodoPriorityFilter,
   TodoQueryParameters,
   TodoSortField,
   TodoStatisticsDto,
@@ -58,6 +60,8 @@ export type {
   TodoDeadlineStatus,
   TodoItemDto,
   TodoListResponse,
+  TodoPriority,
+  TodoPriorityFilter,
   TodoQueryParameters,
   TodoSortField,
   TodoStatisticsDto,
@@ -79,6 +83,7 @@ export interface TodoItem {
   readonly createdAt: Date;
   readonly deadline: Date | null;
   readonly deadlineStatus: TodoDeadlineStatus;
+  readonly priority: TodoPriority;
   readonly categoryId?: number | null;
   readonly category?: CategoryDto | null;
   readonly tags?: readonly TagDto[];
@@ -91,6 +96,7 @@ export interface TodoFormValue {
   title: string;
   description: string;
   deadline: Date | IsoUtcDateTimeString | null;
+  priority?: TodoPriority;
   isCompleted?: boolean;
   categoryId?: number | null;
   tagIds?: number[];
@@ -102,6 +108,7 @@ export interface TodoFormValue {
 export interface NormalizedTodoQuery {
   readonly search: string;
   readonly status: TodoCompletionFilter;
+  readonly priority: TodoPriorityFilter;
   readonly deadline: TodoDeadlineFilter;
   readonly deadlineFrom: IsoUtcDateTimeString | null;
   readonly deadlineTo: IsoUtcDateTimeString | null;
@@ -114,6 +121,7 @@ export interface NormalizedTodoQuery {
 export const DEFAULT_TODO_QUERY: NormalizedTodoQuery = {
   search: '',
   status: 'all',
+  priority: 'all',
   deadline: 'all',
   deadlineFrom: null,
   deadlineTo: null,
@@ -125,6 +133,19 @@ export const TODO_COMPLETION_FILTERS: readonly TodoCompletionFilter[] = [
   'all',
   'active',
   'completed',
+] as const;
+
+export const TODO_PRIORITIES: readonly TodoPriority[] = [
+  'low',
+  'medium',
+  'high',
+] as const;
+
+export const TODO_PRIORITY_FILTERS: readonly TodoPriorityFilter[] = [
+  'all',
+  'low',
+  'medium',
+  'high',
 ] as const;
 
 export const TODO_DEADLINE_FILTERS: readonly TodoDeadlineFilter[] = [
@@ -141,6 +162,7 @@ export const TODO_SORT_FIELDS: readonly TodoSortField[] = [
   'deadline',
   'title',
   'isCompleted',
+  'priority',
 ] as const;
 
 export const SORT_DIRECTIONS: readonly SortDirection[] = ['asc', 'desc'] as const;
@@ -327,6 +349,10 @@ export function mapTodoDtoToModel(
     createdAt,
     deadline,
     deadlineStatus: computeTodoDeadlineStatus(dto.deadline, dto.isCompleted, nowUtc),
+    priority: dto.priority ?? 'medium',
+    ...(dto.categoryId !== undefined ? { categoryId: dto.categoryId } : {}),
+    ...(dto.category !== undefined ? { category: dto.category } : {}),
+    ...(dto.tags !== undefined ? { tags: dto.tags } : {}),
   };
 }
 
@@ -341,6 +367,10 @@ export function mapTodoModelToDto(item: TodoItem): TodoItemDto {
     isCompleted: item.isCompleted,
     createdAt: item.createdAt.toISOString(),
     deadline: item.deadline === null ? null : item.deadline.toISOString(),
+    priority: item.priority,
+    ...(item.categoryId !== undefined ? { categoryId: item.categoryId } : {}),
+    ...(item.category !== undefined ? { category: item.category } : {}),
+    ...(item.tags !== undefined ? { tags: [...item.tags] } : {}),
   };
 }
 
@@ -348,12 +378,18 @@ export function mapTodoModelToDto(item: TodoItem): TodoItemDto {
  * Serializes a form value into a CreateTodoRequest matching backend conventions.
  */
 export function toCreateTodoRequest(
-  value: Pick<TodoFormValue, 'title' | 'description' | 'deadline'>
+  value: Pick<
+    TodoFormValue,
+    'title' | 'description' | 'deadline' | 'priority' | 'categoryId' | 'tagIds'
+  >
 ): CreateTodoRequest {
   return {
     title: value.title.trim(),
     description: value.description.trim(),
     deadline: normalizeToUtcIsoString(value.deadline),
+    priority: value.priority ?? 'medium',
+    ...(value.categoryId !== undefined ? { categoryId: value.categoryId } : {}),
+    ...(value.tagIds !== undefined ? { tagIds: value.tagIds } : {}),
   };
 }
 
@@ -368,6 +404,9 @@ export function toUpdateTodoRequest(
     description: value.description.trim(),
     isCompleted: value.isCompleted,
     deadline: normalizeToUtcIsoString(value.deadline),
+    priority: value.priority ?? 'medium',
+    ...(value.categoryId !== undefined ? { categoryId: value.categoryId } : {}),
+    ...(value.tagIds !== undefined ? { tagIds: value.tagIds } : {}),
   };
 }
 
@@ -400,6 +439,7 @@ export function normalizeTodoQuery(
   return {
     search: query.search?.trim() ?? DEFAULT_TODO_QUERY.search,
     status: query.status ?? DEFAULT_TODO_QUERY.status,
+    priority: query.priority ?? DEFAULT_TODO_QUERY.priority,
     deadline: query.deadline ?? DEFAULT_TODO_QUERY.deadline,
     deadlineFrom:
       query.deadlineFrom !== undefined && query.deadlineFrom !== ''
@@ -411,6 +451,8 @@ export function normalizeTodoQuery(
         : null,
     sortBy: query.sortBy ?? DEFAULT_TODO_QUERY.sortBy,
     sortDirection: query.sortDirection ?? DEFAULT_TODO_QUERY.sortDirection,
+    ...(query.categoryId !== undefined ? { categoryId: query.categoryId } : {}),
+    ...(query.tagId !== undefined ? { tagId: query.tagId } : {}),
   };
 }
 
@@ -435,7 +477,12 @@ export function validateCreateTodoRequest(
     return { request: ['Request body is required.'] };
   }
 
-  return validateEditableFields(request.title, request.description, request.deadline);
+  return validateEditableFields(
+    request.title,
+    request.description,
+    request.deadline,
+    request.priority
+  );
 }
 
 /**
@@ -451,7 +498,8 @@ export function validateUpdateTodoRequest(
   const errors = validateEditableFields(
     request.title,
     request.description,
-    request.deadline
+    request.deadline,
+    request.priority
   );
 
   if (typeof request.isCompleted !== 'boolean') {
@@ -505,6 +553,13 @@ export function validateTodoQueryParameters(
   }
 
   if (
+    query.priority !== undefined &&
+    !TODO_PRIORITY_FILTERS.includes(query.priority)
+  ) {
+    errors['priority'] = ['Priority must be one of: all, low, medium, high.'];
+  }
+
+  if (
     query.deadline !== undefined &&
     !TODO_DEADLINE_FILTERS.includes(query.deadline)
   ) {
@@ -515,7 +570,7 @@ export function validateTodoQueryParameters(
 
   if (query.sortBy !== undefined && !TODO_SORT_FIELDS.includes(query.sortBy)) {
     errors['sortBy'] = [
-      'SortBy must be one of: createdAt, deadline, title, isCompleted.',
+      'SortBy must be one of: createdAt, deadline, title, isCompleted, priority.',
     ];
   }
 
@@ -598,7 +653,8 @@ export function createTodoNotFoundErrorResponse(
 function validateEditableFields(
   title: string,
   description: string | null | undefined,
-  deadline: IsoUtcDateTimeString | null | undefined
+  deadline: IsoUtcDateTimeString | null | undefined,
+  priority: TodoPriority | null | undefined
 ): Record<string, string[]> {
   const errors: Record<string, string[]> = {};
   const trimmedTitle = typeof title === 'string' ? title.trim() : '';
@@ -623,6 +679,12 @@ function validateEditableFields(
   if (deadline !== undefined && deadline !== null) {
     if (parseIso8601Utc(deadline) === null) {
       errors['deadline'] = [INVALID_TIMESTAMP_MESSAGE];
+    }
+  }
+
+  if (priority !== undefined && priority !== null) {
+    if (!TODO_PRIORITIES.includes(priority)) {
+      errors['priority'] = ['Priority must be one of: low, medium, high.'];
     }
   }
 

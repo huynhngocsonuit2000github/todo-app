@@ -65,6 +65,11 @@ public sealed class UpdateTodoController : ControllerBase
         todo.Title = request.Title.Trim();
         todo.Description = request.Description?.Trim() ?? string.Empty;
         todo.Deadline = TodoDeadlineConventions.NormalizeToUtc(request.Deadline);
+        if (request.Priority.HasValue)
+        {
+            todo.Priority = request.Priority.Value;
+        }
+
         todo.CategoryId = request.CategoryId;
 
         if (request.TagIds is not null)
@@ -102,6 +107,7 @@ public sealed class UpdateTodoController : ControllerBase
             IsCompleted: todo.IsCompleted,
             CreatedAt: TodoDeadlineConventions.NormalizeToUtc(todo.CreatedAt),
             Deadline: TodoDeadlineConventions.NormalizeToUtc(todo.Deadline),
+            Priority: todo.Priority,
             CategoryId: todo.CategoryId,
             Category: todo.Category is null ? null : new CategoryDto(todo.Category.Id, todo.Category.Name, todo.Category.Color),
             Tags: todo.TodoTags.Select(tt => new TagDto(tt.Tag.Id, tt.Tag.Name, tt.Tag.Color)).ToList());

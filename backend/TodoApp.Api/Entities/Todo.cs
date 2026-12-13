@@ -1,3 +1,5 @@
+using TodoApp.Api.Contracts;
+
 namespace TodoApp.Api.Entities;
 
 /// <summary>
@@ -16,6 +18,8 @@ public class Todo
     public DateTime CreatedAt { get; set; }
 
     public DateTime? Deadline { get; set; }
+
+    public TodoPriority Priority { get; set; } = TodoPriority.Medium;
 
     public int? CategoryId { get; set; }
 
