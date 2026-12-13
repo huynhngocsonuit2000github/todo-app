@@ -10,6 +10,7 @@ public static class ApiErrorCodes
     public const string ValidationError = "VALIDATION_ERROR";
     public const string InvalidRequest = "INVALID_REQUEST";
     public const string TodoNotFound = "TODO_NOT_FOUND";
+    public const string SubtaskNotFound = "SUBTASK_NOT_FOUND";
     public const string UnsupportedMediaType = "UNSUPPORTED_MEDIA_TYPE";
     public const string InternalServerError = "INTERNAL_SERVER_ERROR";
 }
@@ -54,6 +55,18 @@ public record ApiErrorResponse
             Detail = $"No todo item exists with id {id}.",
             Instance = instance ?? TodoApiRoutes.TodoById(id),
             ErrorCode = ApiErrorCodes.TodoNotFound,
+            TraceId = traceId
+        };
+
+    public static ApiErrorResponse SubtaskNotFound(int todoId, int subtaskId, string? instance = null, string? traceId = null) =>
+        new()
+        {
+            Type = ApiErrorTypes.NotFound,
+            Title = "Subtask item was not found.",
+            Status = StatusCodes.Status404NotFound,
+            Detail = $"No subtask item exists with id {subtaskId} for todo {todoId}.",
+            Instance = instance ?? $"/api/todos/{todoId}/subtasks/{subtaskId}",
+            ErrorCode = ApiErrorCodes.SubtaskNotFound,
             TraceId = traceId
         };
 

@@ -40,10 +40,10 @@ describe('AppComponent', () => {
     const navLinks = Array.from(compiled.querySelectorAll('.desktop-nav .nav-link')).map((el) =>
       el.textContent?.trim()
     );
-    expect(navLinks).toEqual(['Todos', 'Statistics', 'Settings']);
+    expect(navLinks).toEqual(['Todos', 'Calendar', 'Statistics', 'Settings']);
   });
 
-  it('redirects root path to /todos and navigates to /statistics', async () => {
+  it('redirects root path to /todos and navigates to /calendar and /statistics', async () => {
     const fixture = TestBed.createComponent(AppComponent);
     const router = TestBed.inject(Router);
     const location = TestBed.inject(Location);
@@ -57,6 +57,15 @@ describe('AppComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('#todos-heading')?.textContent).toContain(
       'Todos'
     );
+
+    await router.navigateByUrl('/calendar');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(location.path()).toBe('/calendar');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('#calendar-heading')?.textContent
+    ).toContain('Calendar');
 
     await router.navigateByUrl('/statistics');
     fixture.detectChanges();

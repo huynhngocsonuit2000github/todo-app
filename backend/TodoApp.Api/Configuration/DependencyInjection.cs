@@ -71,6 +71,7 @@ public static class DependencyInjection
         services.AddScoped<ITodoReadService, TodoReadService>();
         services.AddScoped<ITodoCompletionService, TodoCompletionService>();
         services.AddScoped<ITodoStatisticsService, TodoStatisticsService>();
+        services.AddScoped<ISubtaskService, SubtaskService>();
 
         return services;
     }

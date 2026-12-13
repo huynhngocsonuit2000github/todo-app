@@ -1,0 +1,118 @@
+<section class="subtask-checklist" aria-label="Subtasks checklist">
+  <div class="subtask-header">
+    <span class="subtask-progress-text">
+      {{ completedCount() }} / {{ totalCount() }} completed ({{ completionPercentage() }}%)
+    </span>
+    <div
+      class="subtask-progress-bar"
+      role="progressbar"
+      [attr.aria-valuenow]="completionPercentage()"
+      aria-valuemin="0"
+      aria-valuemax="100"
+    >
+      <div
+        class="subtask-progress-fill"
+        [style.width.%]="completionPercentage()"
+      ></div>
+    </div>
+  </div>
+
+  @if (errorMessage()) {
+    <p class="subtask-error" role="alert">{{ errorMessage() }}</p>
+  }
+
+  @if (loading()) {
+    <p class="subtask-loading">Loading subtasks...</p>
+  } @else {
+    <ul class="subtask-items">
+      @for (subtask of subtasks(); track subtask.id) {
+        <li class="subtask-item" [class.subtask-item--completed]="subtask.isCompleted">
+          @if (editingSubtaskId() === subtask.id) {
+            <div class="subtask-edit-row">
+              <input
+                type="text"
+                class="subtask-input"
+                [attr.maxlength]="maxTitleLength"
+                [ngModel]="editingTitle()"
+                (ngModelChange)="editingTitle.set($event)"
+                [attr.aria-label]="'Edit subtask ' + subtask.title"
+                (keydown.enter)="saveEdit(subtask)"
+                (keydown.escape)="cancelEdit()"
+              />
+              <button
+                type="button"
+                class="subtask-btn subtask-btn--save"
+                [disabled]="pending() || !editingTitle().trim()"
+                (click)="saveEdit(subtask)"
+              >
+                Save
+              </button>
+              <button
+                type="button"
+                class="subtask-btn"
+                [disabled]="pending()"
+                (click)="cancelEdit()"
+              >
+                Cancel
+              </button>
+            </div>
+          } @else {
+            <label class="subtask-label">
+              <input
+                type="checkbox"
+                class="subtask-checkbox"
+                [checked]="subtask.isCompleted"
+                [disabled]="pending()"
+                (change)="toggleSubtask(subtask)"
+              />
+              <span class="subtask-title">{{ subtask.title }}</span>
+            </label>
+            <div class="subtask-item-actions">
+              <button
+                type="button"
+                class="subtask-btn"
+                [disabled]="pending()"
+                [attr.aria-label]="'Edit ' + subtask.title"
+                (click)="startEdit(subtask)"
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                class="subtask-btn subtask-btn--danger"
+                [disabled]="pending()"
+                [attr.aria-label]="'Delete ' + subtask.title"
+                (click)="deleteSubtask(subtask)"
+              >
+                Delete
+              </button>
+            </div>
+          }
+        </li>
+      } @empty {
+        <li class="subtask-empty">No subtasks yet. Add one below.</li>
+      }
+    </ul>
+  }
+
+  <form class="subtask-add-form" (ngSubmit)="addSubtask()">
+    <input
+      type="text"
+      class="subtask-input"
+      placeholder="Add a subtask..."
+      name="newSubtaskTitle"
+      [attr.maxlength]="maxTitleLength"
+      [ngModel]="newTitle()"
+      (ngModelChange)="newTitle.set($event)"
+      [disabled]="pending()"
+      aria-label="New subtask title"
+    />
+    <button
+      type="submit"
+      class="subtask-btn subtask-btn--primary"
+      [disabled]="pending() || !newTitle().trim()"
+    >
+      Add
+    </button>
+  </form>
+</section>

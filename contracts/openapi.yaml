@@ -308,6 +308,150 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
+  /api/todos/{todoId}/subtasks:
+    parameters:
+      - name: todoId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+    get:
+      summary: List subtasks for a todo
+      operationId: getSubtasks
+      responses:
+        '200':
+          description: Subtask list and progress summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubtaskListResponse'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '404':
+          $ref: '#/components/responses/TodoNotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      summary: Create a subtask for a todo
+      operationId: createSubtask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSubtaskRequest'
+      responses:
+        '201':
+          description: Subtask created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubtaskItemDto'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '404':
+          $ref: '#/components/responses/TodoNotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/todos/{todoId}/subtasks/{subtaskId}:
+    parameters:
+      - name: todoId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+      - name: subtaskId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+    put:
+      summary: Update a subtask
+      operationId: updateSubtask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSubtaskRequest'
+      responses:
+        '200':
+          description: Updated subtask
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubtaskItemDto'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '404':
+          $ref: '#/components/responses/TodoNotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      summary: Delete a subtask
+      operationId: deleteSubtask
+      responses:
+        '204':
+          description: Subtask deleted
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '404':
+          $ref: '#/components/responses/TodoNotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/todos/{todoId}/subtasks/{subtaskId}/completion:
+    parameters:
+      - name: todoId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+      - name: subtaskId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+    patch:
+      summary: Update subtask completion status
+      operationId: updateSubtaskCompletion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSubtaskCompletionRequest'
+      responses:
+        '200':
+          description: Updated subtask
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubtaskItemDto'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '404':
+          $ref: '#/components/responses/TodoNotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
   /api/categories:
     get:
       tags: [Categories]
@@ -821,6 +965,102 @@ components:
         isCompleted:
           type: boolean
           description: Target completion state.
+          example: true
+
+    SubtaskItemDto:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - todoId
+        - title
+        - isCompleted
+      properties:
+        id:
+          type: integer
+          format: int32
+          minimum: 1
+          example: 1
+        todoId:
+          type: integer
+          format: int32
+          minimum: 1
+          example: 1
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          example: Write unit tests
+        isCompleted:
+          type: boolean
+          example: false
+
+    SubtaskListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - totalCount
+        - completedCount
+        - completionPercentage
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SubtaskItemDto'
+        totalCount:
+          type: integer
+          format: int32
+          minimum: 0
+          example: 2
+        completedCount:
+          type: integer
+          format: int32
+          minimum: 0
+          example: 1
+        completionPercentage:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+          example: 50
+
+    CreateSubtaskRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          example: Write unit tests
+
+    UpdateSubtaskRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - isCompleted
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          example: Write unit tests
+        isCompleted:
+          type: boolean
+          example: true
+
+    UpdateSubtaskCompletionRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - isCompleted
+      properties:
+        isCompleted:
+          type: boolean
           example: true
 
     TodoListResponse:

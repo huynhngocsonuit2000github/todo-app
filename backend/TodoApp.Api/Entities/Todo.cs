@@ -19,6 +19,8 @@ public class Todo
 
     public DateTime? Deadline { get; set; }
 
+    public ICollection<Subtask> Subtasks { get; set; } = new List<Subtask>();
+
     public TodoPriority Priority { get; set; } = TodoPriority.Medium;
 
     public int? CategoryId { get; set; }

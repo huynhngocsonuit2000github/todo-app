@@ -21,6 +21,8 @@ public class TodoDbContext : DbContext
 
     public DbSet<TodoTag> TodoTags => Set<TodoTag>();
 
+    public DbSet<Subtask> Subtasks => Set<Subtask>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

@@ -15,6 +15,14 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'calendar',
+    title: 'Calendar | TodoApp',
+    loadComponent: () =>
+      import('./features/calendar/pages/calendar-shell/calendar-shell.component').then(
+        (m) => m.CalendarShellComponent
+      ),
+  },
+  {
     path: 'statistics',
     title: 'Statistics | TodoApp',
     loadComponent: () =>

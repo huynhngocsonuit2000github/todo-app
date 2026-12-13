@@ -11,6 +11,11 @@ export const SHELL_NAV_ITEMS: readonly ShellNavItem[] = [
     description: 'Manage tasks, completion state, and deadlines',
   },
   {
+    label: 'Calendar',
+    route: '/calendar',
+    description: 'Schedule and inspect deadlines in week and month views',
+  },
+  {
     label: 'Statistics',
     route: '/statistics',
     description: 'View completion rates and deadline summaries',

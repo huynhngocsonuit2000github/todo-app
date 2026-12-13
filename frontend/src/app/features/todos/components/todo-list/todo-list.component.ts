@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
 
+import { SubtaskChecklistComponent } from '../subtask-checklist/subtask-checklist.component';
 import {
   TodoDeadlineStatus,
   TodoItemDto,
@@ -11,7 +12,7 @@ import {
 @Component({
   selector: 'app-todo-list',
   standalone: true,
-  imports: [DatePipe],
+  imports: [DatePipe, SubtaskChecklistComponent],
   templateUrl: './todo-list.component.html',
   styleUrl: './todo-list.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -31,6 +32,23 @@ export class TodoListComponent {
   readonly editTodo = output<TodoItemDto>();
 
   readonly confirmingDeleteId = signal<number | null>(null);
+  readonly expandedSubtaskTodoIds = signal<ReadonlySet<number>>(new Set());
+
+  isSubtasksExpanded(id: number): boolean {
+    return this.expandedSubtaskTodoIds().has(id);
+  }
+
+  toggleSubtasks(id: number): void {
+    this.expandedSubtaskTodoIds.update((current) => {
+      const next = new Set(current);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }
 
   isPending(id: number): boolean {
     return this.pendingIds().includes(id);

@@ -10,9 +10,12 @@ import {
   ApiValidationErrorResponse,
   CategoryDto,
   CreateCategoryRequest,
+  CreateSubtaskRequest,
   CreateTagRequest,
   CreateTodoRequest,
   HealthStatusResponse,
+  SubtaskItemDto,
+  SubtaskListResponse,
   TODO_API_ROUTES,
   TagDto,
   TodoApiError,
@@ -22,6 +25,8 @@ import {
   TodoQueryParameters,
   TodoStatisticsDto,
   UpdateCategoryRequest,
+  UpdateSubtaskCompletionRequest,
+  UpdateSubtaskRequest,
   UpdateTagRequest,
   UpdateTodoCompletionRequest,
   UpdateTodoRequest,
@@ -137,6 +142,56 @@ export class TodoHttpService implements TodoApiService {
   deleteTag(id: number): Observable<void> {
     return this.http
       .delete<void>(this.buildUrl(TODO_API_ROUTES.tagById(id)))
+      .pipe(catchError((error: unknown) => this.handleError(error)));
+  }
+
+  getSubtasks(todoId: number): Observable<SubtaskListResponse> {
+    return this.http
+      .get<SubtaskListResponse>(this.buildUrl(TODO_API_ROUTES.subtasks(todoId)))
+      .pipe(catchError((error: unknown) => this.handleError(error)));
+  }
+
+  createSubtask(
+    todoId: number,
+    request: CreateSubtaskRequest
+  ): Observable<SubtaskItemDto> {
+    return this.http
+      .post<SubtaskItemDto>(
+        this.buildUrl(TODO_API_ROUTES.subtasks(todoId)),
+        request
+      )
+      .pipe(catchError((error: unknown) => this.handleError(error)));
+  }
+
+  updateSubtask(
+    todoId: number,
+    subtaskId: number,
+    request: UpdateSubtaskRequest
+  ): Observable<SubtaskItemDto> {
+    return this.http
+      .put<SubtaskItemDto>(
+        this.buildUrl(TODO_API_ROUTES.subtaskById(todoId, subtaskId)),
+        request
+      )
+      .pipe(catchError((error: unknown) => this.handleError(error)));
+  }
+
+  updateSubtaskCompletion(
+    todoId: number,
+    subtaskId: number,
+    request: UpdateSubtaskCompletionRequest
+  ): Observable<SubtaskItemDto> {
+    return this.http
+      .patch<SubtaskItemDto>(
+        this.buildUrl(TODO_API_ROUTES.subtaskCompletion(todoId, subtaskId)),
+        request
+      )
+      .pipe(catchError((error: unknown) => this.handleError(error)));
+  }
+
+  deleteSubtask(todoId: number, subtaskId: number): Observable<void> {
+    return this.http
+      .delete<void>(this.buildUrl(TODO_API_ROUTES.subtaskById(todoId, subtaskId)))
       .pipe(catchError((error: unknown) => this.handleError(error)));
   }
 

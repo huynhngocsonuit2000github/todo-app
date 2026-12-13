@@ -200,6 +200,7 @@ export class TodoFormComponent implements OnChanges {
   @Input() todo: TodoFormEditableItem | null = null;
   @Input() categories: readonly CategoryDto[] = [];
   @Input() tags: readonly TagDto[] = [];
+  @Input() defaultDeadline: Date | IsoUtcDateTimeString | null = null;
   @Input() submitting = false;
   @Input() serverError: string | null = null;
   @Input() fieldErrors: Record<string, string[]> | null = null;
@@ -324,6 +325,14 @@ export class TodoFormComponent implements OnChanges {
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['todo']) {
       this.syncFormWithTodo(this.todo);
+    } else if (changes['defaultDeadline'] && this.todo === null) {
+      this.form.controls.deadline.setValue(
+        formatDateTimeLocalValue(this.defaultDeadline)
+      );
+      if (this.form.pristine) {
+        this.form.controls.deadline.markAsPristine();
+        this.form.controls.deadline.markAsUntouched();
+      }
     }
   }
 
@@ -424,7 +433,7 @@ export class TodoFormComponent implements OnChanges {
         title: '',
         description: '',
         priority: 'medium',
-        deadline: '',
+        deadline: formatDateTimeLocalValue(this.defaultDeadline),
         isCompleted: false,
       });
       this.selectedCategoryId.set(null);
