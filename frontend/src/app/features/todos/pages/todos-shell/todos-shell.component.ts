@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-
 import { TODO_VALIDATION_LIMITS } from '../../../core/contracts/todo-contracts';
 import { DEFAULT_TODO_QUERY } from '../../../core/models/todo.models';
 import type {
@@ -9,6 +8,7 @@ import type {
   TodoQueryParameters,
 } from '../../../core/models/todo.models';
 import { TODO_API_SERVICE } from '../../../core/services/todo-api.token';
+import { TodoListComponent } from '../../components/todo-list/todo-list.component';
 import { TodoQueryBarComponent } from '../../components/todo-query-bar/todo-query-bar.component';
 
 interface WorkspaceSlotSummary {
@@ -19,7 +19,7 @@ interface WorkspaceSlotSummary {
 @Component({
   selector: 'app-todos-shell',
   standalone: true,
-  imports: [TodoQueryBarComponent],
+  imports: [TodoQueryBarComponent, TodoListComponent],
   templateUrl: './todos-shell.component.html',
   styleUrl: './todos-shell.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -30,8 +30,10 @@ export class TodosShellComponent implements OnInit {
 
   readonly validationLimits = TODO_VALIDATION_LIMITS;
   readonly query = signal<NormalizedTodoQuery>(DEFAULT_TODO_QUERY);
-  readonly todos = signal<readonly TodoItemDto[]>([]);
+  readonly items = signal<readonly TodoItemDto[]>([]);
   readonly totalCount = signal<number>(0);
+  readonly loading = signal<boolean>(true);
+  readonly errorMessage = signal<string | null>(null);
 
   readonly workspaceSlots: readonly WorkspaceSlotSummary[] = [
     {
@@ -70,7 +72,10 @@ export class TodosShellComponent implements OnInit {
   }
 
   private loadTodos(): void {
+    this.loading.set(true);
+    this.errorMessage.set(null);
     const current = this.query();
+
     this.todoApi
       .listTodos({
         search: current.search,
@@ -80,9 +85,16 @@ export class TodosShellComponent implements OnInit {
         sortDirection: current.sortDirection,
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((response) => {
-        this.todos.set(response.items);
-        this.totalCount.set(response.totalCount);
+      .subscribe({
+        next: (response) => {
+          this.items.set(response.items);
+          this.totalCount.set(response.totalCount);
+          this.loading.set(false);
+        },
+        error: () => {
+          this.errorMessage.set('Unable to load todos right now.');
+          this.loading.set(false);
+        },
       });
   }
 }

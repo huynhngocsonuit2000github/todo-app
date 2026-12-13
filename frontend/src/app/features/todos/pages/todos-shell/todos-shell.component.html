@@ -17,7 +17,9 @@
     <div class="surface-card primary-panel" aria-label="Task list area">
       <div class="panel-header">
         <h2 class="panel-title">Task List</h2>
-        <span class="panel-meta">{{ totalCount() }} {{ totalCount() === 1 ? 'item' : 'items' }}</span>
+        <span class="panel-meta">
+          {{ totalCount() }} {{ totalCount() === 1 ? 'item' : 'items' }}
+        </span>
       </div>
 
       <app-todo-query-bar
@@ -27,22 +29,13 @@
         (resetQuery)="onResetQuery()"
       />
 
-      @if (todos().length === 0) {
-        <div class="empty-shell" role="status">
-          <p class="empty-title">No matching todos</p>
-          <p class="empty-description">
-            Try adjusting your search or filter criteria, or create a new todo.
-          </p>
+      @if (errorMessage()) {
+        <div class="empty-shell" role="alert">
+          <p class="empty-title">Could not load todos</p>
+          <p class="empty-description">{{ errorMessage() }}</p>
         </div>
       } @else {
-        <ul class="todo-summary-list">
-          @for (todo of todos(); track todo.id) {
-            <li class="todo-summary-item">
-              <span class="todo-summary-title">{{ todo.title }}</span>
-              <span class="todo-summary-status">{{ todo.isCompleted ? 'Completed' : 'Active' }}</span>
-            </li>
-          }
-        </ul>
+        <app-todo-list [items]="items()" [loading]="loading()" />
       }
     </div>
 
