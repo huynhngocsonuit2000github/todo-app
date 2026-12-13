@@ -11,10 +11,12 @@ namespace TodoApp.Api.Services;
 public sealed class TodoReadService : ITodoReadService
 {
     private readonly TodoDbContext _dbContext;
+    private readonly TimeProvider _timeProvider;
 
-    public TodoReadService(TodoDbContext dbContext)
+    public TodoReadService(TodoDbContext dbContext, TimeProvider? timeProvider = null)
     {
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     /// <inheritdoc />
@@ -43,12 +45,59 @@ public sealed class TodoReadService : ITodoReadService
             _ => todosQuery
         };
 
-        var entities = await todosQuery
-            .OrderByDescending(todo => todo.CreatedAt)
-            .ThenByDescending(todo => todo.Id)
-            .ToListAsync(cancellationToken);
+        if (query.Deadline == TodoDeadlineFilter.None)
+        {
+            todosQuery = todosQuery.Where(todo => todo.Deadline == null);
+        }
+        else if (query.Deadline != TodoDeadlineFilter.All)
+        {
+            todosQuery = todosQuery.Where(todo => todo.Deadline != null);
+        }
 
-        var items = entities
+        if (query.DeadlineFrom.HasValue || query.DeadlineTo.HasValue)
+        {
+            todosQuery = todosQuery.Where(todo => todo.Deadline != null);
+        }
+
+        var entities = await todosQuery.ToListAsync(cancellationToken);
+
+        var nowUtc = _timeProvider.GetUtcNow().UtcDateTime;
+        var deadlineFromUtc = TodoDeadlineConventions.NormalizeToUtc(query.DeadlineFrom);
+        var deadlineToUtc = TodoDeadlineConventions.NormalizeToUtc(query.DeadlineTo);
+
+        IEnumerable<Todo> filtered = entities;
+
+        if (query.Deadline is TodoDeadlineFilter.Overdue or TodoDeadlineFilter.DueToday or TodoDeadlineFilter.Upcoming)
+        {
+            var expectedStatus = query.Deadline switch
+            {
+                TodoDeadlineFilter.Overdue => TodoDeadlineStatus.Overdue,
+                TodoDeadlineFilter.DueToday => TodoDeadlineStatus.DueToday,
+                TodoDeadlineFilter.Upcoming => TodoDeadlineStatus.Upcoming,
+                _ => TodoDeadlineStatus.None
+            };
+
+            filtered = filtered.Where(todo =>
+                TodoDeadlineConventions.ComputeDeadlineStatus(todo.Deadline, todo.IsCompleted, nowUtc) == expectedStatus);
+        }
+
+        if (deadlineFromUtc.HasValue)
+        {
+            var from = deadlineFromUtc.Value;
+            filtered = filtered.Where(todo =>
+                todo.Deadline.HasValue && TodoDeadlineConventions.NormalizeToUtc(todo.Deadline.Value) >= from);
+        }
+
+        if (deadlineToUtc.HasValue)
+        {
+            var to = deadlineToUtc.Value;
+            filtered = filtered.Where(todo =>
+                todo.Deadline.HasValue && TodoDeadlineConventions.NormalizeToUtc(todo.Deadline.Value) <= to);
+        }
+
+        var sorted = ApplySorting(filtered, query.SortBy, query.SortDirection);
+
+        var items = sorted
             .Select(MapToDto)
             .ToList();
 
@@ -68,6 +117,59 @@ public sealed class TodoReadService : ITodoReadService
             .SingleOrDefaultAsync(todo => todo.Id == id, cancellationToken);
 
         return entity is null ? null : MapToDto(entity);
+    }
+
+    private static IEnumerable<Todo> ApplySorting(
+        IEnumerable<Todo> todos,
+        TodoSortField sortBy,
+        SortDirection sortDirection)
+    {
+        var ascending = sortDirection == SortDirection.Asc;
+
+        return sortBy switch
+        {
+            TodoSortField.Deadline => ascending
+                ? todos
+                    .OrderBy(todo => todo.Deadline.HasValue ? 0 : 1)
+                    .ThenBy(todo => todo.Deadline.HasValue ? TodoDeadlineConventions.NormalizeToUtc(todo.Deadline.Value) : DateTime.MaxValue)
+                    .ThenByDescending(todo => TodoDeadlineConventions.NormalizeToUtc(todo.CreatedAt))
+                    .ThenByDescending(todo => todo.Id)
+                : todos
+                    .OrderBy(todo => todo.Deadline.HasValue ? 0 : 1)
+                    .ThenByDescending(todo => todo.Deadline.HasValue ? TodoDeadlineConventions.NormalizeToUtc(todo.Deadline.Value) : DateTime.MinValue)
+                    .ThenByDescending(todo => TodoDeadlineConventions.NormalizeToUtc(todo.CreatedAt))
+                    .ThenByDescending(todo => todo.Id),
+
+            TodoSortField.Title => ascending
+                ? todos
+                    .OrderBy(todo => todo.Title, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(todo => todo.Title, StringComparer.Ordinal)
+                    .ThenByDescending(todo => TodoDeadlineConventions.NormalizeToUtc(todo.CreatedAt))
+                    .ThenByDescending(todo => todo.Id)
+                : todos
+                    .OrderByDescending(todo => todo.Title, StringComparer.OrdinalIgnoreCase)
+                    .ThenByDescending(todo => todo.Title, StringComparer.Ordinal)
+                    .ThenByDescending(todo => TodoDeadlineConventions.NormalizeToUtc(todo.CreatedAt))
+                    .ThenByDescending(todo => todo.Id),
+
+            TodoSortField.IsCompleted => ascending
+                ? todos
+                    .OrderBy(todo => todo.IsCompleted)
+                    .ThenByDescending(todo => TodoDeadlineConventions.NormalizeToUtc(todo.CreatedAt))
+                    .ThenByDescending(todo => todo.Id)
+                : todos
+                    .OrderByDescending(todo => todo.IsCompleted)
+                    .ThenByDescending(todo => TodoDeadlineConventions.NormalizeToUtc(todo.CreatedAt))
+                    .ThenByDescending(todo => todo.Id),
+
+            _ => ascending
+                ? todos
+                    .OrderBy(todo => TodoDeadlineConventions.NormalizeToUtc(todo.CreatedAt))
+                    .ThenByDescending(todo => todo.Id)
+                : todos
+                    .OrderByDescending(todo => TodoDeadlineConventions.NormalizeToUtc(todo.CreatedAt))
+                    .ThenByDescending(todo => todo.Id)
+        };
     }
 
     private static TodoItemDto MapToDto(Todo todo)

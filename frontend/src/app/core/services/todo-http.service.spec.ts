@@ -76,6 +76,42 @@ describe('TodoHttpService', () => {
     expect(actual).toEqual(response);
   });
 
+  it('lists calendar todos with deadlineFrom and deadlineTo UTC bounds', () => {
+    const response: TodoListResponse = {
+      items: [sampleTodo],
+      totalCount: 1,
+    };
+
+    let actual: TodoListResponse | undefined;
+    service
+      .listTodos({
+        deadline: 'hasDeadline',
+        deadlineFrom: '2026-12-14T05:00:00.000Z',
+        deadlineTo: '2026-12-21T04:59:59.999Z',
+        status: 'all',
+        sortBy: 'deadline',
+        sortDirection: 'asc',
+      })
+      .subscribe((result) => {
+        actual = result;
+      });
+
+    const req = httpMock.expectOne(
+      (request) =>
+        request.url === TODO_API_ROUTES.todos &&
+        request.method === 'GET' &&
+        request.params.get('deadline') === 'hasDeadline' &&
+        request.params.get('deadlineFrom') === '2026-12-14T05:00:00.000Z' &&
+        request.params.get('deadlineTo') === '2026-12-21T04:59:59.999Z' &&
+        request.params.get('status') === 'all' &&
+        request.params.get('sortBy') === 'deadline' &&
+        request.params.get('sortDirection') === 'asc'
+    );
+    req.flush(response);
+
+    expect(actual).toEqual(response);
+  });
+
   it('fetches a single todo by id', () => {
     let actual: TodoItemDto | undefined;
     service.getTodoById(1).subscribe((result) => {

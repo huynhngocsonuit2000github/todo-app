@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using TodoApp.Api.Contracts;
 using TodoApp.Api.Entities;
 using TodoApp.Api.Persistence;
@@ -429,6 +430,380 @@ public sealed class TodosReadControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task GetAll_WithDeadlineHasDeadline_ExcludesTodosWithoutDeadlines()
+    {
+        using var factory = CreateFactory("deadline-has-deadline.db");
+        var baseTime = new DateTime(2026, 12, 13, 10, 0, 0, DateTimeKind.Utc);
+
+        await SeedTodosAsync(
+            factory,
+            new Todo
+            {
+                Title = "Scheduled todo",
+                Description = "Has deadline",
+                IsCompleted = false,
+                CreatedAt = baseTime,
+                Deadline = new DateTime(2026, 12, 15, 14, 0, 0, DateTimeKind.Utc)
+            },
+            new Todo
+            {
+                Title = "Unscheduled todo",
+                Description = "No deadline",
+                IsCompleted = false,
+                CreatedAt = baseTime.AddMinutes(1),
+                Deadline = null
+            });
+
+        using var client = factory.CreateClient();
+        using var response = await client.GetAsync($"{TodoApiRoutes.Todos}?deadline=hasDeadline");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var payload = await response.Content.ReadFromJsonAsync<TodoListResponse>(TodoJsonOptions.CreateDefault());
+        Assert.NotNull(payload);
+        Assert.Equal(1, payload.TotalCount);
+        var item = Assert.Single(payload.Items);
+        Assert.Equal("Scheduled todo", item.Title);
+        Assert.NotNull(item.Deadline);
+    }
+
+    [Fact]
+    public async Task GetAll_WithDeadlineRange_ReturnsInclusiveMatchesAndExcludesNullDeadlines()
+    {
+        using var factory = CreateFactory("deadline-range.db");
+        var baseTime = new DateTime(2026, 12, 10, 10, 0, 0, DateTimeKind.Utc);
+        var rangeStart = new DateTime(2026, 12, 14, 0, 0, 0, DateTimeKind.Utc);
+        var rangeEnd = new DateTime(2026, 12, 20, 23, 59, 59, 999, DateTimeKind.Utc);
+
+        await SeedTodosAsync(
+            factory,
+            new Todo
+            {
+                Title = "Before range",
+                Description = string.Empty,
+                IsCompleted = false,
+                CreatedAt = baseTime,
+                Deadline = rangeStart.AddMilliseconds(-1)
+            },
+            new Todo
+            {
+                Title = "Exact start boundary",
+                Description = string.Empty,
+                IsCompleted = false,
+                CreatedAt = baseTime.AddMinutes(1),
+                Deadline = rangeStart
+            },
+            new Todo
+            {
+                Title = "Mid-week deadline",
+                Description = string.Empty,
+                IsCompleted = true,
+                CreatedAt = baseTime.AddMinutes(2),
+                Deadline = new DateTime(2026, 12, 17, 15, 30, 0, DateTimeKind.Utc)
+            },
+            new Todo
+            {
+                Title = "Exact end boundary",
+                Description = string.Empty,
+                IsCompleted = false,
+                CreatedAt = baseTime.AddMinutes(3),
+                Deadline = rangeEnd
+            },
+            new Todo
+            {
+                Title = "After range",
+                Description = string.Empty,
+                IsCompleted = false,
+                CreatedAt = baseTime.AddMinutes(4),
+                Deadline = new DateTime(2026, 12, 21, 0, 0, 0, DateTimeKind.Utc)
+            },
+            new Todo
+            {
+                Title = "No deadline item",
+                Description = string.Empty,
+                IsCompleted = false,
+                CreatedAt = baseTime.AddMinutes(5),
+                Deadline = null
+            });
+
+        using var client = factory.CreateClient();
+        var fromParam = Uri.EscapeDataString("2026-12-14T00:00:00.000Z");
+        var toParam = Uri.EscapeDataString("2026-12-20T23:59:59.999Z");
+        using var response = await client.GetAsync(
+            $"{TodoApiRoutes.Todos}?deadline=hasDeadline&deadlineFrom={fromParam}&deadlineTo={toParam}&sortBy=deadline&sortDirection=asc");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var payload = await response.Content.ReadFromJsonAsync<TodoListResponse>(TodoJsonOptions.CreateDefault());
+        Assert.NotNull(payload);
+        Assert.Equal(3, payload.TotalCount);
+        Assert.Equal(
+            new[] { "Exact start boundary", "Mid-week deadline", "Exact end boundary" },
+            payload.Items.Select(item => item.Title).ToArray());
+    }
+
+    [Fact]
+    public async Task GetAll_WithTimezoneOffsetDeadlineBounds_RespectsLocalTimezoneBoundaries()
+    {
+        using var factory = CreateFactory("deadline-timezone-bounds.db");
+        var baseTime = new DateTime(2026, 12, 10, 10, 0, 0, DateTimeKind.Utc);
+
+        // Local day 2026-12-14 in UTC-05:00 spans:
+        //   2026-12-14T05:00:00Z .. 2026-12-15T04:59:59Z
+        await SeedTodosAsync(
+            factory,
+            new Todo
+            {
+                Title = "Previous local day (23:59 UTC-5)",
+                Description = string.Empty,
+                IsCompleted = false,
+                CreatedAt = baseTime,
+                Deadline = new DateTime(2026, 12, 14, 4, 59, 59, DateTimeKind.Utc)
+            },
+            new Todo
+            {
+                Title = "Start of local day (00:00 UTC-5)",
+                Description = string.Empty,
+                IsCompleted = false,
+                CreatedAt = baseTime.AddMinutes(1),
+                Deadline = new DateTime(2026, 12, 14, 5, 0, 0, DateTimeKind.Utc)
+            },
+            new Todo
+            {
+                Title = "Late evening local day (23:30 UTC-5 -> next UTC day)",
+                Description = string.Empty,
+                IsCompleted = false,
+                CreatedAt = baseTime.AddMinutes(2),
+                Deadline = new DateTime(2026, 12, 15, 4, 30, 0, DateTimeKind.Utc)
+            },
+            new Todo
+            {
+                Title = "Next local day (00:00 UTC-5)",
+                Description = string.Empty,
+                IsCompleted = false,
+                CreatedAt = baseTime.AddMinutes(3),
+                Deadline = new DateTime(2026, 12, 15, 5, 0, 0, DateTimeKind.Utc)
+            });
+
+        using var client = factory.CreateClient();
+        var fromParam = Uri.EscapeDataString("2026-12-14T00:00:00-05:00");
+        var toParam = Uri.EscapeDataString("2026-12-14T23:59:59-05:00");
+        using var response = await client.GetAsync(
+            $"{TodoApiRoutes.Todos}?deadlineFrom={fromParam}&deadlineTo={toParam}&sortBy=deadline&sortDirection=asc");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var payload = await response.Content.ReadFromJsonAsync<TodoListResponse>(TodoJsonOptions.CreateDefault());
+        Assert.NotNull(payload);
+        Assert.Equal(2, payload.TotalCount);
+        Assert.Equal(
+            new[]
+            {
+                "Start of local day (00:00 UTC-5)",
+                "Late evening local day (23:30 UTC-5 -> next UTC day)"
+            },
+            payload.Items.Select(item => item.Title).ToArray());
+    }
+
+    [Theory]
+    [InlineData("deadlineFrom=2026-12-20T00:00:00Z&deadlineTo=2026-12-14T00:00:00Z")]
+    [InlineData("deadlineFrom=2026-12-14T00:00:00")]
+    [InlineData("deadlineTo=2026-12-20")]
+    public async Task GetAll_WithInvalidDeadlineRangeOrNaiveTimestamp_ReturnsBadRequest(string queryString)
+    {
+        using var factory = CreateFactory($"invalid-deadline-query-{Guid.NewGuid():N}.db");
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync($"{TodoApiRoutes.Todos}?{queryString}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetAll_WithDeadlineStatusFilters_EvaluatesAgainstUtcTimeProvider()
+    {
+        var fixedNow = new DateTimeOffset(2026, 12, 13, 12, 0, 0, TimeSpan.Zero);
+        using var factory = CreateFactory("deadline-status-filter.db", new FixedTimeProvider(fixedNow));
+
+        await SeedTodosAsync(
+            factory,
+            new Todo
+            {
+                Title = "Overdue active",
+                Description = string.Empty,
+                IsCompleted = false,
+                CreatedAt = fixedNow.UtcDateTime.AddDays(-2),
+                Deadline = fixedNow.UtcDateTime.AddHours(-1)
+            },
+            new Todo
+            {
+                Title = "Completed past deadline",
+                Description = string.Empty,
+                IsCompleted = true,
+                CreatedAt = fixedNow.UtcDateTime.AddDays(-2),
+                Deadline = fixedNow.UtcDateTime.AddHours(-2)
+            },
+            new Todo
+            {
+                Title = "Due today active",
+                Description = string.Empty,
+                IsCompleted = false,
+                CreatedAt = fixedNow.UtcDateTime.AddDays(-1),
+                Deadline = fixedNow.UtcDateTime.AddHours(3)
+            },
+            new Todo
+            {
+                Title = "Upcoming active",
+                Description = string.Empty,
+                IsCompleted = false,
+                CreatedAt = fixedNow.UtcDateTime.AddDays(-1),
+                Deadline = fixedNow.UtcDateTime.AddDays(2)
+            },
+            new Todo
+            {
+                Title = "No deadline",
+                Description = string.Empty,
+                IsCompleted = false,
+                CreatedAt = fixedNow.UtcDateTime,
+                Deadline = null
+            });
+
+        using var client = factory.CreateClient();
+
+        var overduePayload = await client.GetFromJsonAsync<TodoListResponse>(
+            $"{TodoApiRoutes.Todos}?deadline=overdue",
+            TodoJsonOptions.CreateDefault());
+        Assert.NotNull(overduePayload);
+        Assert.Equal(new[] { "Overdue active" }, overduePayload.Items.Select(i => i.Title).ToArray());
+
+        var dueTodayPayload = await client.GetFromJsonAsync<TodoListResponse>(
+            $"{TodoApiRoutes.Todos}?deadline=dueToday",
+            TodoJsonOptions.CreateDefault());
+        Assert.NotNull(dueTodayPayload);
+        Assert.Equal(new[] { "Due today active" }, dueTodayPayload.Items.Select(i => i.Title).ToArray());
+
+        var upcomingPayload = await client.GetFromJsonAsync<TodoListResponse>(
+            $"{TodoApiRoutes.Todos}?deadline=upcoming",
+            TodoJsonOptions.CreateDefault());
+        Assert.NotNull(upcomingPayload);
+        Assert.Equal(new[] { "Upcoming active" }, upcomingPayload.Items.Select(i => i.Title).ToArray());
+
+        var nonePayload = await client.GetFromJsonAsync<TodoListResponse>(
+            $"{TodoApiRoutes.Todos}?deadline=none",
+            TodoJsonOptions.CreateDefault());
+        Assert.NotNull(nonePayload);
+        Assert.Equal(new[] { "No deadline" }, nonePayload.Items.Select(i => i.Title).ToArray());
+    }
+
+    [Fact]
+    public async Task GetAll_WithSortByDeadline_OrdersByDeadlineAndPlacesNullDeadlinesLast()
+    {
+        using var factory = CreateFactory("sort-by-deadline.db");
+        var baseTime = new DateTime(2026, 12, 13, 10, 0, 0, DateTimeKind.Utc);
+
+        await SeedTodosAsync(
+            factory,
+            new Todo
+            {
+                Title = "Later deadline",
+                Description = string.Empty,
+                IsCompleted = false,
+                CreatedAt = baseTime,
+                Deadline = new DateTime(2026, 12, 22, 10, 0, 0, DateTimeKind.Utc)
+            },
+            new Todo
+            {
+                Title = "No deadline",
+                Description = string.Empty,
+                IsCompleted = false,
+                CreatedAt = baseTime.AddMinutes(5),
+                Deadline = null
+            },
+            new Todo
+            {
+                Title = "Earlier deadline",
+                Description = string.Empty,
+                IsCompleted = false,
+                CreatedAt = baseTime.AddMinutes(1),
+                Deadline = new DateTime(2026, 12, 15, 10, 0, 0, DateTimeKind.Utc)
+            });
+
+        using var client = factory.CreateClient();
+
+        var ascPayload = await client.GetFromJsonAsync<TodoListResponse>(
+            $"{TodoApiRoutes.Todos}?sortBy=deadline&sortDirection=asc",
+            TodoJsonOptions.CreateDefault());
+        Assert.NotNull(ascPayload);
+        Assert.Equal(
+            new[] { "Earlier deadline", "Later deadline", "No deadline" },
+            ascPayload.Items.Select(i => i.Title).ToArray());
+
+        var descPayload = await client.GetFromJsonAsync<TodoListResponse>(
+            $"{TodoApiRoutes.Todos}?sortBy=deadline&sortDirection=desc",
+            TodoJsonOptions.CreateDefault());
+        Assert.NotNull(descPayload);
+        Assert.Equal(
+            new[] { "Later deadline", "Earlier deadline", "No deadline" },
+            descPayload.Items.Select(i => i.Title).ToArray());
+    }
+
+    [Fact]
+    public async Task CalendarFlow_CreateAndEditDeadline_UpdatesCalendarQueryRangesAndList()
+    {
+        using var factory = CreateFactory("calendar-create-edit.db");
+        using var client = factory.CreateClient();
+        var jsonOptions = TodoJsonOptions.CreateDefault();
+
+        var createRequest = new CreateTodoRequest
+        {
+            Title = "Sprint demo",
+            Description = "Scheduled from calendar",
+            Deadline = new DateTime(2026, 12, 16, 15, 0, 0, DateTimeKind.Utc)
+        };
+
+        using var createResponse = await client.PostAsJsonAsync(TodoApiRoutes.Todos, createRequest, jsonOptions);
+        Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
+        var created = await createResponse.Content.ReadFromJsonAsync<TodoItemDto>(jsonOptions);
+        Assert.NotNull(created);
+
+        var weekOneFrom = Uri.EscapeDataString("2026-12-14T00:00:00.000Z");
+        var weekOneTo = Uri.EscapeDataString("2026-12-20T23:59:59.999Z");
+        var weekTwoFrom = Uri.EscapeDataString("2026-12-21T00:00:00.000Z");
+        var weekTwoTo = Uri.EscapeDataString("2026-12-27T23:59:59.999Z");
+
+        var initialWeekOne = await client.GetFromJsonAsync<TodoListResponse>(
+            $"{TodoApiRoutes.Todos}?deadline=hasDeadline&deadlineFrom={weekOneFrom}&deadlineTo={weekOneTo}",
+            jsonOptions);
+        Assert.NotNull(initialWeekOne);
+        Assert.Single(initialWeekOne.Items, item => item.Id == created.Id);
+
+        var updateRequest = new UpdateTodoRequest
+        {
+            Title = "Rescheduled sprint demo",
+            Description = "Moved to next week",
+            IsCompleted = false,
+            Deadline = new DateTime(2026, 12, 23, 16, 30, 0, DateTimeKind.Utc)
+        };
+
+        using var updateResponse = await client.PutAsJsonAsync(TodoApiRoutes.TodoById(created.Id), updateRequest, jsonOptions);
+        Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
+
+        var updatedWeekOne = await client.GetFromJsonAsync<TodoListResponse>(
+            $"{TodoApiRoutes.Todos}?deadline=hasDeadline&deadlineFrom={weekOneFrom}&deadlineTo={weekOneTo}",
+            jsonOptions);
+        Assert.NotNull(updatedWeekOne);
+        Assert.Empty(updatedWeekOne.Items);
+
+        var updatedWeekTwo = await client.GetFromJsonAsync<TodoListResponse>(
+            $"{TodoApiRoutes.Todos}?deadline=hasDeadline&deadlineFrom={weekTwoFrom}&deadlineTo={weekTwoTo}",
+            jsonOptions);
+        Assert.NotNull(updatedWeekTwo);
+        var rescheduled = Assert.Single(updatedWeekTwo.Items);
+        Assert.Equal("Rescheduled sprint demo", rescheduled.Title);
+        Assert.Equal(new DateTime(2026, 12, 23, 16, 30, 0, DateTimeKind.Utc), rescheduled.Deadline);
+    }
+
+    [Fact]
     public void Services_ResolveTodoReadService()
     {
         using var factory = CreateFactory("di-check.db");
@@ -440,10 +815,10 @@ public sealed class TodosReadControllerTests : IDisposable
         Assert.IsType<TodoReadService>(readService);
     }
 
-    private SqliteWebApplicationFactory CreateFactory(string databaseFileName)
+    private SqliteWebApplicationFactory CreateFactory(string databaseFileName, TimeProvider? timeProvider = null)
     {
         var dbPath = Path.Combine(_tempDirectory, databaseFileName);
-        return new SqliteWebApplicationFactory($"Data Source={dbPath}");
+        return new SqliteWebApplicationFactory($"Data Source={dbPath}", timeProvider);
     }
 
     private static async Task<int[]> SeedTodosAsync(
@@ -459,13 +834,27 @@ public sealed class TodosReadControllerTests : IDisposable
         return todos.Select(todo => todo.Id).ToArray();
     }
 
+    private sealed class FixedTimeProvider : TimeProvider
+    {
+        private readonly DateTimeOffset _utcNow;
+
+        public FixedTimeProvider(DateTimeOffset utcNow)
+        {
+            _utcNow = utcNow;
+        }
+
+        public override DateTimeOffset GetUtcNow() => _utcNow;
+    }
+
     private sealed class SqliteWebApplicationFactory : WebApplicationFactory<Program>
     {
         private readonly string _connectionString;
+        private readonly TimeProvider? _timeProvider;
 
-        public SqliteWebApplicationFactory(string connectionString)
+        public SqliteWebApplicationFactory(string connectionString, TimeProvider? timeProvider = null)
         {
             _connectionString = connectionString;
+            _timeProvider = timeProvider;
         }
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -478,6 +867,15 @@ public sealed class TodosReadControllerTests : IDisposable
                     ["Persistence:AutoMigrate"] = "true"
                 });
             });
+
+            if (_timeProvider is not null)
+            {
+                builder.ConfigureServices(services =>
+                {
+                    services.RemoveAll<TimeProvider>();
+                    services.AddSingleton(_timeProvider);
+                });
+            }
         }
     }
 }

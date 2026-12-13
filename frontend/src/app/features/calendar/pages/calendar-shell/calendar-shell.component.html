@@ -1,0 +1,300 @@
+<section class="calendar-page" aria-labelledby="calendar-heading">
+  <header class="page-header">
+    <div>
+      <p class="page-eyebrow">Schedule</p>
+      <h1 id="calendar-heading" class="page-title">Calendar</h1>
+      <p class="page-subtitle">
+        Track task deadlines in local time across week and month views. Todos without deadlines are excluded.
+      </p>
+    </div>
+
+    <div class="header-meta" aria-label="Scheduled todo count">
+      <span class="meta-dot" aria-hidden="true"></span>
+      <span>{{ scheduledSummaryLabel() }}</span>
+    </div>
+  </header>
+
+  <div class="calendar-workspace">
+    <div class="surface-card calendar-main">
+      <div class="calendar-toolbar">
+        <div class="nav-controls" role="group" aria-label="Calendar period navigation">
+          <button
+            type="button"
+            class="tool-btn nav-prev-btn"
+            (click)="navigatePrevious()"
+            [attr.aria-label]="viewMode() === 'week' ? 'Previous week' : 'Previous month'"
+          >
+            ← Prev
+          </button>
+          <button
+            type="button"
+            class="tool-btn nav-today-btn"
+            (click)="goToToday()"
+          >
+            Today
+          </button>
+          <button
+            type="button"
+            class="tool-btn nav-next-btn"
+            (click)="navigateNext()"
+            [attr.aria-label]="viewMode() === 'week' ? 'Next week' : 'Next month'"
+          >
+            Next →
+          </button>
+        </div>
+
+        <h2 class="period-title">{{ periodLabel() }}</h2>
+
+        <div class="toolbar-right">
+          <div class="segmented-control" role="group" aria-label="Calendar view mode">
+            <button
+              type="button"
+              class="segment-btn view-month-btn"
+              [class.segment-btn-active]="viewMode() === 'month'"
+              [attr.aria-pressed]="viewMode() === 'month'"
+              (click)="setViewMode('month')"
+            >
+              Month
+            </button>
+            <button
+              type="button"
+              class="segment-btn view-week-btn"
+              [class.segment-btn-active]="viewMode() === 'week'"
+              [attr.aria-pressed]="viewMode() === 'week'"
+              (click)="setViewMode('week')"
+            >
+              Week
+            </button>
+          </div>
+
+          <div class="segmented-control" role="group" aria-label="Filter by completion status">
+            @for (filter of completionFilters; track filter) {
+              <button
+                type="button"
+                class="segment-btn status-filter-btn"
+                [class.segment-btn-active]="statusFilter() === filter"
+                [attr.aria-pressed]="statusFilter() === filter"
+                [attr.data-status-filter]="filter"
+                (click)="setStatusFilter(filter)"
+              >
+                {{ statusFilterLabel(filter) }}
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+
+      @if (statusMessage()) {
+        <div class="status-banner" role="status">
+          {{ statusMessage() }}
+        </div>
+      }
+
+      @if (actionErrorMessage()) {
+        <div class="error-banner" role="alert">
+          {{ actionErrorMessage() }}
+        </div>
+      }
+
+      @if (errorMessage()) {
+        <div class="error-state" role="alert">
+          <p class="error-state-title">Could not load calendar deadlines</p>
+          <p class="error-state-text">{{ errorMessage() }}</p>
+          <button type="button" class="tool-btn" (click)="loadCalendarTodos()">
+            Retry
+          </button>
+        </div>
+      } @else {
+        <app-calendar-grid
+          [viewMode]="viewMode()"
+          [days]="calendarRange().days"
+          [weekdayHeaders]="weekdayHeaders"
+          [todosByDate]="todosByDate()"
+          [selectedDateKey]="selectedDateKey()"
+          [selectedTodoId]="selectedTodo()?.id ?? null"
+          [loading]="loading()"
+          [referenceNow]="nowDate()"
+          (selectDate)="onSelectDate($event)"
+          (createForDate)="onCreateForDate($event)"
+          (selectTodo)="onSelectTodo($event)"
+        />
+      }
+    </div>
+
+    <aside class="surface-card calendar-sidebar" aria-label="Calendar day and task details">
+      @if (panelMode() === 'create') {
+        <div class="sidebar-top-row">
+          <span class="sidebar-kicker">{{ selectedDateHeading() }}</span>
+          <button
+            type="button"
+            class="link-btn back-day-btn"
+            (click)="backToDayOverview()"
+          >
+            Back to day
+          </button>
+        </div>
+
+        <app-todo-form
+          [todo]="null"
+          [defaultDeadline]="createDefaultDeadline()"
+          [submitting]="saving()"
+          [serverError]="formError()"
+          [fieldErrors]="formFieldErrors()"
+          (save)="onFormSubmit($event)"
+          (cancelled)="onFormCancel()"
+        />
+      } @else {
+        @if (editingTodoModel(); as editingTodo) {
+          <app-todo-form
+            [todo]="editingTodo"
+            [submitting]="saving()"
+            [serverError]="formError()"
+            [fieldErrors]="formFieldErrors()"
+            (save)="onFormSubmit($event)"
+            (cancelled)="onFormCancel()"
+          />
+        } @else {
+          @if (detailTodo(); as todo) {
+            <div class="sidebar-top-row">
+              <span class="sidebar-kicker">Task #{{ todo.id }}</span>
+              <button
+                type="button"
+                class="link-btn back-day-btn"
+                (click)="backToDayOverview()"
+              >
+                Back to day
+              </button>
+            </div>
+
+            <div class="detail-card">
+              <h2 class="detail-title" [class.detail-title-completed]="todo.isCompleted">
+                {{ todo.title }}
+              </h2>
+
+              <div class="detail-badges">
+                <span class="pill" [attr.data-completed]="todo.isCompleted">
+                  {{ todo.isCompleted ? 'Completed' : 'Active' }}
+                </span>
+                <span class="pill" [attr.data-deadline-status]="deadlineStatus(todo)">
+                  {{ deadlineStatusLabel(deadlineStatus(todo)) }}
+                </span>
+              </div>
+
+              <dl class="detail-meta-list">
+                <div class="detail-meta-row">
+                  <dt>Deadline (local)</dt>
+                  <dd class="detail-deadline-value">{{ formatDateTime(todo.deadline) }}</dd>
+                </div>
+                <div class="detail-meta-row">
+                  <dt>Description</dt>
+                  <dd class="detail-description">
+                    {{ todo.description || 'No description provided.' }}
+                  </dd>
+                </div>
+              </dl>
+
+              <div class="detail-actions">
+                <button
+                  type="button"
+                  class="btn-primary edit-entry-btn"
+                  (click)="startEditSelectedTodo()"
+                >
+                  Edit Todo
+                </button>
+
+                <button
+                  type="button"
+                  class="tool-btn toggle-completion-btn"
+                  [disabled]="togglingId() === todo.id"
+                  (click)="onToggleTodoCompletion(todo)"
+                >
+                  {{ todo.isCompleted ? 'Reopen' : 'Complete' }}
+                </button>
+
+                @if (confirmingDeleteId() === todo.id) {
+                  <button
+                    type="button"
+                    class="tool-btn btn-danger confirm-delete-btn"
+                    [disabled]="deletingId() === todo.id"
+                    (click)="confirmDelete(todo)"
+                  >
+                    Confirm Delete
+                  </button>
+                  <button
+                    type="button"
+                    class="tool-btn"
+                    (click)="cancelDelete()"
+                  >
+                    Cancel
+                  </button>
+                } @else {
+                  <button
+                    type="button"
+                    class="tool-btn delete-entry-btn"
+                    [disabled]="deletingId() === todo.id"
+                    (click)="requestDelete(todo.id)"
+                  >
+                    Delete
+                  </button>
+                }
+              </div>
+            </div>
+          } @else {
+            <div class="day-panel-header">
+              <div>
+                <p class="sidebar-kicker">Selected Date</p>
+                <h2 class="day-panel-title">{{ selectedDateHeading() }}</h2>
+              </div>
+
+              <button
+                type="button"
+                class="btn-primary create-for-date-btn"
+                (click)="startCreateForSelectedDate()"
+              >
+                + New Todo
+              </button>
+            </div>
+
+            @if (selectedDayTodos().length === 0) {
+              <div class="empty-day-box">
+                <p class="empty-day-title">No deadlines on this date</p>
+                <p class="empty-day-text">
+                  Use "+ New Todo" to schedule a task for {{ selectedDateKey() }}.
+                </p>
+              </div>
+            } @else {
+              <ul class="day-todo-list" aria-label="Todos due on selected date">
+                @for (todo of selectedDayTodos(); track todo.id) {
+                  <li class="day-todo-item">
+                    <button
+                      type="button"
+                      class="day-todo-btn"
+                      [attr.data-day-todo-id]="todo.id"
+                      (click)="onSelectTodo(todo)"
+                    >
+                      <span class="day-todo-top">
+                        <span
+                          class="day-todo-title"
+                          [class.day-todo-title-completed]="todo.isCompleted"
+                        >
+                          {{ todo.title }}
+                        </span>
+                        <span class="day-todo-time">{{ formatTime(todo.deadline) }}</span>
+                      </span>
+                      <span class="day-todo-bottom">
+                        <span class="pill" [attr.data-deadline-status]="deadlineStatus(todo)">
+                          {{ deadlineStatusLabel(deadlineStatus(todo)) }}
+                        </span>
+                        <span class="day-todo-hint">View &amp; edit</span>
+                      </span>
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+          }
+        }
+      }
+    </aside>
+  </div>
+</section>

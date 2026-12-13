@@ -181,6 +181,32 @@ describe('TodoFormComponent', () => {
         });
       }
     });
+
+    it('prefills deadline from defaultDeadline input in create mode and converts to UTC on submit', () => {
+      const emitted: TodoFormSubmitEvent[] = [];
+      component.save.subscribe((event) => emitted.push(event));
+
+      const selectedDate = new Date(2026, 11, 18, 9, 0, 0, 0);
+      fixture.componentRef.setInput('defaultDeadline', selectedDate);
+      fixture.detectChanges();
+
+      const deadlineEl = host.querySelector(
+        'input[formControlName="deadline"]'
+      ) as HTMLInputElement;
+      expect(deadlineEl.value).toBe('2026-12-18T09:00');
+
+      setInputValue('input[formControlName="title"]', 'Calendar scheduled task');
+      submitForm();
+
+      expect(emitted.length).toBe(1);
+      if (emitted[0].mode === 'create') {
+        expect(emitted[0].createRequest).toEqual({
+          title: 'Calendar scheduled task',
+          description: '',
+          deadline: selectedDate.toISOString(),
+        });
+      }
+    });
   });
 
   describe('edit mode prefill, clear, cancel, and submission', () => {
