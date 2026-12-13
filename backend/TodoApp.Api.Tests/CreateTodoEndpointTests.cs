@@ -35,7 +35,8 @@ public sealed class CreateTodoEndpointTests
         {
             Title = "  Prepare release checklist  ",
             Description = "  Verify migrations and API contracts  ",
-            Deadline = deadlineUtc
+            Deadline = deadlineUtc,
+            Priority = TodoPriority.High
         };
 
         using var response = await client.PostAsJsonAsync(TodoApiRoutes.Todos, request, JsonOptions);
@@ -50,6 +51,7 @@ public sealed class CreateTodoEndpointTests
         Assert.True(document.RootElement.TryGetProperty("isCompleted", out _));
         Assert.True(document.RootElement.TryGetProperty("createdAt", out var createdAtElement));
         Assert.True(document.RootElement.TryGetProperty("deadline", out var deadlineElement));
+        Assert.Equal("high", document.RootElement.GetProperty("priority").GetString());
         Assert.EndsWith("Z", createdAtElement.GetString(), StringComparison.Ordinal);
         Assert.EndsWith("Z", deadlineElement.GetString(), StringComparison.Ordinal);
 
@@ -60,6 +62,7 @@ public sealed class CreateTodoEndpointTests
         Assert.Equal("Prepare release checklist", created.Title);
         Assert.Equal("Verify migrations and API contracts", created.Description);
         Assert.False(created.IsCompleted);
+        Assert.Equal(TodoPriority.High, created.Priority);
         Assert.Equal(FixedNowUtc.UtcDateTime, created.CreatedAt);
         Assert.Equal(DateTimeKind.Utc, created.CreatedAt.Kind);
         Assert.Equal(deadlineUtc, created.Deadline);
@@ -75,6 +78,7 @@ public sealed class CreateTodoEndpointTests
         Assert.Equal("Prepare release checklist", persisted.Title);
         Assert.Equal("Verify migrations and API contracts", persisted.Description);
         Assert.False(persisted.IsCompleted);
+        Assert.Equal(TodoPriority.High, persisted.Priority);
         Assert.Equal(FixedNowUtc.UtcDateTime, TodoDeadlineConventions.NormalizeToUtc(persisted.CreatedAt));
         Assert.Equal(deadlineUtc, TodoDeadlineConventions.NormalizeToUtc(persisted.Deadline));
     }
@@ -100,6 +104,7 @@ public sealed class CreateTodoEndpointTests
         Assert.Equal("Buy groceries", created.Title);
         Assert.Equal(string.Empty, created.Description);
         Assert.False(created.IsCompleted);
+        Assert.Equal(TodoPriority.Medium, created.Priority);
         Assert.Equal(FixedNowUtc.UtcDateTime, created.CreatedAt);
         Assert.Null(created.Deadline);
         Assert.Equal(TodoApiRoutes.TodoById(created.Id), response.Headers.Location?.OriginalString);
@@ -114,7 +119,55 @@ public sealed class CreateTodoEndpointTests
         Assert.Equal("Buy groceries", persisted.Title);
         Assert.Equal(string.Empty, persisted.Description);
         Assert.False(persisted.IsCompleted);
+        Assert.Equal(TodoPriority.Medium, persisted.Priority);
         Assert.Null(persisted.Deadline);
+    }
+
+    [Theory]
+    [InlineData("""{"title":"Low task","priority":"low"}""", TodoPriority.Low)]
+    [InlineData("""{"title":"Medium task","priority":"medium"}""", TodoPriority.Medium)]
+    [InlineData("""{"title":"High task","priority":"high"}""", TodoPriority.High)]
+    [InlineData("""{"title":"Null priority task","priority":null}""", TodoPriority.Medium)]
+    public async Task PostTodo_WithExplicitOrNullPriority_PersistsExpectedPriority(
+        string payload,
+        TodoPriority expectedPriority)
+    {
+        var timeProvider = new FixedTimeProvider(FixedNowUtc);
+        using var factory = new CreateTodoApiFactory(timeProvider);
+        using var client = factory.CreateClient();
+
+        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        using var response = await client.PostAsync(TodoApiRoutes.Todos, content);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+        var created = await response.Content.ReadFromJsonAsync<TodoItemDto>(JsonOptions);
+        Assert.NotNull(created);
+        Assert.Equal(expectedPriority, created.Priority);
+
+        using var scope = factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<TodoDbContext>();
+        var persisted = await dbContext.Todos.AsNoTracking().SingleAsync(todo => todo.Id == created.Id);
+        Assert.Equal(expectedPriority, persisted.Priority);
+    }
+
+    [Theory]
+    [InlineData("""{"title":"Invalid priority","priority":"urgent"}""")]
+    [InlineData("""{"title":"Numeric priority","priority":2}""")]
+    public async Task PostTodo_WithInvalidPriority_ReturnsBadRequestAndDoesNotPersist(string payload)
+    {
+        var timeProvider = new FixedTimeProvider(FixedNowUtc);
+        using var factory = new CreateTodoApiFactory(timeProvider);
+        using var client = factory.CreateClient();
+
+        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        using var response = await client.PostAsync(TodoApiRoutes.Todos, content);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        using var scope = factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<TodoDbContext>();
+        Assert.Equal(0, await dbContext.Todos.CountAsync());
     }
 
     [Fact]

@@ -53,6 +53,7 @@ describe('CalendarShellComponent', () => {
         isCompleted: false,
         createdAt: localIso(2026, 11, 1, 9, 0),
         deadline: localIso(2026, 11, 16, 14, 30),
+        priority: 'medium',
       },
       {
         id: 2,
@@ -61,6 +62,7 @@ describe('CalendarShellComponent', () => {
         isCompleted: false,
         createdAt: localIso(2026, 11, 2, 9, 0),
         deadline: null,
+        priority: 'low',
       },
       {
         id: 3,
@@ -69,6 +71,7 @@ describe('CalendarShellComponent', () => {
         isCompleted: false,
         createdAt: localIso(2026, 11, 3, 9, 0),
         deadline: localIso(2027, 0, 12, 11, 0),
+        priority: 'high',
       },
       {
         id: 4,
@@ -77,6 +80,7 @@ describe('CalendarShellComponent', () => {
         isCompleted: true,
         createdAt: localIso(2026, 11, 4, 9, 0),
         deadline: localIso(2026, 11, 16, 9, 0),
+        priority: 'medium',
       },
     ]);
 

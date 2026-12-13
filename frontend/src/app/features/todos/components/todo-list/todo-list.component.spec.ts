@@ -46,6 +46,7 @@ describe('TodoListComponent', () => {
         isCompleted: false,
         createdAt: new Date(now - 5 * 86_400_000).toISOString(),
         deadline: pastIso,
+        priority: 'high',
       },
       {
         id: 2,
@@ -54,6 +55,7 @@ describe('TodoListComponent', () => {
         isCompleted: true,
         createdAt: new Date(now - 4 * 86_400_000).toISOString(),
         deadline: pastIso,
+        priority: 'medium',
       },
       {
         id: 3,
@@ -62,6 +64,7 @@ describe('TodoListComponent', () => {
         isCompleted: false,
         createdAt: new Date(now - 1 * 86_400_000).toISOString(),
         deadline: futureIso,
+        priority: 'low',
       },
     ];
 
@@ -74,12 +77,15 @@ describe('TodoListComponent', () => {
 
     expect(rows[0].classList.contains('todo-item--overdue')).toBeTrue();
     expect(rows[0].querySelector('.status-badge--overdue')?.textContent?.trim()).toBe('Overdue');
+    expect(rows[0].querySelector('.priority-badge--high')?.textContent?.trim()).toBe('High');
 
     expect(rows[1].classList.contains('todo-item--completed')).toBeTrue();
     expect(rows[1].classList.contains('todo-item--overdue')).toBeFalse();
     expect(rows[1].querySelector('.status-badge--completed')?.textContent?.trim()).toBe('Completed');
+    expect(rows[1].querySelector('.priority-badge--medium')?.textContent?.trim()).toBe('Medium');
 
     expect(rows[2].querySelector('.status-badge--upcoming')?.textContent?.trim()).toBe('Upcoming');
+    expect(rows[2].querySelector('.priority-badge--low')?.textContent?.trim()).toBe('Low');
   });
 
   it('emits toggleCompletion when Complete or Reopen is clicked', () => {
@@ -91,6 +97,7 @@ describe('TodoListComponent', () => {
         isCompleted: false,
         createdAt: '2026-12-01T00:00:00.000Z',
         deadline: null,
+        priority: 'medium',
       },
       {
         id: 11,
@@ -99,6 +106,7 @@ describe('TodoListComponent', () => {
         isCompleted: true,
         createdAt: '2026-12-01T00:00:00.000Z',
         deadline: null,
+        priority: 'low',
       },
     ];
 
@@ -127,6 +135,7 @@ describe('TodoListComponent', () => {
         isCompleted: false,
         createdAt: '2026-12-01T00:00:00.000Z',
         deadline: null,
+        priority: 'medium',
       },
     ];
 
@@ -167,6 +176,7 @@ describe('TodoListComponent', () => {
         isCompleted: false,
         createdAt: '2026-12-01T00:00:00.000Z',
         deadline: null,
+        priority: 'high',
       },
     ];
 

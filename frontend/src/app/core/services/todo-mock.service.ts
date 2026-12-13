@@ -9,6 +9,7 @@ import {
   TodoApiService,
   TodoItemDto,
   TodoListResponse,
+  TodoPriority,
   TodoQueryParameters,
   TodoSortField,
   TodoStatisticsDto,
@@ -62,6 +63,7 @@ export function createDefaultTodoSeed(nowUtc: Date = new Date()): TodoItemDto[] 
       isCompleted: false,
       createdAt: new Date(nowMs - 5 * DAY_IN_MS).toISOString(),
       deadline: new Date(nowMs + 3 * DAY_IN_MS).toISOString(),
+      priority: 'high',
     },
     {
       id: 2,
@@ -70,6 +72,7 @@ export function createDefaultTodoSeed(nowUtc: Date = new Date()): TodoItemDto[] 
       isCompleted: false,
       createdAt: new Date(nowMs - 4 * DAY_IN_MS).toISOString(),
       deadline: endOfTodayUtc.toISOString(),
+      priority: 'high',
     },
     {
       id: 3,
@@ -78,6 +81,7 @@ export function createDefaultTodoSeed(nowUtc: Date = new Date()): TodoItemDto[] 
       isCompleted: false,
       createdAt: new Date(nowMs - 3 * DAY_IN_MS).toISOString(),
       deadline: new Date(nowMs - 2 * DAY_IN_MS).toISOString(),
+      priority: 'medium',
     },
     {
       id: 4,
@@ -86,6 +90,7 @@ export function createDefaultTodoSeed(nowUtc: Date = new Date()): TodoItemDto[] 
       isCompleted: false,
       createdAt: new Date(nowMs - 2 * DAY_IN_MS).toISOString(),
       deadline: null,
+      priority: 'low',
     },
     {
       id: 5,
@@ -94,6 +99,7 @@ export function createDefaultTodoSeed(nowUtc: Date = new Date()): TodoItemDto[] 
       isCompleted: true,
       createdAt: new Date(nowMs - 6 * DAY_IN_MS).toISOString(),
       deadline: new Date(nowMs - 1 * DAY_IN_MS).toISOString(),
+      priority: 'medium',
     },
     {
       id: 6,
@@ -102,6 +108,7 @@ export function createDefaultTodoSeed(nowUtc: Date = new Date()): TodoItemDto[] 
       isCompleted: true,
       createdAt: new Date(nowMs - 1 * DAY_IN_MS).toISOString(),
       deadline: null,
+      priority: 'low',
     },
   ];
 }
@@ -202,6 +209,10 @@ export class TodoMockService implements TodoApiService {
           return false;
         }
 
+        if (normalized.priority !== 'all' && item.priority !== normalized.priority) {
+          return false;
+        }
+
         if (normalized.deadline !== 'all') {
           if (normalized.deadline === 'hasDeadline') {
             if (item.deadline === null) {
@@ -289,6 +300,7 @@ export class TodoMockService implements TodoApiService {
         isCompleted: false,
         createdAt: this.clock().toISOString(),
         deadline: normalizeToUtcIsoString(request.deadline),
+        priority: request.priority ?? 'medium',
       };
 
       this.itemsSignal.update((items) => [...items, created]);
@@ -326,6 +338,7 @@ export class TodoMockService implements TodoApiService {
         isCompleted: request.isCompleted,
         createdAt: existing.createdAt,
         deadline: normalizeToUtcIsoString(request.deadline),
+        priority: request.priority ?? existing.priority,
       };
 
       this.itemsSignal.update((items) =>
@@ -458,6 +471,12 @@ function hasErrors(errors: Record<string, string[]>): boolean {
   return Object.keys(errors).length > 0;
 }
 
+const PRIORITY_RANK: Record<TodoPriority, number> = {
+  low: 0,
+  medium: 1,
+  high: 2,
+};
+
 function compareTodos(
   a: TodoItemDto,
   b: TodoItemDto,
@@ -498,6 +517,9 @@ function compareTodos(
     }
     case 'isCompleted':
       primary = (Number(a.isCompleted) - Number(b.isCompleted)) * directionFactor;
+      break;
+    case 'priority':
+      primary = (PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]) * directionFactor;
       break;
   }
 

@@ -36,6 +36,7 @@ describe('CalendarGridComponent', () => {
       isCompleted: id === 4,
       createdAt: '2026-12-01T08:00:00.000Z',
       deadline: localDeadline(16, 8 + id),
+      priority: 'medium',
     }));
 
     fixture.componentRef.setInput('viewMode', 'month');
@@ -64,6 +65,7 @@ describe('CalendarGridComponent', () => {
       isCompleted: false,
       createdAt: '2026-12-01T08:00:00.000Z',
       deadline: localDeadline(16, 8 + id),
+      priority: 'medium',
     }));
 
     fixture.componentRef.setInput('viewMode', 'week');

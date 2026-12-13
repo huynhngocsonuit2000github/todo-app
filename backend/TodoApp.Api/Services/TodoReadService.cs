@@ -45,6 +45,14 @@ public sealed class TodoReadService : ITodoReadService
             _ => todosQuery
         };
 
+        todosQuery = query.Priority switch
+        {
+            TodoPriorityFilter.Low => todosQuery.Where(todo => todo.Priority == TodoPriority.Low),
+            TodoPriorityFilter.Medium => todosQuery.Where(todo => todo.Priority == TodoPriority.Medium),
+            TodoPriorityFilter.High => todosQuery.Where(todo => todo.Priority == TodoPriority.High),
+            _ => todosQuery
+        };
+
         if (query.Deadline == TodoDeadlineFilter.None)
         {
             todosQuery = todosQuery.Where(todo => todo.Deadline == null);
@@ -128,6 +136,16 @@ public sealed class TodoReadService : ITodoReadService
 
         return sortBy switch
         {
+            TodoSortField.Priority => ascending
+                ? todos
+                    .OrderBy(todo => todo.Priority)
+                    .ThenByDescending(todo => TodoDeadlineConventions.NormalizeToUtc(todo.CreatedAt))
+                    .ThenByDescending(todo => todo.Id)
+                : todos
+                    .OrderByDescending(todo => todo.Priority)
+                    .ThenByDescending(todo => TodoDeadlineConventions.NormalizeToUtc(todo.CreatedAt))
+                    .ThenByDescending(todo => todo.Id),
+
             TodoSortField.Deadline => ascending
                 ? todos
                     .OrderBy(todo => todo.Deadline.HasValue ? 0 : 1)
@@ -180,6 +198,7 @@ public sealed class TodoReadService : ITodoReadService
             Description: todo.Description,
             IsCompleted: todo.IsCompleted,
             CreatedAt: TodoDeadlineConventions.NormalizeToUtc(todo.CreatedAt),
-            Deadline: TodoDeadlineConventions.NormalizeToUtc(todo.Deadline));
+            Deadline: TodoDeadlineConventions.NormalizeToUtc(todo.Deadline),
+            Priority: todo.Priority);
     }
 }

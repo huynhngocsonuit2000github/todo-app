@@ -262,4 +262,39 @@ describe('TodosShellComponent', () => {
 
     expect(completedStat()).toBe('3');
   });
+
+  it('creates todos with selected priority, filters by priority, and sorts by priority', () => {
+    setInput('input[formControlName="title"]', 'Urgent security audit');
+    const prioritySelect = host.querySelector(
+      'select[formControlName="priority"]'
+    ) as HTMLSelectElement;
+    prioritySelect.value = 'high';
+    prioritySelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    submitForm();
+
+    const priorityFilter = host.querySelector('#todo-priority-filter') as HTMLSelectElement;
+    priorityFilter.value = 'high';
+    priorityFilter.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const highBadges = Array.from(host.querySelectorAll('.priority-badge')).map((el) =>
+      el.textContent?.trim()
+    );
+    expect(highBadges.length).toBe(3);
+    expect(highBadges.every((label) => label === 'High')).toBeTrue();
+
+    const resetBtn = host.querySelector('.reset-btn') as HTMLButtonElement;
+    resetBtn.click();
+    fixture.detectChanges();
+    expect(host.querySelectorAll('.todo-item').length).toBe(7);
+
+    const sortBySelect = host.querySelector('#todo-sort-by') as HTMLSelectElement;
+    sortBySelect.value = 'priority';
+    sortBySelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const firstBadge = host.querySelector('.todo-item .priority-badge')?.textContent?.trim();
+    expect(firstBadge).toBe('High');
+  });
 });

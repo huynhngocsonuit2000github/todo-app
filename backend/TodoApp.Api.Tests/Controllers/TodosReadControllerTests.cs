@@ -137,6 +137,7 @@ public sealed class TodosReadControllerTests : IDisposable
         Assert.True(firstJson.TryGetProperty("title", out _));
         Assert.True(firstJson.TryGetProperty("description", out _));
         Assert.True(firstJson.TryGetProperty("isCompleted", out _));
+        Assert.Equal("medium", firstJson.GetProperty("priority").GetString());
         Assert.EndsWith("Z", firstJson.GetProperty("createdAt").GetString(), StringComparison.Ordinal);
         Assert.Equal(JsonValueKind.Null, firstJson.GetProperty("deadline").ValueKind);
 
@@ -813,6 +814,139 @@ public sealed class TodosReadControllerTests : IDisposable
 
         Assert.NotNull(readService);
         Assert.IsType<TodoReadService>(readService);
+    }
+
+    [Theory]
+    [InlineData("low", new[] { "Low task" })]
+    [InlineData("medium", new[] { "Medium task" })]
+    [InlineData("high", new[] { "High task" })]
+    [InlineData("all", new[] { "High task", "Medium task", "Low task" })]
+    public async Task GetAll_WithPriorityFilter_ReturnsMatchingTodos(string priority, string[] expectedTitles)
+    {
+        using var factory = CreateFactory($"priority-filter-{priority}.db");
+        var baseTime = new DateTime(2026, 12, 13, 10, 0, 0, DateTimeKind.Utc);
+
+        await SeedTodosAsync(
+            factory,
+            new Todo
+            {
+                Title = "Low task",
+                Description = string.Empty,
+                IsCompleted = false,
+                CreatedAt = baseTime,
+                Priority = TodoPriority.Low
+            },
+            new Todo
+            {
+                Title = "Medium task",
+                Description = string.Empty,
+                IsCompleted = false,
+                CreatedAt = baseTime.AddMinutes(1),
+                Priority = TodoPriority.Medium
+            },
+            new Todo
+            {
+                Title = "High task",
+                Description = string.Empty,
+                IsCompleted = true,
+                CreatedAt = baseTime.AddMinutes(2),
+                Priority = TodoPriority.High
+            });
+
+        using var client = factory.CreateClient();
+        using var response = await client.GetAsync($"{TodoApiRoutes.Todos}?priority={priority}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var payload = await response.Content.ReadFromJsonAsync<TodoListResponse>(TodoJsonOptions.CreateDefault());
+        Assert.NotNull(payload);
+        Assert.Equal(expectedTitles.Length, payload.TotalCount);
+        Assert.Equal(expectedTitles, payload.Items.Select(item => item.Title).ToArray());
+    }
+
+    [Fact]
+    public async Task GetAll_WithPrioritySearchStatusAndSortingCombined_ReturnsExpectedOrderAndMatches()
+    {
+        using var factory = CreateFactory("combined-priority-sort.db");
+        var baseTime = new DateTime(2026, 12, 13, 10, 0, 0, DateTimeKind.Utc);
+
+        await SeedTodosAsync(
+            factory,
+            new Todo
+            {
+                Title = "Audit API low",
+                Description = string.Empty,
+                IsCompleted = false,
+                CreatedAt = baseTime,
+                Priority = TodoPriority.Low
+            },
+            new Todo
+            {
+                Title = "Audit API high",
+                Description = string.Empty,
+                IsCompleted = false,
+                CreatedAt = baseTime.AddMinutes(1),
+                Priority = TodoPriority.High
+            },
+            new Todo
+            {
+                Title = "Audit API medium",
+                Description = string.Empty,
+                IsCompleted = false,
+                CreatedAt = baseTime.AddMinutes(2),
+                Priority = TodoPriority.Medium
+            },
+            new Todo
+            {
+                Title = "Audit API completed high",
+                Description = string.Empty,
+                IsCompleted = true,
+                CreatedAt = baseTime.AddMinutes(3),
+                Priority = TodoPriority.High
+            });
+
+        using var client = factory.CreateClient();
+
+        using var sortedDescResponse = await client.GetAsync(
+            $"{TodoApiRoutes.Todos}?search=audit&status=active&sortBy=priority&sortDirection=desc");
+        Assert.Equal(HttpStatusCode.OK, sortedDescResponse.StatusCode);
+
+        var sortedDesc = await sortedDescResponse.Content.ReadFromJsonAsync<TodoListResponse>(TodoJsonOptions.CreateDefault());
+        Assert.NotNull(sortedDesc);
+        Assert.Equal(
+            new[] { "Audit API high", "Audit API medium", "Audit API low" },
+            sortedDesc.Items.Select(item => item.Title).ToArray());
+
+        using var sortedAscResponse = await client.GetAsync(
+            $"{TodoApiRoutes.Todos}?search=audit&status=active&sortBy=priority&sortDirection=asc");
+        Assert.Equal(HttpStatusCode.OK, sortedAscResponse.StatusCode);
+
+        var sortedAsc = await sortedAscResponse.Content.ReadFromJsonAsync<TodoListResponse>(TodoJsonOptions.CreateDefault());
+        Assert.NotNull(sortedAsc);
+        Assert.Equal(
+            new[] { "Audit API low", "Audit API medium", "Audit API high" },
+            sortedAsc.Items.Select(item => item.Title).ToArray());
+
+        using var filteredResponse = await client.GetAsync(
+            $"{TodoApiRoutes.Todos}?search=audit&status=active&priority=high");
+        Assert.Equal(HttpStatusCode.OK, filteredResponse.StatusCode);
+
+        var filtered = await filteredResponse.Content.ReadFromJsonAsync<TodoListResponse>(TodoJsonOptions.CreateDefault());
+        Assert.NotNull(filtered);
+        var match = Assert.Single(filtered.Items);
+        Assert.Equal("Audit API high", match.Title);
+        Assert.Equal(TodoPriority.High, match.Priority);
+    }
+
+    [Fact]
+    public async Task GetAll_WithInvalidPriorityQuery_ReturnsBadRequest()
+    {
+        using var factory = CreateFactory("invalid-priority-query.db");
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync($"{TodoApiRoutes.Todos}?priority=urgent");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     private SqliteWebApplicationFactory CreateFactory(string databaseFileName, TimeProvider? timeProvider = null)

@@ -346,6 +346,89 @@ public sealed class UpdateTodoControllerTests : IDisposable
         Assert.Equal(ApiErrorCodes.UnsupportedMediaType, error.ErrorCode);
     }
 
+    [Fact]
+    public async Task PutTodo_UpdatesPriorityWhenProvided_AndPreservesWhenOmitted()
+    {
+        var seededId = await SeedTodoAsync(new Todo
+        {
+            Title = "Prioritized task",
+            Description = "Initial details",
+            IsCompleted = false,
+            CreatedAt = new DateTime(2026, 12, 3, 10, 0, 0, DateTimeKind.Utc),
+            Priority = TodoPriority.Low
+        });
+
+        using var client = _factory.CreateClient();
+
+        var updateToHigh = new UpdateTodoRequest
+        {
+            Title = "Prioritized task",
+            Description = "Escalated",
+            IsCompleted = false,
+            Deadline = null,
+            Priority = TodoPriority.High
+        };
+
+        using var highResponse = await client.PutAsJsonAsync(TodoApiRoutes.TodoById(seededId), updateToHigh, _jsonOptions);
+        Assert.Equal(HttpStatusCode.OK, highResponse.StatusCode);
+
+        var highDto = await highResponse.Content.ReadFromJsonAsync<TodoItemDto>(_jsonOptions);
+        Assert.NotNull(highDto);
+        Assert.Equal(TodoPriority.High, highDto.Priority);
+
+        const string omitPriorityPayload = """
+            {
+              "title": "Prioritized task edited",
+              "description": "Priority omitted",
+              "isCompleted": false,
+              "deadline": null
+            }
+            """;
+
+        using var content = new StringContent(omitPriorityPayload, Encoding.UTF8, "application/json");
+        using var preserveResponse = await client.PutAsync(TodoApiRoutes.TodoById(seededId), content);
+        Assert.Equal(HttpStatusCode.OK, preserveResponse.StatusCode);
+
+        var preserveDto = await preserveResponse.Content.ReadFromJsonAsync<TodoItemDto>(_jsonOptions);
+        Assert.NotNull(preserveDto);
+        Assert.Equal(TodoPriority.High, preserveDto.Priority);
+
+        var persisted = await GetTodoByIdAsync(seededId);
+        Assert.NotNull(persisted);
+        Assert.Equal(TodoPriority.High, persisted.Priority);
+    }
+
+    [Theory]
+    [InlineData("""{"title":"Valid","isCompleted":false,"priority":"urgent"}""")]
+    [InlineData("""{"title":"Valid","isCompleted":false,"priority":2}""")]
+    public async Task PutTodo_InvalidPriority_Returns400ValidationError(string payload)
+    {
+        var seededId = await SeedTodoAsync(new Todo
+        {
+            Title = "Original task",
+            Description = string.Empty,
+            IsCompleted = false,
+            CreatedAt = new DateTime(2026, 12, 3, 10, 0, 0, DateTimeKind.Utc),
+            Priority = TodoPriority.Medium
+        });
+
+        using var client = _factory.CreateClient();
+        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        using var response = await client.PutAsync(TodoApiRoutes.TodoById(seededId), content);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+
+        var error = await response.Content.ReadFromJsonAsync<ApiValidationErrorResponse>(_jsonOptions);
+        Assert.NotNull(error);
+        Assert.Equal(ApiErrorCodes.ValidationError, error.ErrorCode);
+        Assert.True(error.Errors.ContainsKey("priority"));
+
+        var persisted = await GetTodoByIdAsync(seededId);
+        Assert.NotNull(persisted);
+        Assert.Equal(TodoPriority.Medium, persisted.Priority);
+    }
+
     private async Task<int> SeedTodoAsync(Todo todo)
     {
         using var scope = _factory.Services.CreateScope();

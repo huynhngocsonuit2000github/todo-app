@@ -27,6 +27,7 @@ describe('calendar-date.utils', () => {
       isCompleted,
       createdAt: '2026-12-01T08:00:00.000Z',
       deadline,
+      priority: 'medium',
     };
   }
 
