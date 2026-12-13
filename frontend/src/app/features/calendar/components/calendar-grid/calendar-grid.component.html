@@ -1,0 +1,94 @@
+<div
+  class="calendar-grid-wrapper"
+  [class.calendar-grid-loading]="loading()"
+  [attr.data-view-mode]="viewMode()"
+  [attr.aria-busy]="loading()"
+>
+  <div class="weekday-header-row" role="row">
+    @for (label of weekdayHeaders(); track label) {
+      <div class="weekday-header-cell" role="columnheader">{{ label }}</div>
+    }
+  </div>
+
+  <div
+    class="calendar-cells"
+    [class.calendar-cells-week]="viewMode() === 'week'"
+    [class.calendar-cells-month]="viewMode() === 'month'"
+    role="grid"
+    [attr.aria-label]="viewMode() === 'week' ? 'Weekly deadline calendar' : 'Monthly deadline calendar'"
+  >
+    @for (day of days(); track day.dateKey) {
+      <div
+        class="day-cell"
+        [class.day-cell-outside]="!day.isCurrentMonth"
+        [class.day-cell-today]="day.isToday"
+        [class.day-cell-selected]="day.dateKey === selectedDateKey()"
+        [class.day-cell-weekend]="day.isWeekend"
+        [attr.data-date-key]="day.dateKey"
+        role="gridcell"
+        (click)="onDayClick(day)"
+      >
+        <div class="day-cell-header">
+          <button
+            type="button"
+            class="day-number-btn"
+            [attr.aria-current]="day.isToday ? 'date' : null"
+            [attr.aria-pressed]="day.dateKey === selectedDateKey()"
+            [attr.aria-label]="'Select ' + day.dateKey"
+            (click)="onDayButtonClick($event, day)"
+          >
+            @if (viewMode() === 'week') {
+              <span class="week-day-label">{{ weekdayShort(day.date) }}</span>
+              <span class="week-date-label">{{ monthShort(day.date) }} {{ day.dayOfMonth }}</span>
+            } @else {
+              <span class="month-day-number">{{ day.dayOfMonth }}</span>
+            }
+          </button>
+
+          <button
+            type="button"
+            class="day-add-btn"
+            [attr.aria-label]="'Create todo on ' + day.dateKey"
+            title="Create todo for this date"
+            (click)="onCreateClick($event, day)"
+          >
+            +
+          </button>
+        </div>
+
+        <div class="day-entries">
+          @for (todo of visibleTodosForDay(day.dateKey); track todo.id) {
+            <button
+              type="button"
+              class="calendar-entry"
+              [class.calendar-entry-completed]="todo.isCompleted"
+              [class.calendar-entry-selected]="todo.id === selectedTodoId()"
+              [attr.data-todo-id]="todo.id"
+              [attr.data-deadline-status]="deadlineStatus(todo)"
+              (click)="onTodoClick($event, todo)"
+            >
+              @if (localTime(todo)) {
+                <span class="entry-time">{{ localTime(todo) }}</span>
+              }
+              <span class="entry-title">{{ todo.title }}</span>
+            </button>
+          }
+
+          @if (overflowCount(day.dateKey) > 0) {
+            <button
+              type="button"
+              class="entry-overflow-btn"
+              (click)="onDayButtonClick($event, day)"
+            >
+              +{{ overflowCount(day.dateKey) }} more
+            </button>
+          }
+
+          @if (viewMode() === 'week' && todosForDay(day.dateKey).length === 0) {
+            <p class="week-empty-hint">No deadlines</p>
+          }
+        </div>
+      </div>
+    }
+  </div>
+</div>
