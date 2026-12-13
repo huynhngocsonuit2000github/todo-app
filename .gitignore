@@ -1,0 +1,24 @@
+# .NET build artifacts
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.cache
+TestResults/
+
+# SQLite local database files
+*.db
+*.db-shm
+*.db-wal
+
+# Node / Angular artifacts
+node_modules/
+dist/
+.angular/
+
+# IDE and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
