@@ -44,6 +44,11 @@ public sealed class ContractSpecificationAlignmentTests
         var requiredTokens = new[]
         {
             "openapi: 3.0.3",
+            "/api/auth/register:",
+            "/api/auth/login:",
+            "/api/auth/refresh:",
+            "/api/auth/logout:",
+            "/api/auth/me:",
             "/health:",
             "/api/health:",
             "/api/todos:",
@@ -54,6 +59,10 @@ public sealed class ContractSpecificationAlignmentTests
             "/api/todos/{todoId}/subtasks:",
             "/api/todos/{todoId}/subtasks/{subtaskId}:",
             "/api/todos/{todoId}/subtasks/{subtaskId}/completion:",
+            "RegisterRequest:",
+            "LoginRequest:",
+            "AuthUserDto:",
+            "AuthSessionResponse:",
             "HealthStatusResponse:",
             "TodoItemDto:",
             "CreateTodoRequest:",
@@ -80,6 +89,9 @@ public sealed class ContractSpecificationAlignmentTests
             ApiErrorCodes.ValidationError,
             ApiErrorCodes.InvalidRequest,
             ApiErrorCodes.TodoNotFound,
+            ApiErrorCodes.Unauthorized,
+            ApiErrorCodes.Forbidden,
+            ApiErrorCodes.RateLimitExceeded,
             ApiErrorCodes.UnsupportedMediaType,
             ApiErrorCodes.InternalServerError,
             ApiErrorTypes.ValidationFailed,
@@ -91,7 +103,8 @@ public sealed class ContractSpecificationAlignmentTests
             Assert.Contains(token, openApi);
         }
 
-        Assert.DoesNotContain("securitySchemes:", openApi);
+        Assert.Contains("securitySchemes:", openApi);
+        Assert.Contains("bearerAuth:", openApi);
     }
 
     [Fact]
@@ -104,6 +117,11 @@ public sealed class ContractSpecificationAlignmentTests
         {
             TodoApiRoutes.HealthPlain,
             TodoApiRoutes.Health,
+            TodoApiRoutes.AuthRegister,
+            TodoApiRoutes.AuthLogin,
+            TodoApiRoutes.AuthRefresh,
+            TodoApiRoutes.AuthLogout,
+            TodoApiRoutes.AuthMe,
             TodoApiRoutes.Todos,
             TodoApiRoutes.Statistics,
             $"titleMaxLength: {TodoContractConstants.TitleMaxLength}",
@@ -112,8 +130,15 @@ public sealed class ContractSpecificationAlignmentTests
             ApiErrorCodes.ValidationError,
             ApiErrorCodes.InvalidRequest,
             ApiErrorCodes.TodoNotFound,
+            ApiErrorCodes.Unauthorized,
+            ApiErrorCodes.Forbidden,
+            ApiErrorCodes.RateLimitExceeded,
             ApiErrorCodes.UnsupportedMediaType,
             ApiErrorCodes.InternalServerError,
+            "export interface RegisterRequest",
+            "export interface LoginRequest",
+            "export interface AuthUserDto",
+            "export interface AuthSessionResponse",
             "export interface TodoItemDto",
             "export type TodoPriority =",
             "export type TodoPriorityFilter =",

@@ -36,7 +36,7 @@ public sealed class TodoStatusEndpointsTests
             Priority = TodoPriority.High
         });
 
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         // Todo -> InProgress
         using (var response = await SendPatchJsonAsync(client, TodoApiRoutes.TodoStatus(seeded.Id), """{"status":"inProgress"}"""))
@@ -82,7 +82,7 @@ public sealed class TodoStatusEndpointsTests
             Priority = TodoPriority.Medium
         });
 
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         using (var completeResponse = await SendPatchJsonAsync(client, TodoApiRoutes.TodoCompletion(seeded.Id), """{"isCompleted":true}"""))
         {
@@ -115,7 +115,7 @@ public sealed class TodoStatusEndpointsTests
             CreatedAt = new DateTime(2026, 12, 13, 10, 0, 0, DateTimeKind.Utc)
         });
 
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         using var patchResponse = await SendPatchJsonAsync(client, TodoApiRoutes.TodoStatus(seeded.Id), """{"status":"done"}""");
         Assert.Equal(HttpStatusCode.OK, patchResponse.StatusCode);
@@ -141,7 +141,7 @@ public sealed class TodoStatusEndpointsTests
             CreatedAt = new DateTime(2026, 12, 13, 10, 0, 0, DateTimeKind.Utc)
         });
 
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         using var invalidResponse = await SendPatchJsonAsync(client, TodoApiRoutes.TodoStatus(seeded.Id), """{"status":"archived"}""");
         Assert.Equal(HttpStatusCode.BadRequest, invalidResponse.StatusCode);
@@ -154,7 +154,7 @@ public sealed class TodoStatusEndpointsTests
     public async Task PatchStatus_WithNonPositiveId_ReturnsBadRequest()
     {
         using var factory = new TodoStatusApiFactory();
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         using var response = await SendPatchJsonAsync(client, TodoApiRoutes.TodoStatus(0), """{"status":"done"}""");
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -164,7 +164,7 @@ public sealed class TodoStatusEndpointsTests
     public async Task PatchStatus_WithUnsupportedMediaType_Returns415()
     {
         using var factory = new TodoStatusApiFactory();
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         using var request = new HttpRequestMessage(HttpMethod.Patch, TodoApiRoutes.TodoStatus(1))
         {
@@ -179,7 +179,7 @@ public sealed class TodoStatusEndpointsTests
     public async Task PatchStatus_WhenTodoDoesNotExist_Returns404()
     {
         using var factory = new TodoStatusApiFactory();
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         using var response = await SendPatchJsonAsync(client, TodoApiRoutes.TodoStatus(9999), """{"status":"done"}""");
 

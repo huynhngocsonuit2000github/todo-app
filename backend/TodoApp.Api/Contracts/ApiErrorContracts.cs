@@ -14,6 +14,9 @@ public static class ApiErrorCodes
     public const string CategoryNotFound = "CATEGORY_NOT_FOUND";
     public const string TagNotFound = "TAG_NOT_FOUND";
     public const string Conflict = "CONFLICT";
+    public const string Unauthorized = "UNAUTHORIZED";
+    public const string Forbidden = "FORBIDDEN";
+    public const string RateLimitExceeded = "RATE_LIMIT_EXCEEDED";
     public const string UnsupportedMediaType = "UNSUPPORTED_MEDIA_TYPE";
     public const string InternalServerError = "INTERNAL_SERVER_ERROR";
 }
@@ -27,6 +30,9 @@ public static class ApiErrorTypes
     public const string InvalidRequest = "https://todo-app.contracts/errors/invalid-request";
     public const string NotFound = "https://todo-app.contracts/errors/not-found";
     public const string Conflict = "https://todo-app.contracts/errors/conflict";
+    public const string Unauthorized = "https://todo-app.contracts/errors/unauthorized";
+    public const string Forbidden = "https://todo-app.contracts/errors/forbidden";
+    public const string RateLimitExceeded = "https://todo-app.contracts/errors/rate-limit-exceeded";
     public const string UnsupportedMediaType = "https://todo-app.contracts/errors/unsupported-media-type";
     public const string InternalServerError = "https://todo-app.contracts/errors/internal-server-error";
 }
@@ -95,6 +101,42 @@ public record ApiErrorResponse
             Detail = detail,
             Instance = instance,
             ErrorCode = ApiErrorCodes.Conflict,
+            TraceId = traceId
+        };
+
+    public static ApiErrorResponse Unauthorized(string detail, string? instance = null, string? traceId = null) =>
+        new()
+        {
+            Type = ApiErrorTypes.Unauthorized,
+            Title = "Authentication required.",
+            Status = StatusCodes.Status401Unauthorized,
+            Detail = detail,
+            Instance = instance,
+            ErrorCode = ApiErrorCodes.Unauthorized,
+            TraceId = traceId
+        };
+
+    public static ApiErrorResponse Forbidden(string detail, string? instance = null, string? traceId = null) =>
+        new()
+        {
+            Type = ApiErrorTypes.Forbidden,
+            Title = "Access forbidden.",
+            Status = StatusCodes.Status403Forbidden,
+            Detail = detail,
+            Instance = instance,
+            ErrorCode = ApiErrorCodes.Forbidden,
+            TraceId = traceId
+        };
+
+    public static ApiErrorResponse RateLimitExceeded(string detail, string? instance = null, string? traceId = null) =>
+        new()
+        {
+            Type = ApiErrorTypes.RateLimitExceeded,
+            Title = "Too many requests.",
+            Status = StatusCodes.Status429TooManyRequests,
+            Detail = detail,
+            Instance = instance,
+            ErrorCode = ApiErrorCodes.RateLimitExceeded,
             TraceId = traceId
         };
 

@@ -1,0 +1,62 @@
+<section class="auth-page" aria-labelledby="login-heading">
+  <div class="auth-card surface-card">
+    <header class="auth-header">
+      <h1 id="login-heading" class="auth-title">Sign in</h1>
+      <p class="auth-subtitle">Access your TodoApp workspace</p>
+    </header>
+
+    @if (errorMessage()) {
+      <div class="auth-error-banner" role="alert">
+        {{ errorMessage() }}
+      </div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate class="auth-form">
+      <div class="field-group">
+        <label for="login-email" class="field-label">Email</label>
+        <input
+          id="login-email"
+          type="email"
+          class="field-input"
+          formControlName="email"
+          autocomplete="email"
+          placeholder="you@example.com"
+          [attr.aria-invalid]="form.controls.email.invalid && form.controls.email.touched"
+        />
+        @if (form.controls.email.touched && form.controls.email.invalid) {
+          <p class="field-error">Enter a valid email address.</p>
+        }
+      </div>
+
+      <div class="field-group">
+        <label for="login-password" class="field-label">Password</label>
+        <input
+          id="login-password"
+          type="password"
+          class="field-input"
+          formControlName="password"
+          autocomplete="current-password"
+          placeholder="Enter your password"
+          [attr.aria-invalid]="form.controls.password.invalid && form.controls.password.touched"
+        />
+        @if (form.controls.password.touched && form.controls.password.invalid) {
+          <p class="field-error">Password is required.</p>
+        }
+      </div>
+
+      <label class="remember-row">
+        <input type="checkbox" formControlName="rememberMe" />
+        <span>Remember me on this device</span>
+      </label>
+
+      <button type="submit" class="submit-button" [disabled]="submitting()">
+        {{ submitting() ? 'Signing in...' : 'Sign in' }}
+      </button>
+    </form>
+
+    <footer class="auth-footer">
+      <span>Need an account?</span>
+      <a routerLink="/register" class="auth-link">Create an account</a>
+    </footer>
+  </div>
+</section>

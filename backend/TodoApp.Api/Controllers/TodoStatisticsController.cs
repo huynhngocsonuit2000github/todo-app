@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TodoApp.Api.Contracts;
 using TodoApp.Api.Services;
@@ -7,6 +8,7 @@ namespace TodoApp.Api.Controllers;
 /// <summary>
 /// Exposes the REST endpoint for aggregate todo statistics.
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/todos/statistics")]
 public sealed class TodoStatisticsController : ControllerBase

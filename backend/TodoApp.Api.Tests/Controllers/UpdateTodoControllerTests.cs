@@ -57,7 +57,7 @@ public sealed class UpdateTodoControllerTests : IDisposable
             Deadline = originalDeadline
         });
 
-        using var client = _factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
         const string payload = """
             {
               "title": "  Updated title  ",
@@ -104,7 +104,7 @@ public sealed class UpdateTodoControllerTests : IDisposable
             Deadline = new DateTime(2026, 12, 5, 9, 0, 0, DateTimeKind.Utc)
         });
 
-        using var client = _factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
         var request = new UpdateTodoRequest
         {
             Title = "Revised completed task",
@@ -135,7 +135,7 @@ public sealed class UpdateTodoControllerTests : IDisposable
     [Fact]
     public async Task PutTodo_NonExistentId_Returns404ProblemDetails()
     {
-        using var client = _factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
         var request = new UpdateTodoRequest
         {
             Title = "Updated title",
@@ -163,7 +163,7 @@ public sealed class UpdateTodoControllerTests : IDisposable
     [InlineData("abc")]
     public async Task PutTodo_InvalidRouteId_Returns400ValidationError(string rawId)
     {
-        using var client = _factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
         var request = new UpdateTodoRequest
         {
             Title = "Valid title",
@@ -197,7 +197,7 @@ public sealed class UpdateTodoControllerTests : IDisposable
             Deadline = null
         });
 
-        using var client = _factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
         var request = new UpdateTodoRequest
         {
             Title = "   ",
@@ -233,7 +233,7 @@ public sealed class UpdateTodoControllerTests : IDisposable
             CreatedAt = new DateTime(2026, 12, 2, 10, 0, 0, DateTimeKind.Utc)
         });
 
-        using var client = _factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
         var request = new UpdateTodoRequest
         {
             Title = new string('t', TodoContractConstants.TitleMaxLength + 1),
@@ -263,7 +263,7 @@ public sealed class UpdateTodoControllerTests : IDisposable
             CreatedAt = new DateTime(2026, 12, 2, 10, 0, 0, DateTimeKind.Utc)
         });
 
-        using var client = _factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
         const string payload = """
             {
               "title": "Updated title",
@@ -293,7 +293,7 @@ public sealed class UpdateTodoControllerTests : IDisposable
             CreatedAt = new DateTime(2026, 12, 2, 10, 0, 0, DateTimeKind.Utc)
         });
 
-        using var client = _factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
         const string payload = """
             {
               "title": "Updated title",
@@ -317,7 +317,7 @@ public sealed class UpdateTodoControllerTests : IDisposable
     [Fact]
     public async Task PutTodo_MalformedJson_Returns400ValidationError()
     {
-        using var client = _factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
         using var content = new StringContent("{not-valid-json", Encoding.UTF8, "application/json");
         using var response = await client.PutAsync(TodoApiRoutes.TodoById(1), content);
 
@@ -333,7 +333,7 @@ public sealed class UpdateTodoControllerTests : IDisposable
     [Fact]
     public async Task PutTodo_NonJsonContentType_Returns415UnsupportedMediaType()
     {
-        using var client = _factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
         using var content = new StringContent("plain text", Encoding.UTF8, "text/plain");
         using var response = await client.PutAsync(TodoApiRoutes.TodoById(1), content);
 
@@ -358,7 +358,7 @@ public sealed class UpdateTodoControllerTests : IDisposable
             Priority = TodoPriority.Low
         });
 
-        using var client = _factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
 
         var updateToHigh = new UpdateTodoRequest
         {
@@ -412,7 +412,7 @@ public sealed class UpdateTodoControllerTests : IDisposable
             Priority = TodoPriority.Medium
         });
 
-        using var client = _factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
         using var content = new StringContent(payload, Encoding.UTF8, "application/json");
         using var response = await client.PutAsync(TodoApiRoutes.TodoById(seededId), content);
 

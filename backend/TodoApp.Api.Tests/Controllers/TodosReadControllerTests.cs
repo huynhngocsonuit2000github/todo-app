@@ -53,7 +53,7 @@ public sealed class TodosReadControllerTests : IDisposable
     public async Task GetAll_WhenDatabaseIsEmpty_ReturnsOkWithEmptyItemsAndZeroTotalCount()
     {
         using var factory = CreateFactory("empty-list.db");
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         using var response = await client.GetAsync(TodoApiRoutes.Todos);
 
@@ -75,7 +75,7 @@ public sealed class TodosReadControllerTests : IDisposable
     public async Task GetById_WhenDatabaseIsEmpty_ReturnsNotFound()
     {
         using var factory = CreateFactory("empty-detail.db");
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         using var response = await client.GetAsync(TodoApiRoutes.TodoById(1));
 
@@ -121,7 +121,7 @@ public sealed class TodosReadControllerTests : IDisposable
                 Deadline = null
             });
 
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
         using var response = await client.GetAsync(TodoApiRoutes.Todos);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -188,7 +188,7 @@ public sealed class TodosReadControllerTests : IDisposable
                 Deadline = deadline
             });
 
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
         using var response = await client.GetAsync(TodoApiRoutes.TodoById(seededIds[0]));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -232,7 +232,7 @@ public sealed class TodosReadControllerTests : IDisposable
                 Deadline = null
             });
 
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
         using var response = await client.GetAsync(TodoApiRoutes.TodoById(missingId));
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
@@ -242,7 +242,7 @@ public sealed class TodosReadControllerTests : IDisposable
     public async Task GetById_WhenIdIsNonNumeric_ReturnsNotFound()
     {
         using var factory = CreateFactory("non-numeric-id.db");
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         using var response = await client.GetAsync($"{TodoApiRoutes.Todos}/not-an-int");
 
@@ -276,7 +276,7 @@ public sealed class TodosReadControllerTests : IDisposable
         SqliteConnection.ClearAllPools();
 
         using var restartedHost = new SqliteWebApplicationFactory(connectionString);
-        using var client = restartedHost.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(restartedHost);
 
         using var listResponse = await client.GetAsync(TodoApiRoutes.Todos);
         Assert.Equal(HttpStatusCode.OK, listResponse.StatusCode);
@@ -332,7 +332,7 @@ public sealed class TodosReadControllerTests : IDisposable
                 Deadline = null
             });
 
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
         using var response = await client.GetAsync($"{TodoApiRoutes.Todos}?search=grocer");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -373,7 +373,7 @@ public sealed class TodosReadControllerTests : IDisposable
                 Deadline = null
             });
 
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
         using var response = await client.GetAsync($"{TodoApiRoutes.Todos}?status={status}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -417,7 +417,7 @@ public sealed class TodosReadControllerTests : IDisposable
                 Deadline = null
             });
 
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
         using var response = await client.GetAsync($"{TodoApiRoutes.Todos}?search=deploy&status=active");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -455,7 +455,7 @@ public sealed class TodosReadControllerTests : IDisposable
                 Deadline = null
             });
 
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
         using var response = await client.GetAsync($"{TodoApiRoutes.Todos}?deadline=hasDeadline");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -527,7 +527,7 @@ public sealed class TodosReadControllerTests : IDisposable
                 Deadline = null
             });
 
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
         var fromParam = Uri.EscapeDataString("2026-12-14T00:00:00.000Z");
         var toParam = Uri.EscapeDataString("2026-12-20T23:59:59.999Z");
         using var response = await client.GetAsync(
@@ -586,7 +586,7 @@ public sealed class TodosReadControllerTests : IDisposable
                 Deadline = new DateTime(2026, 12, 15, 5, 0, 0, DateTimeKind.Utc)
             });
 
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
         var fromParam = Uri.EscapeDataString("2026-12-14T00:00:00-05:00");
         var toParam = Uri.EscapeDataString("2026-12-14T23:59:59-05:00");
         using var response = await client.GetAsync(
@@ -613,7 +613,7 @@ public sealed class TodosReadControllerTests : IDisposable
     public async Task GetAll_WithInvalidDeadlineRangeOrNaiveTimestamp_ReturnsBadRequest(string queryString)
     {
         using var factory = CreateFactory($"invalid-deadline-query-{Guid.NewGuid():N}.db");
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         using var response = await client.GetAsync($"{TodoApiRoutes.Todos}?{queryString}");
 
@@ -669,7 +669,7 @@ public sealed class TodosReadControllerTests : IDisposable
                 Deadline = null
             });
 
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         var overduePayload = await client.GetFromJsonAsync<TodoListResponse>(
             $"{TodoApiRoutes.Todos}?deadline=overdue",
@@ -729,7 +729,7 @@ public sealed class TodosReadControllerTests : IDisposable
                 Deadline = new DateTime(2026, 12, 15, 10, 0, 0, DateTimeKind.Utc)
             });
 
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         var ascPayload = await client.GetFromJsonAsync<TodoListResponse>(
             $"{TodoApiRoutes.Todos}?sortBy=deadline&sortDirection=asc",
@@ -752,7 +752,7 @@ public sealed class TodosReadControllerTests : IDisposable
     public async Task CalendarFlow_CreateAndEditDeadline_UpdatesCalendarQueryRangesAndList()
     {
         using var factory = CreateFactory("calendar-create-edit.db");
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
         var jsonOptions = TodoJsonOptions.CreateDefault();
 
         var createRequest = new CreateTodoRequest
@@ -853,7 +853,7 @@ public sealed class TodosReadControllerTests : IDisposable
                 Priority = TodoPriority.High
             });
 
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
         using var response = await client.GetAsync($"{TodoApiRoutes.Todos}?priority={priority}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -905,7 +905,7 @@ public sealed class TodosReadControllerTests : IDisposable
                 Priority = TodoPriority.High
             });
 
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         using var sortedDescResponse = await client.GetAsync(
             $"{TodoApiRoutes.Todos}?search=audit&status=active&sortBy=priority&sortDirection=desc");
@@ -942,7 +942,7 @@ public sealed class TodosReadControllerTests : IDisposable
     public async Task GetAll_WithInvalidPriorityQuery_ReturnsBadRequest()
     {
         using var factory = CreateFactory("invalid-priority-query.db");
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         using var response = await client.GetAsync($"{TodoApiRoutes.Todos}?priority=urgent");
 

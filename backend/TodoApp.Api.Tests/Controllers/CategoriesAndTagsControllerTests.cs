@@ -153,7 +153,7 @@ public sealed class CategoriesAndTagsControllerTests
     {
         var jsonOptions = TodoJsonOptions.CreateDefault();
         using var factory = new CategoriesAndTagsApiFactory();
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         // Create category -> 201
         var catRes = await client.PostAsJsonAsync(

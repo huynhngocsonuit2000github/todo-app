@@ -28,7 +28,7 @@ public sealed class CreateTodoEndpointTests
     {
         var timeProvider = new FixedTimeProvider(FixedNowUtc);
         using var factory = new CreateTodoApiFactory(timeProvider);
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         var deadlineUtc = new DateTime(2026, 12, 20, 18, 30, 0, DateTimeKind.Utc);
         var request = new CreateTodoRequest
@@ -88,7 +88,7 @@ public sealed class CreateTodoEndpointTests
     {
         var timeProvider = new FixedTimeProvider(FixedNowUtc);
         using var factory = new CreateTodoApiFactory(timeProvider);
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         using var content = new StringContent(
             """{"title":"Buy groceries"}""",
@@ -134,7 +134,7 @@ public sealed class CreateTodoEndpointTests
     {
         var timeProvider = new FixedTimeProvider(FixedNowUtc);
         using var factory = new CreateTodoApiFactory(timeProvider);
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         using var content = new StringContent(payload, Encoding.UTF8, "application/json");
         using var response = await client.PostAsync(TodoApiRoutes.Todos, content);
@@ -158,7 +158,7 @@ public sealed class CreateTodoEndpointTests
     {
         var timeProvider = new FixedTimeProvider(FixedNowUtc);
         using var factory = new CreateTodoApiFactory(timeProvider);
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         using var content = new StringContent(payload, Encoding.UTF8, "application/json");
         using var response = await client.PostAsync(TodoApiRoutes.Todos, content);
@@ -175,7 +175,7 @@ public sealed class CreateTodoEndpointTests
     {
         var timeProvider = new FixedTimeProvider(FixedNowUtc);
         using var factory = new CreateTodoApiFactory(timeProvider);
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         using var content = new StringContent(
             """{"title":"Submit report","deadline":"2026-12-20T20:30:00+02:00"}""",
@@ -207,7 +207,7 @@ public sealed class CreateTodoEndpointTests
     {
         var timeProvider = new FixedTimeProvider(FixedNowUtc);
         using var factory = new CreateTodoApiFactory(timeProvider);
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         var pastDeadline = new DateTime(2026, 12, 10, 9, 0, 0, DateTimeKind.Utc);
         var request = new CreateTodoRequest
@@ -230,7 +230,7 @@ public sealed class CreateTodoEndpointTests
     {
         var timeProvider = new FixedTimeProvider(FixedNowUtc);
         using var factory = new CreateTodoApiFactory(timeProvider);
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         var maxTitle = new string('T', TodoContractConstants.TitleMaxLength);
         var maxDescription = new string('D', TodoContractConstants.DescriptionMaxLength);
@@ -255,7 +255,7 @@ public sealed class CreateTodoEndpointTests
     {
         var timeProvider = new FixedTimeProvider(FixedNowUtc);
         using var factory = new CreateTodoApiFactory(timeProvider);
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         using var firstResponse = await client.PostAsJsonAsync(
             TodoApiRoutes.Todos,
@@ -293,7 +293,7 @@ public sealed class CreateTodoEndpointTests
     {
         var timeProvider = new FixedTimeProvider(FixedNowUtc);
         using var factory = new CreateTodoApiFactory(timeProvider);
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         using var content = new StringContent(payload, Encoding.UTF8, "application/json");
         using var response = await client.PostAsync(TodoApiRoutes.Todos, content);
@@ -316,7 +316,7 @@ public sealed class CreateTodoEndpointTests
     {
         var timeProvider = new FixedTimeProvider(FixedNowUtc);
         using var factory = new CreateTodoApiFactory(timeProvider);
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         var request = new CreateTodoRequest
         {
@@ -343,7 +343,7 @@ public sealed class CreateTodoEndpointTests
     {
         var timeProvider = new FixedTimeProvider(FixedNowUtc);
         using var factory = new CreateTodoApiFactory(timeProvider);
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         var request = new CreateTodoRequest
         {
@@ -374,7 +374,7 @@ public sealed class CreateTodoEndpointTests
     {
         var timeProvider = new FixedTimeProvider(FixedNowUtc);
         using var factory = new CreateTodoApiFactory(timeProvider);
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         using var content = new StringContent(payload, Encoding.UTF8, "application/json");
         using var response = await client.PostAsync(TodoApiRoutes.Todos, content);
@@ -391,7 +391,7 @@ public sealed class CreateTodoEndpointTests
     {
         var timeProvider = new FixedTimeProvider(FixedNowUtc);
         using var factory = new CreateTodoApiFactory(timeProvider);
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         using var content = new StringContent(string.Empty, Encoding.UTF8, "application/json");
         using var response = await client.PostAsync(TodoApiRoutes.Todos, content);

@@ -45,7 +45,7 @@ public sealed class DeleteTodoControllerTests : IDisposable
             Deadline = new DateTime(2026, 12, 20, 18, 0, 0, DateTimeKind.Utc)
         });
 
-        using var client = _factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
         using var response = await client.DeleteAsync(TodoApiRoutes.TodoById(seededId));
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
@@ -77,7 +77,7 @@ public sealed class DeleteTodoControllerTests : IDisposable
             Deadline = null
         });
 
-        using var client = _factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
         using var response = await client.DeleteAsync(TodoApiRoutes.TodoById(seededId));
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
@@ -106,7 +106,7 @@ public sealed class DeleteTodoControllerTests : IDisposable
             CreatedAt = remainingCreatedAt
         });
 
-        using var client = _factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
         using var response = await client.DeleteAsync(TodoApiRoutes.TodoById(targetId));
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
@@ -140,7 +140,7 @@ public sealed class DeleteTodoControllerTests : IDisposable
             CreatedAt = new DateTime(2026, 12, 13, 10, 0, 0, DateTimeKind.Utc)
         });
 
-        using var client = _factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
 
         using var firstResponse = await client.DeleteAsync(TodoApiRoutes.TodoById(seededId));
         Assert.Equal(HttpStatusCode.NoContent, firstResponse.StatusCode);
@@ -160,7 +160,7 @@ public sealed class DeleteTodoControllerTests : IDisposable
     [Fact]
     public async Task DeleteTodo_NonExistentId_Returns404ProblemDetails()
     {
-        using var client = _factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
         using var response = await client.DeleteAsync(TodoApiRoutes.TodoById(99999));
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
@@ -182,7 +182,7 @@ public sealed class DeleteTodoControllerTests : IDisposable
     [InlineData("abc")]
     public async Task DeleteTodo_InvalidRouteId_Returns400ValidationError(string rawId)
     {
-        using var client = _factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
         using var response = await client.DeleteAsync($"{TodoApiRoutes.Todos}/{rawId}");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -226,7 +226,7 @@ public sealed class DeleteTodoControllerTests : IDisposable
                     CreatedAt = new DateTime(2026, 12, 13, 11, 5, 0, DateTimeKind.Utc)
                 });
 
-                using var client = firstHost.CreateClient();
+                using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(firstHost);
                 using var deleteResponse = await client.DeleteAsync(TodoApiRoutes.TodoById(deletedId));
                 Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
             }
@@ -235,7 +235,7 @@ public sealed class DeleteTodoControllerTests : IDisposable
 
             using (var secondHost = new DeleteTodoApiFactory(restartDbPath, deleteOnDispose: false))
             {
-                using var client = secondHost.CreateClient();
+                using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(secondHost);
 
                 using var deletedGet = await client.GetAsync(TodoApiRoutes.TodoById(deletedId));
                 Assert.Equal(HttpStatusCode.NotFound, deletedGet.StatusCode);

@@ -18,6 +18,11 @@ export const TODO_API_ROUTES = {
   categoryById: (id: number): string => `/api/categories/${id}`,
   tags: '/api/tags',
   tagById: (id: number): string => `/api/tags/${id}`,
+  authRegister: '/api/auth/register',
+  authLogin: '/api/auth/login',
+  authRefresh: '/api/auth/refresh',
+  authLogout: '/api/auth/logout',
+  authMe: '/api/auth/me',
 } as const;
 
 export const TODO_VALIDATION_LIMITS = {
@@ -31,6 +36,9 @@ export const TODO_VALIDATION_LIMITS = {
   tagNameMinLength: 1,
   tagNameMaxLength: 100,
   colorMaxLength: 20,
+  emailMaxLength: 256,
+  passwordMinLength: 8,
+  passwordMaxLength: 128,
 } as const;
 
 export const API_ERROR_CODES = {
@@ -41,6 +49,9 @@ export const API_ERROR_CODES = {
   categoryNotFound: 'CATEGORY_NOT_FOUND',
   tagNotFound: 'TAG_NOT_FOUND',
   conflict: 'CONFLICT',
+  unauthorized: 'UNAUTHORIZED',
+  forbidden: 'FORBIDDEN',
+  rateLimitExceeded: 'RATE_LIMIT_EXCEEDED',
   unsupportedMediaType: 'UNSUPPORTED_MEDIA_TYPE',
   internalServerError: 'INTERNAL_SERVER_ERROR',
 } as const;
@@ -52,6 +63,9 @@ export const API_ERROR_TYPES = {
   invalidRequest: 'https://todo-app.contracts/errors/invalid-request',
   notFound: 'https://todo-app.contracts/errors/not-found',
   conflict: 'https://todo-app.contracts/errors/conflict',
+  unauthorized: 'https://todo-app.contracts/errors/unauthorized',
+  forbidden: 'https://todo-app.contracts/errors/forbidden',
+  rateLimitExceeded: 'https://todo-app.contracts/errors/rate-limit-exceeded',
   unsupportedMediaType: 'https://todo-app.contracts/errors/unsupported-media-type',
   internalServerError: 'https://todo-app.contracts/errors/internal-server-error',
 } as const;
@@ -95,6 +109,32 @@ export interface HealthStatusResponse {
   status: string;
   application: string;
   timestampUtc: IsoUtcDateTimeString;
+}
+
+export interface RegisterRequest {
+  email: string;
+  password: string;
+  rememberMe?: boolean;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+  rememberMe?: boolean;
+}
+
+export interface AuthUserDto {
+  id: string;
+  email: string;
+}
+
+export interface AuthSessionResponse {
+  accessToken: string;
+  tokenType: 'Bearer';
+  expiresAtUtc: IsoUtcDateTimeString;
+  sessionExpiresAtUtc: IsoUtcDateTimeString;
+  rememberMe: boolean;
+  user: AuthUserDto;
 }
 
 export interface CategoryDto {

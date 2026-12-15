@@ -1,0 +1,89 @@
+<section class="auth-page" aria-labelledby="register-heading">
+  <div class="auth-card surface-card">
+    <header class="auth-header">
+      <h1 id="register-heading" class="auth-title">Create account</h1>
+      <p class="auth-subtitle">Register with your email and a strong password</p>
+    </header>
+
+    @if (errorMessage()) {
+      <div class="auth-error-banner" role="alert">
+        {{ errorMessage() }}
+      </div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate class="auth-form">
+      <div class="field-group">
+        <label for="register-email" class="field-label">Email</label>
+        <input
+          id="register-email"
+          type="email"
+          class="field-input"
+          formControlName="email"
+          autocomplete="email"
+          placeholder="you@example.com"
+          [attr.aria-invalid]="form.controls.email.invalid && form.controls.email.touched"
+        />
+        @if (form.controls.email.touched && form.controls.email.invalid) {
+          <p class="field-error">Enter a valid email address.</p>
+        }
+      </div>
+
+      <div class="field-group">
+        <label for="register-password" class="field-label">Password</label>
+        <input
+          id="register-password"
+          type="password"
+          class="field-input"
+          formControlName="password"
+          autocomplete="new-password"
+          placeholder="At least 8 characters"
+          [attr.aria-invalid]="form.controls.password.invalid && form.controls.password.touched"
+        />
+        <p class="field-hint">
+          Minimum 8 characters, including uppercase, lowercase, and a number.
+        </p>
+        @if (form.controls.password.touched && form.controls.password.invalid) {
+          <p class="field-error">
+            Password must be at least 8 characters with uppercase, lowercase, and a digit.
+          </p>
+        }
+      </div>
+
+      <div class="field-group">
+        <label for="register-confirm-password" class="field-label">Confirm password</label>
+        <input
+          id="register-confirm-password"
+          type="password"
+          class="field-input"
+          formControlName="confirmPassword"
+          autocomplete="new-password"
+          placeholder="Re-enter your password"
+          [attr.aria-invalid]="
+            form.controls.confirmPassword.touched &&
+            (form.controls.confirmPassword.invalid || form.hasError('passwordMismatch'))
+          "
+        />
+        @if (
+          form.controls.confirmPassword.touched &&
+          (form.controls.confirmPassword.invalid || form.hasError('passwordMismatch'))
+        ) {
+          <p class="field-error">Passwords must match.</p>
+        }
+      </div>
+
+      <label class="remember-row">
+        <input type="checkbox" formControlName="rememberMe" />
+        <span>Remember me on this device</span>
+      </label>
+
+      <button type="submit" class="submit-button" [disabled]="submitting()">
+        {{ submitting() ? 'Creating account...' : 'Create account' }}
+      </button>
+    </form>
+
+    <footer class="auth-footer">
+      <span>Already have an account?</span>
+      <a routerLink="/login" class="auth-link">Sign in</a>
+    </footer>
+  </div>
+</section>

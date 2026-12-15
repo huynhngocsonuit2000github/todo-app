@@ -6,6 +6,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services
     .AddApiConfiguration(builder.Configuration)
     .AddPersistence(builder.Configuration)
+    .AddAuthConfiguration(builder.Configuration)
     .AddApplicationServices();
 
 var app = builder.Build();

@@ -4,7 +4,11 @@
   <header class="app-header">
     <div class="shell-container header-inner">
       <div class="brand-group">
-        <a class="brand-link" routerLink="/todos" (click)="closeMobileMenu()">
+        <a
+          class="brand-link"
+          [routerLink]="authService.isAuthenticated() ? '/todos' : '/login'"
+          (click)="closeMobileMenu()"
+        >
           <span class="brand-mark" aria-hidden="true">✓</span>
           <span class="brand-text">
             <span class="brand-title">TodoApp</span>
@@ -13,20 +17,51 @@
         </a>
       </div>
 
-      <nav class="desktop-nav" aria-label="Primary navigation">
-        @for (item of navItems; track item.route) {
+      @if (authService.isAuthenticated()) {
+        <nav class="desktop-nav" aria-label="Primary navigation">
+          @for (item of navItems; track item.route) {
+            <a
+              class="nav-link"
+              [routerLink]="item.route"
+              routerLinkActive="nav-link-active"
+              [routerLinkActiveOptions]="{ exact: false }"
+            >
+              {{ item.label }}
+            </a>
+          }
+        </nav>
+      } @else {
+        <nav class="guest-nav" aria-label="Account navigation">
           <a
             class="nav-link"
-            [routerLink]="item.route"
+            routerLink="/login"
             routerLinkActive="nav-link-active"
-            [routerLinkActiveOptions]="{ exact: false }"
           >
-            {{ item.label }}
+            Sign in
           </a>
-        }
-      </nav>
+          <a
+            class="nav-link"
+            routerLink="/register"
+            routerLinkActive="nav-link-active"
+          >
+            Register
+          </a>
+        </nav>
+      }
 
       <div class="header-actions">
+        @if (authService.isAuthenticated()) {
+          <span class="user-email">{{ authService.currentUser()?.email }}</span>
+          <button
+            type="button"
+            class="logout-button"
+            (click)="logout()"
+            [disabled]="loggingOut()"
+          >
+            {{ loggingOut() ? 'Signing out...' : 'Logout' }}
+          </button>
+        }
+
         <button
           type="button"
           class="theme-toggle"
@@ -38,20 +73,22 @@
           <span class="theme-label">{{ themeService.isDark() ? 'Light' : 'Dark' }}</span>
         </button>
 
-        <button
-          type="button"
-          class="menu-toggle"
-          (click)="toggleMobileMenu()"
-          [attr.aria-expanded]="mobileMenuOpen()"
-          aria-controls="mobile-navigation"
-          aria-label="Toggle navigation menu"
-        >
-          <span class="menu-icon" aria-hidden="true">{{ mobileMenuOpen() ? '✕' : '☰' }}</span>
-        </button>
+        @if (authService.isAuthenticated()) {
+          <button
+            type="button"
+            class="menu-toggle"
+            (click)="toggleMobileMenu()"
+            [attr.aria-expanded]="mobileMenuOpen()"
+            aria-controls="mobile-navigation"
+            aria-label="Toggle navigation menu"
+          >
+            <span class="menu-icon" aria-hidden="true">{{ mobileMenuOpen() ? '✕' : '☰' }}</span>
+          </button>
+        }
       </div>
     </div>
 
-    @if (mobileMenuOpen()) {
+    @if (mobileMenuOpen() && authService.isAuthenticated()) {
       <nav id="mobile-navigation" class="mobile-nav shell-container" aria-label="Mobile navigation">
         @for (item of navItems; track item.route) {
           <a
@@ -64,6 +101,14 @@
             <span class="mobile-nav-description">{{ item.description }}</span>
           </a>
         }
+        <button
+          type="button"
+          class="mobile-logout-button"
+          (click)="logout()"
+          [disabled]="loggingOut()"
+        >
+          Logout ({{ authService.currentUser()?.email }})
+        </button>
       </nav>
     }
   </header>

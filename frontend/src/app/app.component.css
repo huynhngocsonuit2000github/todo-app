@@ -70,6 +70,12 @@
   gap: 0.375rem;
 }
 
+.guest-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
 .nav-link {
   padding: 0.5rem 0.875rem;
   border-radius: var(--radius-sm);
@@ -98,7 +104,8 @@
 }
 
 .theme-toggle,
-.menu-toggle {
+.menu-toggle,
+.logout-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -114,9 +121,31 @@
 }
 
 .theme-toggle:hover,
-.menu-toggle:hover {
+.menu-toggle:hover,
+.logout-button:hover:not(:disabled) {
   border-color: var(--border-strong);
   background-color: var(--bg-subtle);
+}
+
+.user-email {
+  display: none;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobile-logout-button {
+  padding: 0.625rem 0.875rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-surface-elevated);
+  color: var(--text-primary);
+  text-align: left;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .menu-toggle {
@@ -189,7 +218,8 @@
     padding-inline: 1.5rem;
   }
 
-  .desktop-nav {
+  .desktop-nav,
+  .user-email {
     display: inline-flex;
   }
 
