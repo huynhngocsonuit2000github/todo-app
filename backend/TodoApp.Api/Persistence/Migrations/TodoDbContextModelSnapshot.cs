@@ -234,9 +234,15 @@ namespace TodoApp.Api.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("Name")
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("UserId", "Name")
                         .IsUnique();
 
                     b.ToTable("Categories");
@@ -339,9 +345,15 @@ namespace TodoApp.Api.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("Name")
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("UserId", "Name")
                         .IsUnique();
 
                     b.ToTable("Tags");
@@ -381,6 +393,10 @@ namespace TodoApp.Api.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CategoryId");
@@ -394,6 +410,8 @@ namespace TodoApp.Api.Persistence.Migrations
                     b.HasIndex("Priority");
 
                     b.HasIndex("Status");
+
+                    b.HasIndex("UserId");
 
                     b.ToTable("Todos");
                 });
@@ -464,10 +482,32 @@ namespace TodoApp.Api.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("TodoApp.Api.Entities.Category", b =>
+                {
+                    b.HasOne("TodoApp.Api.Entities.ApplicationUser", "User")
+                        .WithMany("Categories")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("TodoApp.Api.Entities.RefreshToken", b =>
                 {
                     b.HasOne("TodoApp.Api.Entities.ApplicationUser", "User")
                         .WithMany("RefreshTokens")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("TodoApp.Api.Entities.Tag", b =>
+                {
+                    b.HasOne("TodoApp.Api.Entities.ApplicationUser", "User")
+                        .WithMany("Tags")
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -482,7 +522,15 @@ namespace TodoApp.Api.Persistence.Migrations
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("TodoApp.Api.Entities.ApplicationUser", "User")
+                        .WithMany("Todos")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.Navigation("Category");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("TodoApp.Api.Entities.Subtask", b =>
@@ -517,7 +565,13 @@ namespace TodoApp.Api.Persistence.Migrations
 
             modelBuilder.Entity("TodoApp.Api.Entities.ApplicationUser", b =>
                 {
+                    b.Navigation("Categories");
+
                     b.Navigation("RefreshTokens");
+
+                    b.Navigation("Tags");
+
+                    b.Navigation("Todos");
                 });
 
             modelBuilder.Entity("TodoApp.Api.Entities.Category", b =>

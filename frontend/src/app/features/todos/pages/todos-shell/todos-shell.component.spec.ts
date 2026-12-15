@@ -10,6 +10,7 @@ import {
   TODO_MOCK_CLOCK,
   TodoMockService,
 } from '../../../../core/services/todo-mock.service';
+import { WorkspaceStateService } from '../../../../core/services/workspace-state.service';
 import { TodosShellComponent } from './todos-shell.component';
 
 describe('TodosShellComponent', () => {
@@ -303,5 +304,35 @@ describe('TodosShellComponent', () => {
 
     const firstBadge = host.querySelector('.todo-item .priority-badge')?.textContent?.trim();
     expect(firstBadge).toBe('High');
+  });
+
+  it('clears cached todos, statistics, and editing state on logout and reloads on account switch', () => {
+    const workspaceState = TestBed.inject(WorkspaceStateService);
+    workspaceState.syncUser('user-a');
+    fixture.detectChanges();
+
+    const editButtons = Array.from(
+      host.querySelectorAll('.edit-todo-btn')
+    ) as HTMLButtonElement[];
+    editButtons[0].click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.editingTodo()).not.toBeNull();
+
+    // Logout clears state immediately
+    workspaceState.clearWorkspaceState();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.items().length).toBe(0);
+    expect(fixture.componentInstance.statistics()).toBeNull();
+    expect(fixture.componentInstance.editingTodo()).toBeNull();
+    expect(host.querySelectorAll('.todo-item').length).toBe(0);
+
+    // Switching to User B loads User B's workspace data
+    mockService.clear();
+    workspaceState.syncUser('user-b');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.items().length).toBe(0);
+    expect(fixture.componentInstance.statistics()?.totalCount).toBe(0);
   });
 });

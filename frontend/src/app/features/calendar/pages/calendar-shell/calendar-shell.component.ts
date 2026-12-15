@@ -4,6 +4,7 @@ import {
   DestroyRef,
   OnInit,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -27,6 +28,7 @@ import type {
 } from '../../../../core/models/todo.models';
 import { TODO_API_SERVICE } from '../../../../core/services/todo-api.token';
 import { TODO_MOCK_CLOCK } from '../../../../core/services/todo-mock.service';
+import { WorkspaceStateService } from '../../../../core/services/workspace-state.service';
 import { TodoFormComponent } from '../../../todos/components/todo-form/todo-form.component';
 import type { TodoFormSubmitEvent } from '../../../todos/components/todo-form/todo-form.component';
 import { CalendarGridComponent } from '../../components/calendar-grid/calendar-grid.component';
@@ -59,9 +61,12 @@ export type CalendarSidePanelMode = 'day' | 'detail' | 'create' | 'edit';
 export class CalendarShellComponent implements OnInit {
   private readonly todoApi = inject(TODO_API_SERVICE);
   private readonly mockClock = inject(TODO_MOCK_CLOCK, { optional: true });
+  private readonly workspaceState = inject(WorkspaceStateService);
   private readonly destroyRef = inject(DestroyRef);
 
   private loadSubscription: Subscription | null = null;
+  private loadCategoriesSub: Subscription | null = null;
+  private loadTagsSub: Subscription | null = null;
 
   readonly completionFilters = TODO_COMPLETION_FILTERS;
   readonly weekdayHeaders = getWeekdayHeaders(1);
@@ -128,19 +133,93 @@ export class CalendarShellComponent implements OnInit {
     return count === 1 ? '1 scheduled todo' : `${count} scheduled todos`;
   });
 
+  constructor() {
+    let lastGeneration = this.workspaceState.sessionGeneration();
+    effect(() => {
+      const currentGeneration = this.workspaceState.sessionGeneration();
+      if (currentGeneration === lastGeneration) {
+        return;
+      }
+
+      lastGeneration = currentGeneration;
+      this.resetWorkspaceViewState();
+      if (this.workspaceState.activeUserId() !== null) {
+        this.loadCalendarTodos();
+        this.loadCategoriesAndTags();
+      }
+    });
+  }
+
   ngOnInit(): void {
     this.destroyRef.onDestroy(() => {
       this.loadSubscription?.unsubscribe();
+      this.loadCategoriesSub?.unsubscribe();
+      this.loadTagsSub?.unsubscribe();
     });
     this.loadCalendarTodos();
-    this.todoApi.listCategories().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (categories) => this.categories.set(categories),
-      error: () => this.actionErrorMessage.set('Failed to load categories.'),
-    });
-    this.todoApi.listTags().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (tags) => this.tags.set(tags),
-      error: () => this.actionErrorMessage.set('Failed to load tags.'),
-    });
+    this.loadCategoriesAndTags();
+  }
+
+  private resetWorkspaceViewState(): void {
+    this.loadSubscription?.unsubscribe();
+    this.loadCategoriesSub?.unsubscribe();
+    this.loadTagsSub?.unsubscribe();
+    this.items.set([]);
+    this.categories.set([]);
+    this.tags.set([]);
+    this.selectedTodo.set(null);
+    this.confirmingDeleteId.set(null);
+    this.togglingId.set(null);
+    this.deletingId.set(null);
+    this.saving.set(false);
+    this.loading.set(false);
+    this.panelMode.set('day');
+    this.statusFilter.set('all');
+    this.statusMessage.set(null);
+    this.errorMessage.set(null);
+    this.actionErrorMessage.set(null);
+    this.clearFormErrors();
+  }
+
+  private loadCategoriesAndTags(): void {
+    const requestGen = this.workspaceState.sessionGeneration();
+    this.loadCategoriesSub?.unsubscribe();
+    this.loadCategoriesSub = this.todoApi
+      .listCategories()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (categories) => {
+          if (requestGen !== this.workspaceState.sessionGeneration()) {
+            return;
+          }
+          this.categories.set(categories);
+        },
+        error: () => {
+          if (requestGen !== this.workspaceState.sessionGeneration()) {
+            return;
+          }
+          this.actionErrorMessage.set('Failed to load categories.');
+        },
+      });
+
+    this.loadTagsSub?.unsubscribe();
+    this.loadTagsSub = this.todoApi
+      .listTags()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (tags) => {
+          if (requestGen !== this.workspaceState.sessionGeneration()) {
+            return;
+          }
+          this.tags.set(tags);
+        },
+        error: () => {
+          if (requestGen !== this.workspaceState.sessionGeneration()) {
+            return;
+          }
+          this.actionErrorMessage.set('Failed to load tags.');
+        },
+      });
   }
 
   nowDate(): Date {
@@ -195,6 +274,7 @@ export class CalendarShellComponent implements OnInit {
 
   loadCalendarTodos(): void {
     this.loadSubscription?.unsubscribe();
+    const requestGen = this.workspaceState.sessionGeneration();
     this.loading.set(true);
     this.errorMessage.set(null);
 
@@ -212,6 +292,9 @@ export class CalendarShellComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (response) => {
+          if (requestGen !== this.workspaceState.sessionGeneration()) {
+            return;
+          }
           const scheduled = response.items.filter((item) => item.deadline !== null);
           this.items.set(scheduled);
 
@@ -226,6 +309,9 @@ export class CalendarShellComponent implements OnInit {
           this.loading.set(false);
         },
         error: (err: unknown) => {
+          if (requestGen !== this.workspaceState.sessionGeneration()) {
+            return;
+          }
           this.errorMessage.set(
             this.extractErrorMessage(err, 'Unable to load calendar deadlines.')
           );

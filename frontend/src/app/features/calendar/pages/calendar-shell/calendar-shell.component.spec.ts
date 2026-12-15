@@ -10,6 +10,7 @@ import {
   TODO_MOCK_CLOCK,
   TodoMockService,
 } from '../../../../core/services/todo-mock.service';
+import { WorkspaceStateService } from '../../../../core/services/workspace-state.service';
 import { TodosShellComponent } from '../../../todos/pages/todos-shell/todos-shell.component';
 import { CalendarShellComponent } from './calendar-shell.component';
 
@@ -306,5 +307,37 @@ describe('CalendarShellComponent', () => {
     expect(host.querySelector('.field-error')?.textContent?.trim()).toBe(
       'Invalid UTC deadline.'
     );
+  });
+
+  it('clears calendar entries on logout and loads only the new account items on switch', () => {
+    const workspaceState = TestBed.inject(WorkspaceStateService);
+    workspaceState.syncUser('user-a');
+    fixture.detectChanges();
+
+    expect(component.items().length).toBe(2);
+
+    workspaceState.clearWorkspaceState();
+    fixture.detectChanges();
+
+    expect(component.items().length).toBe(0);
+    expect(component.selectedTodo()).toBeNull();
+
+    mockService.seed([
+      {
+        id: 50,
+        title: 'User B calendar deadline',
+        description: '',
+        isCompleted: false,
+        createdAt: localIso(2026, 11, 1, 9, 0),
+        deadline: localIso(2026, 11, 18, 12, 0),
+        priority: 'high',
+      },
+    ]);
+    workspaceState.syncUser('user-b');
+    fixture.detectChanges();
+
+    expect(component.items().map((item) => item.title)).toEqual([
+      'User B calendar deadline',
+    ]);
   });
 });

@@ -8,17 +8,17 @@ namespace TodoApp.Api.Services;
 public interface ITodoReadService
 {
     /// <summary>
-    /// Retrieves all persisted todo items ordered by creation time descending, then ID descending.
+    /// Retrieves all persisted todo items owned by <paramref name="userId"/> ordered by creation time descending, then ID descending.
     /// </summary>
-    Task<TodoListResponse> GetAllAsync(CancellationToken cancellationToken = default);
+    Task<TodoListResponse> GetAllAsync(string userId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Retrieves persisted todo items matching the specified query parameters.
+    /// Retrieves persisted todo items owned by <paramref name="userId"/> matching the specified query parameters.
     /// </summary>
-    Task<TodoListResponse> GetAllAsync(TodoQueryParameters query, CancellationToken cancellationToken = default);
+    Task<TodoListResponse> GetAllAsync(string userId, TodoQueryParameters query, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Retrieves a single persisted todo item by its identifier, or <see langword="null"/> if not found.
+    /// Retrieves a single persisted todo item owned by <paramref name="userId"/> by its identifier, or <see langword="null"/> if not found.
     /// </summary>
-    Task<TodoItemDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
+    Task<TodoItemDto?> GetByIdAsync(string userId, int id, CancellationToken cancellationToken = default);
 }

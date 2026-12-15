@@ -46,9 +46,10 @@ public sealed class UpdateTodoControllerTests : IDisposable
     [Fact]
     public async Task PutTodo_ValidPayload_UpdatesMetadataAndPreservesCompletionAndCreatedAt()
     {
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(_factory);
         var originalCreatedAt = new DateTime(2026, 12, 1, 8, 15, 30, DateTimeKind.Utc);
         var originalDeadline = new DateTime(2026, 12, 10, 12, 0, 0, DateTimeKind.Utc);
-        var seededId = await SeedTodoAsync(new Todo
+        var seededId = await SeedTodoAsync(session.UserId, new Todo
         {
             Title = "Initial title",
             Description = "Initial description",
@@ -57,7 +58,7 @@ public sealed class UpdateTodoControllerTests : IDisposable
             Deadline = originalDeadline
         });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
+        var client = session.Client;
         const string payload = """
             {
               "title": "  Updated title  ",
@@ -94,8 +95,9 @@ public sealed class UpdateTodoControllerTests : IDisposable
     [Fact]
     public async Task PutTodo_CompletedTodo_PreservesCompletedStateAndClearsOptionalFields()
     {
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(_factory);
         var originalCreatedAt = new DateTime(2026, 11, 25, 14, 0, 0, DateTimeKind.Utc);
-        var seededId = await SeedTodoAsync(new Todo
+        var seededId = await SeedTodoAsync(session.UserId, new Todo
         {
             Title = "Completed task",
             Description = "Existing details",
@@ -104,7 +106,7 @@ public sealed class UpdateTodoControllerTests : IDisposable
             Deadline = new DateTime(2026, 12, 5, 9, 0, 0, DateTimeKind.Utc)
         });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
+        var client = session.Client;
         var request = new UpdateTodoRequest
         {
             Title = "Revised completed task",
@@ -187,8 +189,9 @@ public sealed class UpdateTodoControllerTests : IDisposable
     [Fact]
     public async Task PutTodo_BlankTitle_Returns400AndDoesNotModifyExistingTodo()
     {
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(_factory);
         var originalCreatedAt = new DateTime(2026, 12, 2, 10, 0, 0, DateTimeKind.Utc);
-        var seededId = await SeedTodoAsync(new Todo
+        var seededId = await SeedTodoAsync(session.UserId, new Todo
         {
             Title = "Original title",
             Description = "Original description",
@@ -197,7 +200,7 @@ public sealed class UpdateTodoControllerTests : IDisposable
             Deadline = null
         });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
+        var client = session.Client;
         var request = new UpdateTodoRequest
         {
             Title = "   ",
@@ -225,7 +228,8 @@ public sealed class UpdateTodoControllerTests : IDisposable
     [Fact]
     public async Task PutTodo_ExceedingLengthLimits_Returns400ValidationError()
     {
-        var seededId = await SeedTodoAsync(new Todo
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(_factory);
+        var seededId = await SeedTodoAsync(session.UserId, new Todo
         {
             Title = "Valid initial title",
             Description = string.Empty,
@@ -233,7 +237,7 @@ public sealed class UpdateTodoControllerTests : IDisposable
             CreatedAt = new DateTime(2026, 12, 2, 10, 0, 0, DateTimeKind.Utc)
         });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
+        var client = session.Client;
         var request = new UpdateTodoRequest
         {
             Title = new string('t', TodoContractConstants.TitleMaxLength + 1),
@@ -255,7 +259,8 @@ public sealed class UpdateTodoControllerTests : IDisposable
     [Fact]
     public async Task PutTodo_MissingIsCompleted_Returns400ValidationError()
     {
-        var seededId = await SeedTodoAsync(new Todo
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(_factory);
+        var seededId = await SeedTodoAsync(session.UserId, new Todo
         {
             Title = "Existing task",
             Description = string.Empty,
@@ -263,7 +268,7 @@ public sealed class UpdateTodoControllerTests : IDisposable
             CreatedAt = new DateTime(2026, 12, 2, 10, 0, 0, DateTimeKind.Utc)
         });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
+        var client = session.Client;
         const string payload = """
             {
               "title": "Updated title",
@@ -285,7 +290,8 @@ public sealed class UpdateTodoControllerTests : IDisposable
     [Fact]
     public async Task PutTodo_TimezoneNaiveDeadline_Returns400ValidationError()
     {
-        var seededId = await SeedTodoAsync(new Todo
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(_factory);
+        var seededId = await SeedTodoAsync(session.UserId, new Todo
         {
             Title = "Existing task",
             Description = string.Empty,
@@ -293,7 +299,7 @@ public sealed class UpdateTodoControllerTests : IDisposable
             CreatedAt = new DateTime(2026, 12, 2, 10, 0, 0, DateTimeKind.Utc)
         });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
+        var client = session.Client;
         const string payload = """
             {
               "title": "Updated title",
@@ -349,7 +355,8 @@ public sealed class UpdateTodoControllerTests : IDisposable
     [Fact]
     public async Task PutTodo_UpdatesPriorityWhenProvided_AndPreservesWhenOmitted()
     {
-        var seededId = await SeedTodoAsync(new Todo
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(_factory);
+        var seededId = await SeedTodoAsync(session.UserId, new Todo
         {
             Title = "Prioritized task",
             Description = "Initial details",
@@ -358,7 +365,7 @@ public sealed class UpdateTodoControllerTests : IDisposable
             Priority = TodoPriority.Low
         });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
+        var client = session.Client;
 
         var updateToHigh = new UpdateTodoRequest
         {
@@ -403,7 +410,8 @@ public sealed class UpdateTodoControllerTests : IDisposable
     [InlineData("""{"title":"Valid","isCompleted":false,"priority":2}""")]
     public async Task PutTodo_InvalidPriority_Returns400ValidationError(string payload)
     {
-        var seededId = await SeedTodoAsync(new Todo
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(_factory);
+        var seededId = await SeedTodoAsync(session.UserId, new Todo
         {
             Title = "Original task",
             Description = string.Empty,
@@ -412,7 +420,7 @@ public sealed class UpdateTodoControllerTests : IDisposable
             Priority = TodoPriority.Medium
         });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
+        var client = session.Client;
         using var content = new StringContent(payload, Encoding.UTF8, "application/json");
         using var response = await client.PutAsync(TodoApiRoutes.TodoById(seededId), content);
 
@@ -429,8 +437,9 @@ public sealed class UpdateTodoControllerTests : IDisposable
         Assert.Equal(TodoPriority.Medium, persisted.Priority);
     }
 
-    private async Task<int> SeedTodoAsync(Todo todo)
+    private async Task<int> SeedTodoAsync(string userId, Todo todo)
     {
+        todo.UserId = userId;
         using var scope = _factory.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<TodoDbContext>();
         dbContext.Todos.Add(todo);

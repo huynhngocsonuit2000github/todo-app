@@ -3,6 +3,7 @@ using System.Diagnostics;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using TodoApp.Api.Configuration;
 using TodoApp.Api.Contracts;
 using TodoApp.Api.Persistence;
 
@@ -36,11 +37,16 @@ public sealed class DeleteTodoController : ControllerBase
         int id,
         CancellationToken cancellationToken)
     {
+        if (!this.TryGetAuthenticatedUserId(out var userId, out var unauthorizedResult))
+        {
+            return unauthorizedResult;
+        }
+
         var instance = Request?.Path.Value;
         var traceId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
 
         var todo = await _dbContext.Todos
-            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+            .FirstOrDefaultAsync(item => item.Id == id && item.UserId == userId, cancellationToken);
 
         if (todo is null)
         {

@@ -8,7 +8,7 @@ namespace TodoApp.Api.Services;
 public interface ITodoStatisticsService
 {
     /// <summary>
-    /// Computes global total, completed, remaining (active), and deadline-based counts for persisted todos.
+    /// Computes owner-scoped total, completed, remaining (active), and deadline-based counts for persisted todos.
     /// </summary>
-    Task<TodoStatisticsDto> GetStatisticsAsync(CancellationToken cancellationToken = default);
+    Task<TodoStatisticsDto> GetStatisticsAsync(string userId, CancellationToken cancellationToken = default);
 }

@@ -47,10 +47,18 @@ public sealed class TodoConfiguration : IEntityTypeConfiguration<Todo>
         builder.Property(todo => todo.CategoryId)
             .IsRequired(false);
 
+        builder.Property(todo => todo.UserId)
+            .IsRequired();
+
         builder.HasOne(todo => todo.Category)
             .WithMany(category => category.Todos)
             .HasForeignKey(todo => todo.CategoryId)
             .OnDelete(DeleteBehavior.SetNull);
+
+        builder.HasOne(todo => todo.User)
+            .WithMany(user => user.Todos)
+            .HasForeignKey(todo => todo.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasIndex(todo => todo.IsCompleted);
         builder.HasIndex(todo => todo.Deadline);
@@ -58,5 +66,6 @@ public sealed class TodoConfiguration : IEntityTypeConfiguration<Todo>
         builder.HasIndex(todo => todo.Priority);
         builder.HasIndex(todo => todo.Status);
         builder.HasIndex(todo => todo.CategoryId);
+        builder.HasIndex(todo => todo.UserId);
     }
 }

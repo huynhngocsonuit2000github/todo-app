@@ -29,7 +29,17 @@ public sealed class CategoryConfiguration : IEntityTypeConfiguration<Category>
             .IsRequired()
             .HasMaxLength(ColorMaxLength);
 
-        builder.HasIndex(category => category.Name)
+        builder.Property(category => category.UserId)
+            .IsRequired();
+
+        builder.HasOne(category => category.User)
+            .WithMany(user => user.Categories)
+            .HasForeignKey(category => category.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasIndex(category => category.UserId);
+
+        builder.HasIndex(category => new { category.UserId, category.Name })
             .IsUnique();
     }
 }

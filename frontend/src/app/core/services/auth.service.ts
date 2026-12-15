@@ -21,6 +21,7 @@ import {
   TODO_API_ROUTES,
   toTodoApiError,
 } from '../models/todo.models';
+import { WorkspaceStateService } from './workspace-state.service';
 
 export const CSRF_COOKIE_NAME = 'todoapp_csrf';
 export const CSRF_HEADER_NAME = 'X-CSRF-TOKEN';
@@ -35,6 +36,7 @@ export const CSRF_HEADER_NAME = 'X-CSRF-TOKEN';
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly document = inject(DOCUMENT);
+  private readonly workspaceState = inject(WorkspaceStateService);
   private readonly baseUrl = environment.apiBaseUrl.replace(/\/+$/, '');
 
   private accessToken: string | null = null;
@@ -168,6 +170,7 @@ export class AuthService {
     this.expiresAtUtcSignal.set(null);
     this.sessionExpiresAtUtcSignal.set(null);
     this.initializationPromise = Promise.resolve(false);
+    this.workspaceState.clearWorkspaceState();
   }
 
   applyRefreshedSession(session: AuthSessionResponse): void {
@@ -181,6 +184,7 @@ export class AuthService {
   }
 
   private applySession(session: AuthSessionResponse): void {
+    this.workspaceState.syncUser(session.user.id);
     this.accessToken = session.accessToken;
     this.hasTokenSignal.set(true);
     this.userSignal.set(session.user);

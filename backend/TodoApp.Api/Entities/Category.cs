@@ -11,5 +11,9 @@ public class Category
 
     public string Color { get; set; } = "#3b82f6";
 
+    public string UserId { get; set; } = string.Empty;
+
+    public ApplicationUser User { get; set; } = null!;
+
     public ICollection<Todo> Todos { get; set; } = new List<Todo>();
 }

@@ -17,11 +17,13 @@ public sealed class SubtaskService : ISubtaskService
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
     }
 
-    public async Task<SubtaskListResponse?> GetByTodoIdAsync(int todoId, CancellationToken cancellationToken)
+    public async Task<SubtaskListResponse?> GetByTodoIdAsync(string userId, int todoId, CancellationToken cancellationToken)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(userId);
+
         var todoExists = await _dbContext.Todos
             .AsNoTracking()
-            .AnyAsync(t => t.Id == todoId, cancellationToken);
+            .AnyAsync(t => t.Id == todoId && t.UserId == userId, cancellationToken);
 
         if (!todoExists)
         {
@@ -30,7 +32,7 @@ public sealed class SubtaskService : ISubtaskService
 
         var items = await _dbContext.Subtasks
             .AsNoTracking()
-            .Where(s => s.TodoId == todoId)
+            .Where(s => s.TodoId == todoId && s.Todo!.UserId == userId)
             .OrderBy(s => s.Id)
             .Select(s => new SubtaskItemDto(s.Id, s.TodoId, s.Title, s.IsCompleted))
             .ToListAsync(cancellationToken);
@@ -45,13 +47,16 @@ public sealed class SubtaskService : ISubtaskService
     }
 
     public async Task<SubtaskItemDto?> CreateAsync(
+        string userId,
         int todoId,
         CreateSubtaskRequest request,
         CancellationToken cancellationToken)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(userId);
+
         var todoExists = await _dbContext.Todos
             .AsNoTracking()
-            .AnyAsync(t => t.Id == todoId, cancellationToken);
+            .AnyAsync(t => t.Id == todoId && t.UserId == userId, cancellationToken);
 
         if (!todoExists)
         {
@@ -72,14 +77,17 @@ public sealed class SubtaskService : ISubtaskService
     }
 
     public async Task<(bool TodoExists, SubtaskItemDto? Subtask)> UpdateAsync(
+        string userId,
         int todoId,
         int subtaskId,
         UpdateSubtaskRequest request,
         CancellationToken cancellationToken)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(userId);
+
         var todoExists = await _dbContext.Todos
             .AsNoTracking()
-            .AnyAsync(t => t.Id == todoId, cancellationToken);
+            .AnyAsync(t => t.Id == todoId && t.UserId == userId, cancellationToken);
 
         if (!todoExists)
         {
@@ -87,7 +95,7 @@ public sealed class SubtaskService : ISubtaskService
         }
 
         var subtask = await _dbContext.Subtasks
-            .FirstOrDefaultAsync(s => s.Id == subtaskId && s.TodoId == todoId, cancellationToken);
+            .FirstOrDefaultAsync(s => s.Id == subtaskId && s.TodoId == todoId && s.Todo!.UserId == userId, cancellationToken);
 
         if (subtask is null)
         {
@@ -103,14 +111,17 @@ public sealed class SubtaskService : ISubtaskService
     }
 
     public async Task<(bool TodoExists, SubtaskItemDto? Subtask)> UpdateCompletionAsync(
+        string userId,
         int todoId,
         int subtaskId,
         bool isCompleted,
         CancellationToken cancellationToken)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(userId);
+
         var todoExists = await _dbContext.Todos
             .AsNoTracking()
-            .AnyAsync(t => t.Id == todoId, cancellationToken);
+            .AnyAsync(t => t.Id == todoId && t.UserId == userId, cancellationToken);
 
         if (!todoExists)
         {
@@ -118,7 +129,7 @@ public sealed class SubtaskService : ISubtaskService
         }
 
         var subtask = await _dbContext.Subtasks
-            .FirstOrDefaultAsync(s => s.Id == subtaskId && s.TodoId == todoId, cancellationToken);
+            .FirstOrDefaultAsync(s => s.Id == subtaskId && s.TodoId == todoId && s.Todo!.UserId == userId, cancellationToken);
 
         if (subtask is null)
         {
@@ -133,13 +144,16 @@ public sealed class SubtaskService : ISubtaskService
     }
 
     public async Task<(bool TodoExists, bool SubtaskDeleted)> DeleteAsync(
+        string userId,
         int todoId,
         int subtaskId,
         CancellationToken cancellationToken)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(userId);
+
         var todoExists = await _dbContext.Todos
             .AsNoTracking()
-            .AnyAsync(t => t.Id == todoId, cancellationToken);
+            .AnyAsync(t => t.Id == todoId && t.UserId == userId, cancellationToken);
 
         if (!todoExists)
         {
@@ -147,7 +161,7 @@ public sealed class SubtaskService : ISubtaskService
         }
 
         var subtask = await _dbContext.Subtasks
-            .FirstOrDefaultAsync(s => s.Id == subtaskId && s.TodoId == todoId, cancellationToken);
+            .FirstOrDefaultAsync(s => s.Id == subtaskId && s.TodoId == todoId && s.Todo!.UserId == userId, cancellationToken);
 
         if (subtask is null)
         {
