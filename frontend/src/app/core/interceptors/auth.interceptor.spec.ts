@@ -57,6 +57,9 @@ describe('authInterceptor', () => {
   it('scopes Authorization header strictly to protected API URLs', () => {
     expect(isProtectedApiUrl('/api/todos', '')).toBeTrue();
     expect(isProtectedApiUrl('/api/auth/me', '')).toBeTrue();
+    expect(isProtectedApiUrl('/api/account/me', '')).toBeTrue();
+    expect(isProtectedApiUrl('/api/account/profile', '')).toBeTrue();
+    expect(isProtectedApiUrl('/api/account/change-password', '')).toBeTrue();
     expect(isProtectedApiUrl('/api/auth/login', '')).toBeFalse();
     expect(isProtectedApiUrl('/api/auth/register', '')).toBeFalse();
     expect(isProtectedApiUrl('/api/auth/refresh', '')).toBeFalse();

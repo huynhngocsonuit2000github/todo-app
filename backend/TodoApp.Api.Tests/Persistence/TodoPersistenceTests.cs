@@ -25,6 +25,7 @@ public sealed class TodoPersistenceTests : IDisposable
     private const string AddCategoriesAndTagsMigrationId = "20261213120500_AddCategoriesAndTags";
     private const string AddStatusMigrationId = "20261213121000_AddTodoStatus";
     private const string AddIdentityAndRefreshTokensMigrationId = "20261215120000_AddIdentityAndRefreshTokens";
+    private const string AddUserProfileFieldsMigrationId = "20261215150000_AddUserProfileFields";
     private readonly string _tempDirectory;
 
     public TodoPersistenceTests()
@@ -70,6 +71,7 @@ public sealed class TodoPersistenceTests : IDisposable
         Assert.Contains(AddCategoriesAndTagsMigrationId, appliedMigrations);
         Assert.Contains(AddStatusMigrationId, appliedMigrations);
         Assert.Contains(AddIdentityAndRefreshTokensMigrationId, appliedMigrations);
+        Assert.Contains(AddUserProfileFieldsMigrationId, appliedMigrations);
         Assert.Empty(pendingMigrations);
         Assert.True(File.Exists(dbPath));
 
@@ -99,6 +101,9 @@ public sealed class TodoPersistenceTests : IDisposable
         Assert.True(await TableExistsAsync(connectionString, "AspNetUsers"));
         Assert.True(await TableExistsAsync(connectionString, "AspNetRoles"));
         Assert.True(await TableExistsAsync(connectionString, "RefreshTokens"));
+
+        var userColumns = await GetTableColumnsAsync(connectionString, "AspNetUsers");
+        AssertColumn(userColumns, "DisplayName", "TEXT", notNull: true, isPrimaryKey: false);
     }
 
     [Fact]
@@ -214,6 +219,7 @@ public sealed class TodoPersistenceTests : IDisposable
         Assert.Contains(AddPriorityMigrationId, await dbContext.Database.GetAppliedMigrationsAsync());
         Assert.Contains(AddCategoriesAndTagsMigrationId, await dbContext.Database.GetAppliedMigrationsAsync());
         Assert.Contains(AddIdentityAndRefreshTokensMigrationId, await dbContext.Database.GetAppliedMigrationsAsync());
+        Assert.Contains(AddUserProfileFieldsMigrationId, await dbContext.Database.GetAppliedMigrationsAsync());
     }
 
     [Fact]
@@ -260,6 +266,46 @@ public sealed class TodoPersistenceTests : IDisposable
         Assert.Equal("Urgent", migratedTodo.TodoTags.First().Tag.Name);
         Assert.True(await TableExistsAsync(connectionString, "AspNetUsers"));
         Assert.True(await TableExistsAsync(connectionString, "RefreshTokens"));
+    }
+
+    [Fact]
+    public async Task AddUserProfileFieldsMigration_PreservesExistingUsersAndDefaultsDisplayName()
+    {
+        var dbPath = Path.Combine(_tempDirectory, "auth-to-profile-migration.db");
+        var connectionString = $"Data Source={dbPath}";
+
+        await using (var preProfileContext = CreateDbContext(connectionString))
+        {
+            var migrator = preProfileContext.GetService<IMigrator>();
+            await migrator.MigrateAsync(AddIdentityAndRefreshTokensMigrationId);
+
+            await using var connection = new SqliteConnection(connectionString);
+            await connection.OpenAsync();
+            await using var cmd = connection.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO AspNetUsers (
+                    Id, CreatedAtUtc, UserName, NormalizedUserName, Email, NormalizedEmail,
+                    EmailConfirmed, PasswordHash, SecurityStamp, ConcurrencyStamp,
+                    PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, AccessFailedCount
+                )
+                VALUES (
+                    'legacy-user-1', '2026-12-15 10:00:00', 'legacy@example.com', 'LEGACY@EXAMPLE.COM',
+                    'legacy@example.com', 'LEGACY@EXAMPLE.COM', 0, 'hash', 'stamp', 'conc',
+                    0, 0, 1, 0
+                );
+                """;
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        await using var migratedContext = CreateDbContext(connectionString);
+        await migratedContext.Database.MigrateAsync();
+
+        var migratedUser = await migratedContext.Users
+            .AsNoTracking()
+            .SingleAsync(u => u.Id == "legacy-user-1");
+
+        Assert.Equal("legacy@example.com", migratedUser.Email);
+        Assert.Equal(string.Empty, migratedUser.DisplayName);
     }
 
     [Fact]

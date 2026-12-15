@@ -42,3 +42,46 @@ public sealed record AuthSessionResponse(
     DateTime SessionExpiresAtUtc,
     bool RememberMe,
     AuthUserDto User);
+
+/// <summary>
+/// Authenticated user's personal profile and account security summary (<c>GET /api/account/me</c>).
+/// </summary>
+public sealed record AccountProfileDto(
+    string Id,
+    string Email,
+    string DisplayName,
+    string? PhoneNumber,
+    DateTime CreatedAtUtc,
+    int ActiveSessionCount);
+
+/// <summary>
+/// Request payload for updating the authenticated user's profile (<c>PUT /api/account/profile</c>).
+/// </summary>
+public sealed record UpdateProfileRequest
+{
+    public string? DisplayName { get; init; }
+
+    public string? Email { get; init; }
+
+    public string? PhoneNumber { get; init; }
+}
+
+/// <summary>
+/// Request payload for changing the authenticated user's password (<c>POST /api/account/change-password</c>).
+/// </summary>
+public sealed record ChangePasswordRequest
+{
+    public string CurrentPassword { get; init; } = string.Empty;
+
+    public string NewPassword { get; init; } = string.Empty;
+
+    public bool RememberMe { get; init; }
+}
+
+/// <summary>
+/// Response payload returned after a successful password change and prior session revocation.
+/// </summary>
+public sealed record ChangePasswordResponse(
+    string Message,
+    int RevokedSessionCount,
+    AuthSessionResponse Session);

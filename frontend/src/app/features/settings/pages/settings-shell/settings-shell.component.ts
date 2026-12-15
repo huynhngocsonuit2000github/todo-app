@@ -6,11 +6,12 @@ import { forkJoin } from 'rxjs';
 
 import { CategoryDto, TagDto, TodoApiError } from '../../../../core/models/todo.models';
 import { TODO_API_SERVICE } from '../../../../core/services/todo-api.token';
+import { AccountManagementComponent } from '../../../account/components/account-management/account-management.component';
 
 @Component({
   selector: 'app-settings-shell',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, AccountManagementComponent],
   templateUrl: './settings-shell.component.html',
   styleUrl: './settings-shell.component.css',
 })

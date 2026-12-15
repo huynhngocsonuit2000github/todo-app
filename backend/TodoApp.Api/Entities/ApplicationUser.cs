@@ -7,6 +7,8 @@ namespace TodoApp.Api.Entities;
 /// </summary>
 public class ApplicationUser : IdentityUser
 {
+    public string DisplayName { get; set; } = string.Empty;
+
     public DateTime CreatedAtUtc { get; set; }
 
     public ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();

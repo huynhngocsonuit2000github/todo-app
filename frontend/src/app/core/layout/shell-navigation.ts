@@ -28,6 +28,6 @@ export const SHELL_NAV_ITEMS: readonly ShellNavItem[] = [
   {
     label: 'Settings',
     route: '/settings',
-    description: 'Manage categories, tags, and label colors',
+    description: 'Manage profile, security, categories, and tag colors',
   },
 ] as const;

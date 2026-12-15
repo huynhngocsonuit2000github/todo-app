@@ -184,76 +184,19 @@ public sealed class AuthController : ControllerBase
 
     private ActionResult<AuthSessionResponse> CreatedWithSession(AuthServiceResult result)
     {
-        SetAuthCookies(result);
+        AuthCookieHelper.SetAuthCookies(Request, Response, _authOptions, result);
         return Created(TodoApiRoutes.AuthMe, result.Session);
     }
 
     private ActionResult<AuthSessionResponse> OkWithSession(AuthServiceResult result)
     {
-        SetAuthCookies(result);
+        AuthCookieHelper.SetAuthCookies(Request, Response, _authOptions, result);
         return Ok(result.Session);
-    }
-
-    private void SetAuthCookies(AuthServiceResult result)
-    {
-        if (Response is null || result.Session is null || string.IsNullOrEmpty(result.RefreshToken))
-        {
-            return;
-        }
-
-        var isSecure = (Request?.IsHttps ?? false) || _authOptions.UseSecureCookies;
-        DateTimeOffset? persistentExpiry = result.Session.RememberMe && result.RefreshTokenExpiresAtUtc.HasValue
-            ? new DateTimeOffset(DateTime.SpecifyKind(result.RefreshTokenExpiresAtUtc.Value, DateTimeKind.Utc))
-            : null;
-
-        var refreshCookieOptions = new CookieOptions
-        {
-            HttpOnly = true,
-            Secure = isSecure,
-            SameSite = SameSiteMode.Strict,
-            Path = TodoApiRoutes.Auth,
-            IsEssential = true,
-            Expires = persistentExpiry
-        };
-
-        Response.Cookies.Append(AuthOptions.RefreshCookieName, result.RefreshToken, refreshCookieOptions);
-
-        var csrfCookieOptions = new CookieOptions
-        {
-            HttpOnly = false,
-            Secure = isSecure,
-            SameSite = SameSiteMode.Strict,
-            Path = "/",
-            IsEssential = true,
-            Expires = persistentExpiry
-        };
-
-        Response.Cookies.Append(AuthOptions.CsrfCookieName, GenerateCsrfToken(), csrfCookieOptions);
     }
 
     private void ClearAuthCookies()
     {
-        if (Response is null)
-        {
-            return;
-        }
-
-        var isSecure = (Request?.IsHttps ?? false) || _authOptions.UseSecureCookies;
-        Response.Cookies.Delete(AuthOptions.RefreshCookieName, new CookieOptions
-        {
-            HttpOnly = true,
-            Secure = isSecure,
-            SameSite = SameSiteMode.Strict,
-            Path = TodoApiRoutes.Auth
-        });
-
-        Response.Cookies.Delete(AuthOptions.CsrfCookieName, new CookieOptions
-        {
-            HttpOnly = false,
-            Secure = isSecure,
-            SameSite = SameSiteMode.Strict,
-            Path = "/"
-        });
+        AuthCookieHelper.ClearAuthCookies(Request, Response, _authOptions);
     }
 
     private bool ValidateCsrfToken()
@@ -284,14 +227,6 @@ public sealed class AuthController : ControllerBase
         var headerBytes = Encoding.UTF8.GetBytes(csrfHeader);
         return cookieBytes.Length == headerBytes.Length &&
                CryptographicOperations.FixedTimeEquals(cookieBytes, headerBytes);
-    }
-
-    private static string GenerateCsrfToken()
-    {
-        return Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
-            .TrimEnd('=')
-            .Replace('+', '-')
-            .Replace('/', '_');
     }
 
     private string? GetInstance() => Request?.Path.Value;

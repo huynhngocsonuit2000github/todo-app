@@ -7,12 +7,15 @@ export {
 } from '@contracts/todo-api.types';
 
 export type {
+  AccountProfileDto,
   ApiErrorCode,
   ApiErrorResponse,
   ApiValidationErrorResponse,
   AuthSessionResponse,
   AuthUserDto,
   CategoryDto,
+  ChangePasswordRequest,
+  ChangePasswordResponse,
   CreateCategoryRequest,
   CreateSubtaskRequest,
   CreateTagRequest,
@@ -37,6 +40,7 @@ export type {
   TodoStatisticsDto,
   TodoStatus,
   UpdateCategoryRequest,
+  UpdateProfileRequest,
   UpdateSubtaskCompletionRequest,
   UpdateSubtaskRequest,
   UpdateTagRequest,

@@ -23,6 +23,9 @@ export const TODO_API_ROUTES = {
   authRefresh: '/api/auth/refresh',
   authLogout: '/api/auth/logout',
   authMe: '/api/auth/me',
+  accountMe: '/api/account/me',
+  accountProfile: '/api/account/profile',
+  accountChangePassword: '/api/account/change-password',
 } as const;
 
 export const TODO_VALIDATION_LIMITS = {
@@ -37,6 +40,8 @@ export const TODO_VALIDATION_LIMITS = {
   tagNameMaxLength: 100,
   colorMaxLength: 20,
   emailMaxLength: 256,
+  displayNameMaxLength: 100,
+  phoneNumberMaxLength: 32,
   passwordMinLength: 8,
   passwordMaxLength: 128,
 } as const;
@@ -135,6 +140,33 @@ export interface AuthSessionResponse {
   sessionExpiresAtUtc: IsoUtcDateTimeString;
   rememberMe: boolean;
   user: AuthUserDto;
+}
+
+export interface AccountProfileDto {
+  id: string;
+  email: string;
+  displayName: string;
+  phoneNumber: string | null;
+  createdAtUtc: IsoUtcDateTimeString;
+  activeSessionCount: number;
+}
+
+export interface UpdateProfileRequest {
+  displayName?: string | null;
+  email?: string | null;
+  phoneNumber?: string | null;
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+  rememberMe?: boolean;
+}
+
+export interface ChangePasswordResponse {
+  message: string;
+  revokedSessionCount: number;
+  session: AuthSessionResponse;
 }
 
 export interface CategoryDto {

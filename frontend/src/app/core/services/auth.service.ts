@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import {
   Observable,
@@ -14,16 +14,12 @@ import {
 
 import { environment } from '../../../environments/environment';
 import {
-  API_ERROR_CODES,
-  API_ERROR_TYPES,
-  ApiErrorResponse,
-  ApiValidationErrorResponse,
   AuthSessionResponse,
   AuthUserDto,
   LoginRequest,
   RegisterRequest,
   TODO_API_ROUTES,
-  TodoApiError,
+  toTodoApiError,
 } from '../models/todo.models';
 
 export const CSRF_COOKIE_NAME = 'todoapp_csrf';
@@ -174,6 +170,16 @@ export class AuthService {
     this.initializationPromise = Promise.resolve(false);
   }
 
+  applyRefreshedSession(session: AuthSessionResponse): void {
+    this.applySession(session);
+  }
+
+  updateCurrentUserEmail(email: string): void {
+    this.userSignal.update((current) =>
+      current ? { ...current, email } : null
+    );
+  }
+
   private applySession(session: AuthSessionResponse): void {
     this.accessToken = session.accessToken;
     this.hasTokenSignal.set(true);
@@ -216,60 +222,8 @@ export class AuthService {
   }
 
   private handleError(error: unknown): Observable<never> {
-    if (error instanceof TodoApiError) {
-      return throwError(() => error);
-    }
-
-    if (error instanceof HttpErrorResponse) {
-      return throwError(() => new TodoApiError(this.extractErrorResponse(error)));
-    }
-
     return throwError(
-      () =>
-        new TodoApiError({
-          type: API_ERROR_TYPES.internalServerError,
-          title: 'Unexpected authentication error',
-          status: 500,
-          detail:
-            error instanceof Error
-              ? error.message
-              : 'An unexpected error occurred.',
-          errorCode: API_ERROR_CODES.internalServerError,
-        })
+      () => toTodoApiError(error, 'Authentication request failed')
     );
-  }
-
-  private extractErrorResponse(
-    error: HttpErrorResponse
-  ): ApiErrorResponse | ApiValidationErrorResponse {
-    const payload = error.error;
-    if (
-      typeof payload === 'object' &&
-      payload !== null &&
-      'title' in payload &&
-      'status' in payload &&
-      typeof payload.title === 'string' &&
-      typeof payload.status === 'number'
-    ) {
-      return payload as ApiErrorResponse | ApiValidationErrorResponse;
-    }
-
-    return {
-      type:
-        error.status === 401
-          ? API_ERROR_TYPES.unauthorized
-          : error.status === 429
-            ? API_ERROR_TYPES.rateLimitExceeded
-            : API_ERROR_TYPES.internalServerError,
-      title: error.statusText || 'Authentication request failed',
-      status: error.status || 500,
-      detail: error.message || 'Unable to complete authentication request.',
-      errorCode:
-        error.status === 401
-          ? API_ERROR_CODES.unauthorized
-          : error.status === 429
-            ? API_ERROR_CODES.rateLimitExceeded
-            : API_ERROR_CODES.internalServerError,
-    };
   }
 }
