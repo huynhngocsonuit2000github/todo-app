@@ -7,7 +7,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_HTTP_PORTS: "8080"
       ASPNETCORE_CONTENTROOT: /app
-      Persistence__LegacyOwnerEmail: ${PERSISTENCE_LEGACY_OWNER_EMAIL}
+      Persistence__LegacyOwnerEmail: ${PERSISTENCE_LEGACY_OWNER_EMAIL:-}
     volumes:
       - todo_data:/data
     healthcheck:
