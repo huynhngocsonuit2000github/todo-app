@@ -382,6 +382,49 @@ public sealed class TodoPersistenceTests : IDisposable
     }
 
     [Fact]
+    public void LatestMigrationTargetModel_MatchesModelSnapshot()
+    {
+        var dbPath = Path.Combine(_tempDirectory, "latest-migration-target-check.db");
+        using var dbContext = CreateDbContext($"Data Source={dbPath}");
+
+        var migrationsAssembly = dbContext.GetService<IMigrationsAssembly>();
+        var modelDiffer = dbContext.GetService<IMigrationsModelDiffer>();
+        var runtimeInitializer = dbContext.GetService<IModelRuntimeInitializer>();
+
+        Assert.NotNull(migrationsAssembly.ModelSnapshot);
+        Assert.NotEmpty(migrationsAssembly.Migrations);
+
+        var snapshotModel = migrationsAssembly.ModelSnapshot.Model;
+        if (snapshotModel is IMutableModel mutableSnapshotModel)
+        {
+            snapshotModel = mutableSnapshotModel.FinalizeModel();
+        }
+
+        snapshotModel = runtimeInitializer.Initialize(snapshotModel);
+
+        var latestMigrationEntry = migrationsAssembly.Migrations
+            .OrderBy(entry => entry.Key, StringComparer.Ordinal)
+            .Last();
+        var latestMigration = migrationsAssembly.CreateMigration(
+            latestMigrationEntry.Value,
+            dbContext.Database.ProviderName!);
+
+        var targetModel = latestMigration.TargetModel;
+        if (targetModel is IMutableModel mutableTargetModel)
+        {
+            targetModel = mutableTargetModel.FinalizeModel();
+        }
+
+        targetModel = runtimeInitializer.Initialize(targetModel);
+
+        var hasDifferences = modelDiffer.HasDifferences(
+            targetModel.GetRelationalModel(),
+            snapshotModel.GetRelationalModel());
+
+        Assert.False(hasDifferences);
+    }
+
+    [Fact]
     public async Task Todos_PersistAndRetainAllFieldsAcrossDbContextInstances()
     {
         var dbPath = Path.Combine(_tempDirectory, "persist-records.db");

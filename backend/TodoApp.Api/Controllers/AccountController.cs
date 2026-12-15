@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -38,14 +36,9 @@ public sealed class AccountController : ControllerBase
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<AccountProfileDto>> GetMeAsync(CancellationToken cancellationToken)
     {
-        var userId = GetAuthenticatedUserId();
-        if (string.IsNullOrWhiteSpace(userId))
+        if (!this.TryGetAuthenticatedUserId(out var userId, out var unauthorizedResult))
         {
-            return CreateProblemResult(
-                ApiErrorResponse.Unauthorized(
-                    "Authenticated user identity is missing.",
-                    GetInstance(),
-                    GetTraceId()));
+            return unauthorizedResult;
         }
 
         var result = await _accountService.GetProfileAsync(userId, cancellationToken);
@@ -79,14 +72,9 @@ public sealed class AccountController : ControllerBase
                 GetTraceId()));
         }
 
-        var userId = GetAuthenticatedUserId();
-        if (string.IsNullOrWhiteSpace(userId))
+        if (!this.TryGetAuthenticatedUserId(out var userId, out var unauthorizedResult))
         {
-            return CreateProblemResult(
-                ApiErrorResponse.Unauthorized(
-                    "Authenticated user identity is missing.",
-                    GetInstance(),
-                    GetTraceId()));
+            return unauthorizedResult;
         }
 
         var result = await _accountService.UpdateProfileAsync(userId, request, cancellationToken);
@@ -130,14 +118,9 @@ public sealed class AccountController : ControllerBase
                 GetTraceId()));
         }
 
-        var userId = GetAuthenticatedUserId();
-        if (string.IsNullOrWhiteSpace(userId))
+        if (!this.TryGetAuthenticatedUserId(out var userId, out var unauthorizedResult))
         {
-            return CreateProblemResult(
-                ApiErrorResponse.Unauthorized(
-                    "Authenticated user identity is missing.",
-                    GetInstance(),
-                    GetTraceId()));
+            return unauthorizedResult;
         }
 
         Request.Cookies.TryGetValue(AuthOptions.RefreshCookieName, out var currentRefreshToken);
@@ -169,10 +152,6 @@ public sealed class AccountController : ControllerBase
                 ApiErrorResponse.InternalServerError(GetInstance(), GetTraceId()))
         };
     }
-
-    private string? GetAuthenticatedUserId() =>
-        User.FindFirstValue(ClaimTypes.NameIdentifier)
-        ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub);
 
     private string? GetInstance() => Request?.Path.Value;
 
