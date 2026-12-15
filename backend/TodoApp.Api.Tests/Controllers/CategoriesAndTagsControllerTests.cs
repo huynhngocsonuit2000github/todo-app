@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
@@ -33,6 +35,17 @@ public sealed class CategoriesAndTagsControllerTests
         return (dbContext, connection);
     }
 
+    private static ControllerContext CreateControllerContext(string userId) =>
+        new()
+        {
+            HttpContext = new DefaultHttpContext
+            {
+                User = new ClaimsPrincipal(new ClaimsIdentity(
+                    new[] { new Claim(ClaimTypes.NameIdentifier, userId) },
+                    "TestAuth"))
+            }
+        };
+
     [Fact]
     public async Task CategoriesCrud_WorksAndPreservesTodosOnDelete()
     {
@@ -40,7 +53,11 @@ public sealed class CategoriesAndTagsControllerTests
         await using var _ = dbContext;
         await using var __ = connection;
 
-        var controller = new CategoriesController(dbContext);
+        var user = await TestAuthHelper.SeedUserAsync(dbContext);
+        var controller = new CategoriesController(dbContext)
+        {
+            ControllerContext = CreateControllerContext(user.Id)
+        };
 
         var createResult = await controller.CreateAsync(
             new CreateCategoryRequest { Name = "Work", Color = "#3b82f6" },
@@ -57,7 +74,8 @@ public sealed class CategoriesAndTagsControllerTests
             Description = "Q4",
             IsCompleted = false,
             CreatedAt = DateTime.UtcNow,
-            CategoryId = category.Id
+            CategoryId = category.Id,
+            UserId = user.Id
         };
         dbContext.Todos.Add(todo);
         await dbContext.SaveChangesAsync();
@@ -84,7 +102,11 @@ public sealed class CategoriesAndTagsControllerTests
         await using var _ = dbContext;
         await using var __ = connection;
 
-        var controller = new TagsController(dbContext);
+        var user = await TestAuthHelper.SeedUserAsync(dbContext);
+        var controller = new TagsController(dbContext)
+        {
+            ControllerContext = CreateControllerContext(user.Id)
+        };
 
         var createResult = await controller.CreateAsync(
             new CreateTagRequest { Name = "Urgent", Color = "#f59e0b" },
@@ -99,7 +121,8 @@ public sealed class CategoriesAndTagsControllerTests
             Title = "Pay bills",
             Description = "",
             IsCompleted = false,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow,
+            UserId = user.Id
         };
         todo.TodoTags.Add(new TodoTag { TagId = tag.Id });
         dbContext.Todos.Add(todo);
@@ -122,27 +145,28 @@ public sealed class CategoriesAndTagsControllerTests
         await using var _ = dbContext;
         await using var __ = connection;
 
-        var cat1 = new Category { Name = "Personal", Color = "#10b981" };
-        var cat2 = new Category { Name = "Work", Color = "#3b82f6" };
-        var tag1 = new Tag { Name = "Quick", Color = "#8b5cf6" };
+        var user = await TestAuthHelper.SeedUserAsync(dbContext);
+        var cat1 = new Category { Name = "Personal", Color = "#10b981", UserId = user.Id };
+        var cat2 = new Category { Name = "Work", Color = "#3b82f6", UserId = user.Id };
+        var tag1 = new Tag { Name = "Quick", Color = "#8b5cf6", UserId = user.Id };
         dbContext.Categories.AddRange(cat1, cat2);
         dbContext.Tags.Add(tag1);
         await dbContext.SaveChangesAsync();
 
-        var todo1 = new Todo { Title = "Buy milk", CreatedAt = DateTime.UtcNow, CategoryId = cat1.Id };
+        var todo1 = new Todo { Title = "Buy milk", CreatedAt = DateTime.UtcNow, CategoryId = cat1.Id, UserId = user.Id };
         todo1.TodoTags.Add(new TodoTag { TagId = tag1.Id });
-        var todo2 = new Todo { Title = "Write spec", CreatedAt = DateTime.UtcNow, CategoryId = cat2.Id };
+        var todo2 = new Todo { Title = "Write spec", CreatedAt = DateTime.UtcNow, CategoryId = cat2.Id, UserId = user.Id };
         dbContext.Todos.AddRange(todo1, todo2);
         await dbContext.SaveChangesAsync();
 
         var readService = new TodoReadService(dbContext);
 
-        var byCategory = await readService.GetAllAsync(new TodoQueryParameters { CategoryId = cat1.Id });
+        var byCategory = await readService.GetAllAsync(user.Id, new TodoQueryParameters { CategoryId = cat1.Id });
         Assert.Single(byCategory.Items);
         Assert.Equal("Buy milk", byCategory.Items[0].Title);
         Assert.Equal("Personal", byCategory.Items[0].Category?.Name);
 
-        var byTag = await readService.GetAllAsync(new TodoQueryParameters { TagId = tag1.Id });
+        var byTag = await readService.GetAllAsync(user.Id, new TodoQueryParameters { TagId = tag1.Id });
         Assert.Single(byTag.Items);
         Assert.Equal("Buy milk", byTag.Items[0].Title);
         Assert.Single(byTag.Items[0].Tags ?? Array.Empty<TagDto>());

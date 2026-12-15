@@ -3,6 +3,7 @@ import { of, throwError } from 'rxjs';
 
 import { TodoApiService, TodoItemDto } from '../../../../core/models/todo.models';
 import { TODO_API_SERVICE } from '../../../../core/services/todo-api.token';
+import { WorkspaceStateService } from '../../../../core/services/workspace-state.service';
 import { KanbanShellComponent } from './kanban-shell.component';
 
 describe('KanbanShellComponent', () => {
@@ -152,5 +153,39 @@ describe('KanbanShellComponent', () => {
 
     expect(apiSpy.updateTodoStatus).toHaveBeenCalledWith(2, { status: 'todo' });
     expect(component.todoItems().map((t) => t.id)).toEqual([1, 2]);
+  });
+
+  it('clears Kanban columns on logout and reloads when switching to a new user', async () => {
+    const workspaceState = TestBed.inject(WorkspaceStateService);
+    workspaceState.syncUser('user-a');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    workspaceState.clearWorkspaceState();
+    fixture.detectChanges();
+    expect(component.todos().length).toBe(0);
+
+    const userBTodo: TodoItemDto = {
+      id: 99,
+      title: 'User B Kanban card',
+      description: '',
+      isCompleted: false,
+      status: 'inProgress',
+      createdAt: '2026-12-15T10:00:00.000Z',
+      deadline: null,
+      priority: 'medium',
+      categoryId: null,
+      category: null,
+      tags: [],
+    };
+    apiSpy.listTodos.and.returnValue(of({ items: [userBTodo], totalCount: 1 }));
+
+    workspaceState.syncUser('user-b');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.todoItems().length).toBe(0);
+    expect(component.inProgressItems().map((t) => t.id)).toEqual([99]);
   });
 });

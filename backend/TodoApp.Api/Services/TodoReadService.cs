@@ -20,18 +20,20 @@ public sealed class TodoReadService : ITodoReadService
     }
 
     /// <inheritdoc />
-    public Task<TodoListResponse> GetAllAsync(CancellationToken cancellationToken = default)
+    public Task<TodoListResponse> GetAllAsync(string userId, CancellationToken cancellationToken = default)
     {
-        return GetAllAsync(new TodoQueryParameters(), cancellationToken);
+        return GetAllAsync(userId, new TodoQueryParameters(), cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task<TodoListResponse> GetAllAsync(TodoQueryParameters query, CancellationToken cancellationToken = default)
+    public async Task<TodoListResponse> GetAllAsync(string userId, TodoQueryParameters query, CancellationToken cancellationToken = default)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(userId);
         ArgumentNullException.ThrowIfNull(query);
 
         IQueryable<Todo> todosQuery = _dbContext.Todos
             .AsNoTracking()
+            .Where(todo => todo.UserId == userId)
             .Include(todo => todo.Category)
             .Include(todo => todo.TodoTags)
             .ThenInclude(tt => tt.Tag);
@@ -127,8 +129,10 @@ public sealed class TodoReadService : ITodoReadService
     }
 
     /// <inheritdoc />
-    public async Task<TodoItemDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<TodoItemDto?> GetByIdAsync(string userId, int id, CancellationToken cancellationToken = default)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(userId);
+
         if (id < TodoContractConstants.MinId)
         {
             return null;
@@ -139,7 +143,7 @@ public sealed class TodoReadService : ITodoReadService
             .Include(todo => todo.Category)
             .Include(todo => todo.TodoTags)
             .ThenInclude(tt => tt.Tag)
-            .SingleOrDefaultAsync(todo => todo.Id == id, cancellationToken);
+            .SingleOrDefaultAsync(todo => todo.Id == id && todo.UserId == userId, cancellationToken);
 
         return entity is null ? null : MapToDto(entity);
     }

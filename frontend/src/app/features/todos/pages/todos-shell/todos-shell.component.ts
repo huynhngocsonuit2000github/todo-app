@@ -4,11 +4,13 @@ import {
   DestroyRef,
   OnInit,
   computed,
+  effect,
   inject,
   signal,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import {
   DEFAULT_TODO_QUERY,
   TodoApiError,
@@ -26,6 +28,7 @@ import type {
 } from '../../../../core/models/todo.models';
 import { TODO_API_SERVICE } from '../../../../core/services/todo-api.token';
 import { TODO_MOCK_CLOCK } from '../../../../core/services/todo-mock.service';
+import { WorkspaceStateService } from '../../../../core/services/workspace-state.service';
 import { TodoStatisticsPanelComponent } from '../../../statistics/components/todo-statistics-panel/todo-statistics-panel.component';
 import {
   TodoFormComponent,
@@ -50,9 +53,14 @@ import { TodoQueryBarComponent } from '../../components/todo-query-bar/todo-quer
 export class TodosShellComponent implements OnInit {
   private readonly todoApi = inject(TODO_API_SERVICE);
   private readonly mockClock = inject(TODO_MOCK_CLOCK, { optional: true });
+  private readonly workspaceState = inject(WorkspaceStateService);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly todoForm = viewChild(TodoFormComponent);
+  private loadTodosSub: Subscription | null = null;
+  private loadStatsSub: Subscription | null = null;
+  private loadCategoriesSub: Subscription | null = null;
+  private loadTagsSub: Subscription | null = null;
 
   readonly query = signal<NormalizedTodoQuery>(DEFAULT_TODO_QUERY);
   readonly items = signal<readonly TodoItemDto[]>([]);
@@ -78,27 +86,99 @@ export class TodosShellComponent implements OnInit {
     return count === 1 ? '1 item' : `${count} items`;
   });
 
+  constructor() {
+    let lastGeneration = this.workspaceState.sessionGeneration();
+    effect(() => {
+      const currentGeneration = this.workspaceState.sessionGeneration();
+      if (currentGeneration === lastGeneration) {
+        return;
+      }
+
+      lastGeneration = currentGeneration;
+      this.resetWorkspaceViewState();
+      if (this.workspaceState.activeUserId() !== null) {
+        this.loadTodos();
+        this.loadStatistics();
+        this.loadCategoriesAndTags();
+      }
+    });
+  }
+
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => {
+      this.cancelPendingLoads();
+    });
     this.loadTodos();
     this.loadStatistics();
     this.loadCategoriesAndTags();
   }
 
+  private cancelPendingLoads(): void {
+    this.loadTodosSub?.unsubscribe();
+    this.loadStatsSub?.unsubscribe();
+    this.loadCategoriesSub?.unsubscribe();
+    this.loadTagsSub?.unsubscribe();
+  }
+
+  private resetWorkspaceViewState(): void {
+    this.cancelPendingLoads();
+    this.query.set(DEFAULT_TODO_QUERY);
+    this.items.set([]);
+    this.totalCount.set(0);
+    this.loading.set(false);
+    this.pendingIds.set([]);
+    this.errorMessage.set(null);
+    this.actionErrorMessage.set(null);
+    this.saving.set(false);
+    this.editingTodo.set(null);
+    this.statusMessage.set(null);
+    this.statistics.set(null);
+    this.statisticsLoading.set(false);
+    this.statisticsError.set(null);
+    this.categories.set([]);
+    this.tags.set([]);
+    this.clearFormErrors();
+    this.todoForm()?.resetForm();
+  }
+
   private loadCategoriesAndTags(): void {
-    this.todoApi
+    const requestGen = this.workspaceState.sessionGeneration();
+    this.loadCategoriesSub?.unsubscribe();
+    this.loadCategoriesSub = this.todoApi
       .listCategories()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (cats) => this.categories.set(cats),
-        error: () => this.actionErrorMessage.set('Failed to load categories.'),
+        next: (cats) => {
+          if (requestGen !== this.workspaceState.sessionGeneration()) {
+            return;
+          }
+          this.categories.set(cats);
+        },
+        error: () => {
+          if (requestGen !== this.workspaceState.sessionGeneration()) {
+            return;
+          }
+          this.actionErrorMessage.set('Failed to load categories.');
+        },
       });
 
-    this.todoApi
+    this.loadTagsSub?.unsubscribe();
+    this.loadTagsSub = this.todoApi
       .listTags()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (tags) => this.tags.set(tags),
-        error: () => this.actionErrorMessage.set('Failed to load tags.'),
+        next: (tags) => {
+          if (requestGen !== this.workspaceState.sessionGeneration()) {
+            return;
+          }
+          this.tags.set(tags);
+        },
+        error: () => {
+          if (requestGen !== this.workspaceState.sessionGeneration()) {
+            return;
+          }
+          this.actionErrorMessage.set('Failed to load tags.');
+        },
       });
   }
 
@@ -177,11 +257,13 @@ export class TodosShellComponent implements OnInit {
   }
 
   loadTodos(): void {
+    this.loadTodosSub?.unsubscribe();
+    const requestGen = this.workspaceState.sessionGeneration();
     this.loading.set(true);
     this.errorMessage.set(null);
     const current = this.query();
 
-    this.todoApi
+    this.loadTodosSub = this.todoApi
       .listTodos({
         search: current.search,
         status: current.status,
@@ -195,11 +277,17 @@ export class TodosShellComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (response) => {
+          if (requestGen !== this.workspaceState.sessionGeneration()) {
+            return;
+          }
           this.items.set(response.items);
           this.totalCount.set(response.totalCount);
           this.loading.set(false);
         },
         error: (err: unknown) => {
+          if (requestGen !== this.workspaceState.sessionGeneration()) {
+            return;
+          }
           this.errorMessage.set(this.extractErrorMessage(err, 'Unable to load todos.'));
           this.loading.set(false);
         },
@@ -279,18 +367,26 @@ export class TodosShellComponent implements OnInit {
   }
 
   loadStatistics(): void {
+    this.loadStatsSub?.unsubscribe();
+    const requestGen = this.workspaceState.sessionGeneration();
     this.statisticsLoading.set(true);
     this.statisticsError.set(null);
 
-    this.todoApi
+    this.loadStatsSub = this.todoApi
       .getStatistics()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (stats) => {
+          if (requestGen !== this.workspaceState.sessionGeneration()) {
+            return;
+          }
           this.statistics.set(stats);
           this.statisticsLoading.set(false);
         },
         error: (err: unknown) => {
+          if (requestGen !== this.workspaceState.sessionGeneration()) {
+            return;
+          }
           this.statisticsError.set(
             this.extractErrorMessage(err, 'Unable to load todo statistics.')
           );

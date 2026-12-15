@@ -90,12 +90,14 @@ public sealed class TodosReadControllerTests : IDisposable
     public async Task GetAll_WhenTodosExist_ReturnsAllPersistedTodosOrderedByCreatedAtDescThenIdDesc()
     {
         using var factory = CreateFactory("list-persisted.db");
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(factory);
         var sharedCreatedAt = new DateTime(2026, 12, 13, 10, 0, 0, DateTimeKind.Utc);
         var olderCreatedAt = new DateTime(2026, 12, 12, 9, 30, 0, DateTimeKind.Utc);
         var deadline = new DateTime(2026, 12, 20, 17, 0, 0, DateTimeKind.Utc);
 
         var seededIds = await SeedTodosAsync(
             factory,
+            session.UserId,
             new Todo
             {
                 Title = "Older todo",
@@ -121,8 +123,7 @@ public sealed class TodosReadControllerTests : IDisposable
                 Deadline = null
             });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
-        using var response = await client.GetAsync(TodoApiRoutes.Todos);
+        using var response = await session.Client.GetAsync(TodoApiRoutes.Todos);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -174,11 +175,13 @@ public sealed class TodosReadControllerTests : IDisposable
     public async Task GetById_WhenTodoExists_ReturnsOkWithPersistedFields()
     {
         using var factory = CreateFactory("detail-persisted.db");
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(factory);
         var createdAt = new DateTime(2026, 12, 13, 11, 15, 0, DateTimeKind.Utc);
         var deadline = new DateTime(2026, 12, 21, 18, 45, 0, DateTimeKind.Utc);
 
         var seededIds = await SeedTodosAsync(
             factory,
+            session.UserId,
             new Todo
             {
                 Title = "Inspect detail endpoint",
@@ -188,8 +191,7 @@ public sealed class TodosReadControllerTests : IDisposable
                 Deadline = deadline
             });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
-        using var response = await client.GetAsync(TodoApiRoutes.TodoById(seededIds[0]));
+        using var response = await session.Client.GetAsync(TodoApiRoutes.TodoById(seededIds[0]));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -221,8 +223,10 @@ public sealed class TodosReadControllerTests : IDisposable
     public async Task GetById_WhenIdDoesNotExistOrIsOutOfRange_ReturnsNotFound(int missingId)
     {
         using var factory = CreateFactory($"missing-id-{missingId}.db");
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(factory);
         await SeedTodosAsync(
             factory,
+            session.UserId,
             new Todo
             {
                 Title = "Existing item",
@@ -232,8 +236,7 @@ public sealed class TodosReadControllerTests : IDisposable
                 Deadline = null
             });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
-        using var response = await client.GetAsync(TodoApiRoutes.TodoById(missingId));
+        using var response = await session.Client.GetAsync(TodoApiRoutes.TodoById(missingId));
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -254,14 +257,17 @@ public sealed class TodosReadControllerTests : IDisposable
     {
         var dbPath = Path.Combine(_tempDirectory, "restart-read.db");
         var connectionString = $"Data Source={dbPath}";
+        var ownerEmail = $"restart-owner-{Guid.NewGuid():N}@example.com";
         var createdAt = new DateTime(2026, 12, 13, 14, 0, 0, DateTimeKind.Utc);
         var deadline = new DateTime(2026, 12, 22, 9, 0, 0, DateTimeKind.Utc);
         int persistedId;
 
         using (var initialHost = new SqliteWebApplicationFactory(connectionString))
         {
+            using var initialSession = await TestAuthHelper.CreateAuthenticatedSessionAsync(initialHost, ownerEmail);
             var seededIds = await SeedTodosAsync(
                 initialHost,
+                initialSession.UserId,
                 new Todo
                 {
                     Title = "Persist across restart",
@@ -276,7 +282,8 @@ public sealed class TodosReadControllerTests : IDisposable
         SqliteConnection.ClearAllPools();
 
         using var restartedHost = new SqliteWebApplicationFactory(connectionString);
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(restartedHost);
+        using var ownerSession = await TestAuthHelper.LoginAuthenticatedSessionAsync(restartedHost, ownerEmail);
+        var client = ownerSession.Client;
 
         using var listResponse = await client.GetAsync(TodoApiRoutes.Todos);
         Assert.Equal(HttpStatusCode.OK, listResponse.StatusCode);
@@ -303,10 +310,12 @@ public sealed class TodosReadControllerTests : IDisposable
     public async Task GetAll_WithSearchQuery_FiltersByTitleCaseInsensitively()
     {
         using var factory = CreateFactory("search-title.db");
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(factory);
         var baseTime = new DateTime(2026, 12, 13, 10, 0, 0, DateTimeKind.Utc);
 
         await SeedTodosAsync(
             factory,
+            session.UserId,
             new Todo
             {
                 Title = "Buy groceries",
@@ -332,8 +341,7 @@ public sealed class TodosReadControllerTests : IDisposable
                 Deadline = null
             });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
-        using var response = await client.GetAsync($"{TodoApiRoutes.Todos}?search=grocer");
+        using var response = await session.Client.GetAsync($"{TodoApiRoutes.Todos}?search=grocer");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -352,10 +360,12 @@ public sealed class TodosReadControllerTests : IDisposable
     public async Task GetAll_WithStatusFilter_ReturnsMatchingTodos(string status, string[] expectedTitles)
     {
         using var factory = CreateFactory($"status-filter-{status}.db");
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(factory);
         var baseTime = new DateTime(2026, 12, 13, 10, 0, 0, DateTimeKind.Utc);
 
         await SeedTodosAsync(
             factory,
+            session.UserId,
             new Todo
             {
                 Title = "Active task",
@@ -373,8 +383,7 @@ public sealed class TodosReadControllerTests : IDisposable
                 Deadline = null
             });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
-        using var response = await client.GetAsync($"{TodoApiRoutes.Todos}?status={status}");
+        using var response = await session.Client.GetAsync($"{TodoApiRoutes.Todos}?status={status}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -388,10 +397,12 @@ public sealed class TodosReadControllerTests : IDisposable
     public async Task GetAll_WithSearchAndStatusCombined_AppliesBothFilters()
     {
         using var factory = CreateFactory("combined-search-status.db");
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(factory);
         var baseTime = new DateTime(2026, 12, 13, 10, 0, 0, DateTimeKind.Utc);
 
         await SeedTodosAsync(
             factory,
+            session.UserId,
             new Todo
             {
                 Title = "Deploy API",
@@ -417,8 +428,7 @@ public sealed class TodosReadControllerTests : IDisposable
                 Deadline = null
             });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
-        using var response = await client.GetAsync($"{TodoApiRoutes.Todos}?search=deploy&status=active");
+        using var response = await session.Client.GetAsync($"{TodoApiRoutes.Todos}?search=deploy&status=active");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -434,10 +444,12 @@ public sealed class TodosReadControllerTests : IDisposable
     public async Task GetAll_WithDeadlineHasDeadline_ExcludesTodosWithoutDeadlines()
     {
         using var factory = CreateFactory("deadline-has-deadline.db");
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(factory);
         var baseTime = new DateTime(2026, 12, 13, 10, 0, 0, DateTimeKind.Utc);
 
         await SeedTodosAsync(
             factory,
+            session.UserId,
             new Todo
             {
                 Title = "Scheduled todo",
@@ -455,8 +467,7 @@ public sealed class TodosReadControllerTests : IDisposable
                 Deadline = null
             });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
-        using var response = await client.GetAsync($"{TodoApiRoutes.Todos}?deadline=hasDeadline");
+        using var response = await session.Client.GetAsync($"{TodoApiRoutes.Todos}?deadline=hasDeadline");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -472,12 +483,14 @@ public sealed class TodosReadControllerTests : IDisposable
     public async Task GetAll_WithDeadlineRange_ReturnsInclusiveMatchesAndExcludesNullDeadlines()
     {
         using var factory = CreateFactory("deadline-range.db");
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(factory);
         var baseTime = new DateTime(2026, 12, 10, 10, 0, 0, DateTimeKind.Utc);
         var rangeStart = new DateTime(2026, 12, 14, 0, 0, 0, DateTimeKind.Utc);
         var rangeEnd = new DateTime(2026, 12, 20, 23, 59, 59, 999, DateTimeKind.Utc);
 
         await SeedTodosAsync(
             factory,
+            session.UserId,
             new Todo
             {
                 Title = "Before range",
@@ -527,10 +540,9 @@ public sealed class TodosReadControllerTests : IDisposable
                 Deadline = null
             });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
         var fromParam = Uri.EscapeDataString("2026-12-14T00:00:00.000Z");
         var toParam = Uri.EscapeDataString("2026-12-20T23:59:59.999Z");
-        using var response = await client.GetAsync(
+        using var response = await session.Client.GetAsync(
             $"{TodoApiRoutes.Todos}?deadline=hasDeadline&deadlineFrom={fromParam}&deadlineTo={toParam}&sortBy=deadline&sortDirection=asc");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -547,12 +559,14 @@ public sealed class TodosReadControllerTests : IDisposable
     public async Task GetAll_WithTimezoneOffsetDeadlineBounds_RespectsLocalTimezoneBoundaries()
     {
         using var factory = CreateFactory("deadline-timezone-bounds.db");
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(factory);
         var baseTime = new DateTime(2026, 12, 10, 10, 0, 0, DateTimeKind.Utc);
 
         // Local day 2026-12-14 in UTC-05:00 spans:
         //   2026-12-14T05:00:00Z .. 2026-12-15T04:59:59Z
         await SeedTodosAsync(
             factory,
+            session.UserId,
             new Todo
             {
                 Title = "Previous local day (23:59 UTC-5)",
@@ -586,10 +600,9 @@ public sealed class TodosReadControllerTests : IDisposable
                 Deadline = new DateTime(2026, 12, 15, 5, 0, 0, DateTimeKind.Utc)
             });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
         var fromParam = Uri.EscapeDataString("2026-12-14T00:00:00-05:00");
         var toParam = Uri.EscapeDataString("2026-12-14T23:59:59-05:00");
-        using var response = await client.GetAsync(
+        using var response = await session.Client.GetAsync(
             $"{TodoApiRoutes.Todos}?deadlineFrom={fromParam}&deadlineTo={toParam}&sortBy=deadline&sortDirection=asc");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -625,9 +638,11 @@ public sealed class TodosReadControllerTests : IDisposable
     {
         var fixedNow = new DateTimeOffset(2026, 12, 13, 12, 0, 0, TimeSpan.Zero);
         using var factory = CreateFactory("deadline-status-filter.db", new FixedTimeProvider(fixedNow));
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(factory);
 
         await SeedTodosAsync(
             factory,
+            session.UserId,
             new Todo
             {
                 Title = "Overdue active",
@@ -669,7 +684,7 @@ public sealed class TodosReadControllerTests : IDisposable
                 Deadline = null
             });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
+        var client = session.Client;
 
         var overduePayload = await client.GetFromJsonAsync<TodoListResponse>(
             $"{TodoApiRoutes.Todos}?deadline=overdue",
@@ -700,10 +715,12 @@ public sealed class TodosReadControllerTests : IDisposable
     public async Task GetAll_WithSortByDeadline_OrdersByDeadlineAndPlacesNullDeadlinesLast()
     {
         using var factory = CreateFactory("sort-by-deadline.db");
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(factory);
         var baseTime = new DateTime(2026, 12, 13, 10, 0, 0, DateTimeKind.Utc);
 
         await SeedTodosAsync(
             factory,
+            session.UserId,
             new Todo
             {
                 Title = "Later deadline",
@@ -729,7 +746,7 @@ public sealed class TodosReadControllerTests : IDisposable
                 Deadline = new DateTime(2026, 12, 15, 10, 0, 0, DateTimeKind.Utc)
             });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
+        var client = session.Client;
 
         var ascPayload = await client.GetFromJsonAsync<TodoListResponse>(
             $"{TodoApiRoutes.Todos}?sortBy=deadline&sortDirection=asc",
@@ -824,10 +841,12 @@ public sealed class TodosReadControllerTests : IDisposable
     public async Task GetAll_WithPriorityFilter_ReturnsMatchingTodos(string priority, string[] expectedTitles)
     {
         using var factory = CreateFactory($"priority-filter-{priority}.db");
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(factory);
         var baseTime = new DateTime(2026, 12, 13, 10, 0, 0, DateTimeKind.Utc);
 
         await SeedTodosAsync(
             factory,
+            session.UserId,
             new Todo
             {
                 Title = "Low task",
@@ -853,8 +872,7 @@ public sealed class TodosReadControllerTests : IDisposable
                 Priority = TodoPriority.High
             });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
-        using var response = await client.GetAsync($"{TodoApiRoutes.Todos}?priority={priority}");
+        using var response = await session.Client.GetAsync($"{TodoApiRoutes.Todos}?priority={priority}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -868,10 +886,12 @@ public sealed class TodosReadControllerTests : IDisposable
     public async Task GetAll_WithPrioritySearchStatusAndSortingCombined_ReturnsExpectedOrderAndMatches()
     {
         using var factory = CreateFactory("combined-priority-sort.db");
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(factory);
         var baseTime = new DateTime(2026, 12, 13, 10, 0, 0, DateTimeKind.Utc);
 
         await SeedTodosAsync(
             factory,
+            session.UserId,
             new Todo
             {
                 Title = "Audit API low",
@@ -905,7 +925,7 @@ public sealed class TodosReadControllerTests : IDisposable
                 Priority = TodoPriority.High
             });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
+        var client = session.Client;
 
         using var sortedDescResponse = await client.GetAsync(
             $"{TodoApiRoutes.Todos}?search=audit&status=active&sortBy=priority&sortDirection=desc");
@@ -957,10 +977,16 @@ public sealed class TodosReadControllerTests : IDisposable
 
     private static async Task<int[]> SeedTodosAsync(
         WebApplicationFactory<Program> factory,
+        string userId,
         params Todo[] todos)
     {
         using var scope = factory.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<TodoDbContext>();
+
+        foreach (var todo in todos)
+        {
+            todo.UserId = userId;
+        }
 
         dbContext.Todos.AddRange(todos);
         await dbContext.SaveChangesAsync();

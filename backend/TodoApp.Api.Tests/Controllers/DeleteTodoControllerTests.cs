@@ -36,7 +36,8 @@ public sealed class DeleteTodoControllerTests : IDisposable
     [Fact]
     public async Task DeleteTodo_ExistingTodo_Returns204AndRemovesRecord()
     {
-        var seededId = await SeedTodoAsync(_factory, new Todo
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(_factory);
+        var seededId = await SeedTodoAsync(_factory, session.UserId, new Todo
         {
             Title = "Todo to delete",
             Description = "Should no longer exist after DELETE.",
@@ -45,7 +46,7 @@ public sealed class DeleteTodoControllerTests : IDisposable
             Deadline = new DateTime(2026, 12, 20, 18, 0, 0, DateTimeKind.Utc)
         });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
+        var client = session.Client;
         using var response = await client.DeleteAsync(TodoApiRoutes.TodoById(seededId));
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
@@ -68,7 +69,8 @@ public sealed class DeleteTodoControllerTests : IDisposable
     [Fact]
     public async Task DeleteTodo_CompletedTodo_Returns204AndRemovesRecord()
     {
-        var seededId = await SeedTodoAsync(_factory, new Todo
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(_factory);
+        var seededId = await SeedTodoAsync(_factory, session.UserId, new Todo
         {
             Title = "Completed todo to delete",
             Description = string.Empty,
@@ -77,7 +79,7 @@ public sealed class DeleteTodoControllerTests : IDisposable
             Deadline = null
         });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
+        var client = session.Client;
         using var response = await client.DeleteAsync(TodoApiRoutes.TodoById(seededId));
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
@@ -89,7 +91,8 @@ public sealed class DeleteTodoControllerTests : IDisposable
     [Fact]
     public async Task DeleteTodo_DoesNotAffectOtherTodos()
     {
-        var targetId = await SeedTodoAsync(_factory, new Todo
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(_factory);
+        var targetId = await SeedTodoAsync(_factory, session.UserId, new Todo
         {
             Title = "Delete target",
             Description = "First item",
@@ -98,7 +101,7 @@ public sealed class DeleteTodoControllerTests : IDisposable
         });
 
         var remainingCreatedAt = new DateTime(2026, 12, 13, 9, 0, 0, DateTimeKind.Utc);
-        var remainingId = await SeedTodoAsync(_factory, new Todo
+        var remainingId = await SeedTodoAsync(_factory, session.UserId, new Todo
         {
             Title = "Remaining todo",
             Description = "Must stay persisted",
@@ -106,7 +109,7 @@ public sealed class DeleteTodoControllerTests : IDisposable
             CreatedAt = remainingCreatedAt
         });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
+        var client = session.Client;
         using var response = await client.DeleteAsync(TodoApiRoutes.TodoById(targetId));
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
@@ -132,7 +135,8 @@ public sealed class DeleteTodoControllerTests : IDisposable
     [Fact]
     public async Task DeleteTodo_SubsequentDeleteForSameId_Returns404ProblemDetails()
     {
-        var seededId = await SeedTodoAsync(_factory, new Todo
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(_factory);
+        var seededId = await SeedTodoAsync(_factory, session.UserId, new Todo
         {
             Title = "Delete twice",
             Description = string.Empty,
@@ -140,7 +144,7 @@ public sealed class DeleteTodoControllerTests : IDisposable
             CreatedAt = new DateTime(2026, 12, 13, 10, 0, 0, DateTimeKind.Utc)
         });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
+        var client = session.Client;
 
         using var firstResponse = await client.DeleteAsync(TodoApiRoutes.TodoById(seededId));
         Assert.Equal(HttpStatusCode.NoContent, firstResponse.StatusCode);
@@ -205,12 +209,14 @@ public sealed class DeleteTodoControllerTests : IDisposable
 
         try
         {
+            var ownerEmail = $"delete-restart-{Guid.NewGuid():N}@example.com";
             int deletedId;
             int keptId;
 
             using (var firstHost = new DeleteTodoApiFactory(restartDbPath, deleteOnDispose: false))
             {
-                deletedId = await SeedTodoAsync(firstHost, new Todo
+                using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(firstHost, ownerEmail);
+                deletedId = await SeedTodoAsync(firstHost, session.UserId, new Todo
                 {
                     Title = "Deleted before restart",
                     Description = "Should remain deleted.",
@@ -218,7 +224,7 @@ public sealed class DeleteTodoControllerTests : IDisposable
                     CreatedAt = new DateTime(2026, 12, 13, 11, 0, 0, DateTimeKind.Utc)
                 });
 
-                keptId = await SeedTodoAsync(firstHost, new Todo
+                keptId = await SeedTodoAsync(firstHost, session.UserId, new Todo
                 {
                     Title = "Kept across restart",
                     Description = "Should still exist.",
@@ -226,8 +232,7 @@ public sealed class DeleteTodoControllerTests : IDisposable
                     CreatedAt = new DateTime(2026, 12, 13, 11, 5, 0, DateTimeKind.Utc)
                 });
 
-                using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(firstHost);
-                using var deleteResponse = await client.DeleteAsync(TodoApiRoutes.TodoById(deletedId));
+                using var deleteResponse = await session.Client.DeleteAsync(TodoApiRoutes.TodoById(deletedId));
                 Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
             }
 
@@ -235,7 +240,8 @@ public sealed class DeleteTodoControllerTests : IDisposable
 
             using (var secondHost = new DeleteTodoApiFactory(restartDbPath, deleteOnDispose: false))
             {
-                using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(secondHost);
+                using var session = await TestAuthHelper.LoginAuthenticatedSessionAsync(secondHost, ownerEmail);
+                var client = session.Client;
 
                 using var deletedGet = await client.GetAsync(TodoApiRoutes.TodoById(deletedId));
                 Assert.Equal(HttpStatusCode.NotFound, deletedGet.StatusCode);
@@ -256,8 +262,9 @@ public sealed class DeleteTodoControllerTests : IDisposable
         }
     }
 
-    private static async Task<int> SeedTodoAsync(WebApplicationFactory<Program> factory, Todo todo)
+    private static async Task<int> SeedTodoAsync(WebApplicationFactory<Program> factory, string userId, Todo todo)
     {
+        todo.UserId = userId;
         using var scope = factory.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<TodoDbContext>();
         dbContext.Todos.Add(todo);

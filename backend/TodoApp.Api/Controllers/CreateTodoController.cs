@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using TodoApp.Api.Configuration;
 using TodoApp.Api.Contracts;
 using TodoApp.Api.Entities;
 using TodoApp.Api.Persistence;
@@ -35,9 +36,14 @@ public sealed class CreateTodoController : ControllerBase
     [ProducesResponseType(typeof(TodoItemDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<TodoItemDto>> CreateAsync(
-        [FromBody] CreateTodoRequest request,
+        [FromBody] CreateTodoRequest? request,
         CancellationToken cancellationToken)
     {
+        if (!this.TryGetAuthenticatedUserId(out var userId, out var unauthorizedResult))
+        {
+            return unauthorizedResult;
+        }
+
         if (request is null)
         {
             ModelState.AddModelError(string.Empty, "Request body is required.");
@@ -72,7 +78,7 @@ public sealed class CreateTodoController : ControllerBase
         if (request.CategoryId.HasValue)
         {
             var categoryExists = await _dbContext.Categories
-                .AnyAsync(c => c.Id == request.CategoryId.Value, cancellationToken);
+                .AnyAsync(c => c.Id == request.CategoryId.Value && c.UserId == userId, cancellationToken);
             if (!categoryExists)
             {
                 return BadRequest(ApiValidationErrorResponse.Create(
@@ -99,7 +105,8 @@ public sealed class CreateTodoController : ControllerBase
             Deadline = normalizedDeadline,
             Priority = priority,
             Status = status,
-            CategoryId = request.CategoryId
+            CategoryId = request.CategoryId,
+            UserId = userId
         };
 
         if (request.TagIds is { Count: > 0 })
@@ -117,7 +124,7 @@ public sealed class CreateTodoController : ControllerBase
 
             var distinctTagIds = request.TagIds.Distinct().ToList();
             var existingTagIds = await _dbContext.Tags
-                .Where(tag => distinctTagIds.Contains(tag.Id))
+                .Where(tag => tag.UserId == userId && distinctTagIds.Contains(tag.Id))
                 .Select(tag => tag.Id)
                 .ToListAsync(cancellationToken);
 
@@ -145,7 +152,7 @@ public sealed class CreateTodoController : ControllerBase
         var category = todo.CategoryId.HasValue
             ? await _dbContext.Categories
                 .AsNoTracking()
-                .Where(c => c.Id == todo.CategoryId.Value)
+                .Where(c => c.Id == todo.CategoryId.Value && c.UserId == userId)
                 .Select(c => new CategoryDto(c.Id, c.Name, c.Color))
                 .FirstOrDefaultAsync(cancellationToken)
             : null;
@@ -153,7 +160,7 @@ public sealed class CreateTodoController : ControllerBase
         var tags = todo.TodoTags.Count > 0
             ? await _dbContext.TodoTags
                 .AsNoTracking()
-                .Where(tt => tt.TodoId == todo.Id)
+                .Where(tt => tt.TodoId == todo.Id && tt.Todo.UserId == userId && tt.Tag.UserId == userId)
                 .Select(tt => new TagDto(tt.Tag.Id, tt.Tag.Name, tt.Tag.Color))
                 .ToListAsync(cancellationToken)
             : new List<TagDto>();

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TodoApp.Api.Configuration;
 using TodoApp.Api.Contracts;
 using TodoApp.Api.Services;
 
@@ -32,12 +33,17 @@ public sealed class SubtasksController : ControllerBase
         [FromRoute] int todoId,
         CancellationToken cancellationToken)
     {
+        if (!this.TryGetAuthenticatedUserId(out var userId, out var unauthorizedResult))
+        {
+            return unauthorizedResult;
+        }
+
         if (todoId < TodoContractConstants.MinId)
         {
             return CreateIdValidationError("todoId", "TodoId must be a positive integer.");
         }
 
-        var response = await _subtaskService.GetByTodoIdAsync(todoId, cancellationToken);
+        var response = await _subtaskService.GetByTodoIdAsync(userId, todoId, cancellationToken);
         if (response is null)
         {
             return CreateTodoNotFound(todoId);
@@ -56,6 +62,11 @@ public sealed class SubtasksController : ControllerBase
         [FromBody] CreateSubtaskRequest? request,
         CancellationToken cancellationToken)
     {
+        if (!this.TryGetAuthenticatedUserId(out var userId, out var unauthorizedResult))
+        {
+            return unauthorizedResult;
+        }
+
         if (todoId < TodoContractConstants.MinId)
         {
             return CreateIdValidationError("todoId", "TodoId must be a positive integer.");
@@ -66,7 +77,7 @@ public sealed class SubtasksController : ControllerBase
             return CreateInvalidRequest("Request body is required.");
         }
 
-        var created = await _subtaskService.CreateAsync(todoId, request, cancellationToken);
+        var created = await _subtaskService.CreateAsync(userId, todoId, request, cancellationToken);
         if (created is null)
         {
             return CreateTodoNotFound(todoId);
@@ -86,6 +97,11 @@ public sealed class SubtasksController : ControllerBase
         [FromBody] UpdateSubtaskRequest? request,
         CancellationToken cancellationToken)
     {
+        if (!this.TryGetAuthenticatedUserId(out var userId, out var unauthorizedResult))
+        {
+            return unauthorizedResult;
+        }
+
         if (todoId < TodoContractConstants.MinId)
         {
             return CreateIdValidationError("todoId", "TodoId must be a positive integer.");
@@ -101,7 +117,7 @@ public sealed class SubtasksController : ControllerBase
             return CreateInvalidRequest("Request body is required.");
         }
 
-        var (todoExists, updated) = await _subtaskService.UpdateAsync(todoId, subtaskId, request, cancellationToken);
+        var (todoExists, updated) = await _subtaskService.UpdateAsync(userId, todoId, subtaskId, request, cancellationToken);
         if (!todoExists)
         {
             return CreateTodoNotFound(todoId);
@@ -126,6 +142,11 @@ public sealed class SubtasksController : ControllerBase
         [FromBody] UpdateSubtaskCompletionRequest? request,
         CancellationToken cancellationToken)
     {
+        if (!this.TryGetAuthenticatedUserId(out var userId, out var unauthorizedResult))
+        {
+            return unauthorizedResult;
+        }
+
         if (todoId < TodoContractConstants.MinId)
         {
             return CreateIdValidationError("todoId", "TodoId must be a positive integer.");
@@ -147,6 +168,7 @@ public sealed class SubtasksController : ControllerBase
         }
 
         var (todoExists, updated) = await _subtaskService.UpdateCompletionAsync(
+            userId,
             todoId,
             subtaskId,
             isCompleted,
@@ -174,6 +196,11 @@ public sealed class SubtasksController : ControllerBase
         [FromRoute] int subtaskId,
         CancellationToken cancellationToken)
     {
+        if (!this.TryGetAuthenticatedUserId(out var userId, out var unauthorizedResult))
+        {
+            return unauthorizedResult;
+        }
+
         if (todoId < TodoContractConstants.MinId)
         {
             return CreateIdValidationError("todoId", "TodoId must be a positive integer.");
@@ -184,7 +211,7 @@ public sealed class SubtasksController : ControllerBase
             return CreateIdValidationError("subtaskId", "SubtaskId must be a positive integer.");
         }
 
-        var (todoExists, subtaskDeleted) = await _subtaskService.DeleteAsync(todoId, subtaskId, cancellationToken);
+        var (todoExists, subtaskDeleted) = await _subtaskService.DeleteAsync(userId, todoId, subtaskId, cancellationToken);
         if (!todoExists)
         {
             return CreateTodoNotFound(todoId);

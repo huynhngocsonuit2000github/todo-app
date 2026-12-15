@@ -7,23 +7,26 @@ namespace TodoApp.Api.Services;
 /// </summary>
 public interface ISubtaskService
 {
-    Task<SubtaskListResponse?> GetByTodoIdAsync(int todoId, CancellationToken cancellationToken);
+    Task<SubtaskListResponse?> GetByTodoIdAsync(string userId, int todoId, CancellationToken cancellationToken);
 
-    Task<SubtaskItemDto?> CreateAsync(int todoId, CreateSubtaskRequest request, CancellationToken cancellationToken);
+    Task<SubtaskItemDto?> CreateAsync(string userId, int todoId, CreateSubtaskRequest request, CancellationToken cancellationToken);
 
     Task<(bool TodoExists, SubtaskItemDto? Subtask)> UpdateAsync(
+        string userId,
         int todoId,
         int subtaskId,
         UpdateSubtaskRequest request,
         CancellationToken cancellationToken);
 
     Task<(bool TodoExists, SubtaskItemDto? Subtask)> UpdateCompletionAsync(
+        string userId,
         int todoId,
         int subtaskId,
         bool isCompleted,
         CancellationToken cancellationToken);
 
     Task<(bool TodoExists, bool SubtaskDeleted)> DeleteAsync(
+        string userId,
         int todoId,
         int subtaskId,
         CancellationToken cancellationToken);

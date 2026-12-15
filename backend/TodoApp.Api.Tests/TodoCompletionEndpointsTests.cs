@@ -39,10 +39,11 @@ public sealed class TodoCompletionEndpointsTests
     public async Task PatchCompletion_WhenCompletingActiveTodo_ReturnsUpdatedDtoAndPersists()
     {
         using var factory = new TodoCompletionApiFactory();
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(factory);
         var createdAt = new DateTime(2026, 12, 13, 8, 30, 0, DateTimeKind.Utc);
         var deadline = new DateTime(2026, 12, 20, 18, 0, 0, DateTimeKind.Utc);
 
-        var seeded = await SeedTodoAsync(factory, new Todo
+        var seeded = await SeedTodoAsync(factory, session.UserId, new Todo
         {
             Title = "Finish completion API",
             Description = "Implement PATCH completion endpoint and tests.",
@@ -52,7 +53,7 @@ public sealed class TodoCompletionEndpointsTests
             Priority = TodoPriority.High
         });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
+        var client = session.Client;
         using var response = await SendPatchJsonAsync(
             client,
             TodoApiRoutes.TodoCompletion(seeded.Id),
@@ -106,9 +107,10 @@ public sealed class TodoCompletionEndpointsTests
     public async Task PatchCompletion_WhenReopeningCompletedTodo_ReturnsUpdatedDtoAndPersists()
     {
         using var factory = new TodoCompletionApiFactory();
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(factory);
         var createdAt = new DateTime(2026, 12, 10, 12, 0, 0, DateTimeKind.Utc);
 
-        var seeded = await SeedTodoAsync(factory, new Todo
+        var seeded = await SeedTodoAsync(factory, session.UserId, new Todo
         {
             Title = "Reopenable task",
             Description = string.Empty,
@@ -117,7 +119,7 @@ public sealed class TodoCompletionEndpointsTests
             Deadline = null
         });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
+        var client = session.Client;
         using var response = await SendPatchJsonAsync(
             client,
             TodoApiRoutes.TodoCompletion(seeded.Id),
@@ -156,12 +158,14 @@ public sealed class TodoCompletionEndpointsTests
 
         try
         {
+            var ownerEmail = $"completion-restart-{Guid.NewGuid():N}@example.com";
             var createdAt = new DateTime(2026, 12, 13, 9, 0, 0, DateTimeKind.Utc);
             int todoId;
 
             using (var firstHost = new TodoCompletionApiFactory(databasePath, deleteOnDispose: false))
             {
-                var seeded = await SeedTodoAsync(firstHost, new Todo
+                using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(firstHost, ownerEmail);
+                var seeded = await SeedTodoAsync(firstHost, session.UserId, new Todo
                 {
                     Title = "Restart persistence verification",
                     Description = "Verify completion state survives restarts.",
@@ -171,9 +175,8 @@ public sealed class TodoCompletionEndpointsTests
                 });
                 todoId = seeded.Id;
 
-                using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(firstHost);
                 using var completeResponse = await SendPatchJsonAsync(
-                    client,
+                    session.Client,
                     TodoApiRoutes.TodoCompletion(todoId),
                     """{"isCompleted":true}""");
                 Assert.Equal(HttpStatusCode.OK, completeResponse.StatusCode);
@@ -183,7 +186,8 @@ public sealed class TodoCompletionEndpointsTests
 
             using (var secondHost = new TodoCompletionApiFactory(databasePath, deleteOnDispose: false))
             {
-                using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(secondHost);
+                using var session = await TestAuthHelper.LoginAuthenticatedSessionAsync(secondHost, ownerEmail);
+                var client = session.Client;
                 using var getCompleted = await client.GetAsync(TodoApiRoutes.TodoById(todoId));
                 Assert.Equal(HttpStatusCode.OK, getCompleted.StatusCode);
                 var completedDto = await getCompleted.Content.ReadFromJsonAsync<TodoItemDto>(JsonOptions);
@@ -201,8 +205,8 @@ public sealed class TodoCompletionEndpointsTests
 
             using (var thirdHost = new TodoCompletionApiFactory(databasePath, deleteOnDispose: false))
             {
-                using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(thirdHost);
-                using var getReopened = await client.GetAsync(TodoApiRoutes.TodoById(todoId));
+                using var session = await TestAuthHelper.LoginAuthenticatedSessionAsync(thirdHost, ownerEmail);
+                using var getReopened = await session.Client.GetAsync(TodoApiRoutes.TodoById(todoId));
                 Assert.Equal(HttpStatusCode.OK, getReopened.StatusCode);
                 var reopenedDto = await getReopened.Content.ReadFromJsonAsync<TodoItemDto>(JsonOptions);
                 Assert.NotNull(reopenedDto);
@@ -224,10 +228,11 @@ public sealed class TodoCompletionEndpointsTests
     public async Task PatchCompletion_WhenStateIsUnchanged_IsIdempotentAndPreservesFields(bool initialState)
     {
         using var factory = new TodoCompletionApiFactory();
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(factory);
         var createdAt = new DateTime(2026, 12, 11, 14, 15, 0, DateTimeKind.Utc);
         var deadline = new DateTime(2026, 12, 22, 16, 0, 0, DateTimeKind.Utc);
 
-        var seeded = await SeedTodoAsync(factory, new Todo
+        var seeded = await SeedTodoAsync(factory, session.UserId, new Todo
         {
             Title = "Idempotent todo",
             Description = "Should remain unchanged when patched with same state.",
@@ -236,7 +241,7 @@ public sealed class TodoCompletionEndpointsTests
             Deadline = deadline
         });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
+        var client = session.Client;
         var payloadJson = initialState ? """{"isCompleted":true}""" : """{"isCompleted":false}""";
         using var response = await SendPatchJsonAsync(
             client,
@@ -262,9 +267,10 @@ public sealed class TodoCompletionEndpointsTests
     public async Task PatchCompletion_DoesNotAffectOtherTodos()
     {
         using var factory = new TodoCompletionApiFactory();
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(factory);
         var createdAt = new DateTime(2026, 12, 13, 10, 0, 0, DateTimeKind.Utc);
 
-        var targetTodo = await SeedTodoAsync(factory, new Todo
+        var targetTodo = await SeedTodoAsync(factory, session.UserId, new Todo
         {
             Title = "Target todo",
             Description = "Will be completed.",
@@ -272,7 +278,7 @@ public sealed class TodoCompletionEndpointsTests
             CreatedAt = createdAt
         });
 
-        var unaffectedTodo = await SeedTodoAsync(factory, new Todo
+        var unaffectedTodo = await SeedTodoAsync(factory, session.UserId, new Todo
         {
             Title = "Unaffected todo",
             Description = "Must stay active.",
@@ -280,7 +286,7 @@ public sealed class TodoCompletionEndpointsTests
             CreatedAt = createdAt.AddMinutes(1)
         });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
+        var client = session.Client;
         using var response = await SendPatchJsonAsync(
             client,
             TodoApiRoutes.TodoCompletion(targetTodo.Id),
@@ -366,7 +372,8 @@ public sealed class TodoCompletionEndpointsTests
     public async Task PatchCompletion_WhenIsCompletedIsMissingOrNull_Returns400AndDoesNotMutateTodo(string payloadJson)
     {
         using var factory = new TodoCompletionApiFactory();
-        var seeded = await SeedTodoAsync(factory, new Todo
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(factory);
+        var seeded = await SeedTodoAsync(factory, session.UserId, new Todo
         {
             Title = "Validation guard todo",
             Description = "Should remain active on invalid PATCH.",
@@ -374,7 +381,7 @@ public sealed class TodoCompletionEndpointsTests
             CreatedAt = new DateTime(2026, 12, 13, 11, 0, 0, DateTimeKind.Utc)
         });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
+        var client = session.Client;
         using var response = await SendPatchJsonAsync(
             client,
             TodoApiRoutes.TodoCompletion(seeded.Id),
@@ -392,7 +399,8 @@ public sealed class TodoCompletionEndpointsTests
     public async Task PatchCompletion_WhenContentTypeIsUnsupported_Returns415ProblemDetails()
     {
         using var factory = new TodoCompletionApiFactory();
-        var seeded = await SeedTodoAsync(factory, new Todo
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(factory);
+        var seeded = await SeedTodoAsync(factory, session.UserId, new Todo
         {
             Title = "Media type check",
             Description = string.Empty,
@@ -400,7 +408,7 @@ public sealed class TodoCompletionEndpointsTests
             CreatedAt = new DateTime(2026, 12, 13, 11, 30, 0, DateTimeKind.Utc)
         });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
+        var client = session.Client;
         using var request = new HttpRequestMessage(HttpMethod.Patch, TodoApiRoutes.TodoCompletion(seeded.Id))
         {
             Content = new StringContent("""{"isCompleted":true}""", Encoding.UTF8, "text/plain")
@@ -416,8 +424,9 @@ public sealed class TodoCompletionEndpointsTests
         Assert.False(persisted.IsCompleted);
     }
 
-    private static async Task<Todo> SeedTodoAsync(WebApplicationFactory<Program> factory, Todo todo)
+    private static async Task<Todo> SeedTodoAsync(WebApplicationFactory<Program> factory, string userId, Todo todo)
     {
+        todo.UserId = userId;
         using var scope = factory.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<TodoDbContext>();
         dbContext.Todos.Add(todo);

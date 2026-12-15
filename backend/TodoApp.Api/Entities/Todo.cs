@@ -29,5 +29,9 @@ public class Todo
 
     public Category? Category { get; set; }
 
+    public string UserId { get; set; } = string.Empty;
+
+    public ApplicationUser User { get; set; } = null!;
+
     public ICollection<TodoTag> TodoTags { get; set; } = new List<TodoTag>();
 }

@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using TodoApp.Api.Configuration;
 using TodoApp.Api.Contracts;
 using TodoApp.Api.Entities;
 using TodoApp.Api.Persistence;
@@ -28,8 +29,14 @@ public sealed class CategoriesController : ControllerBase
     [ProducesResponseType(typeof(IReadOnlyList<CategoryDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<CategoryDto>>> GetAllAsync(CancellationToken cancellationToken)
     {
+        if (!this.TryGetAuthenticatedUserId(out var userId, out var unauthorizedResult))
+        {
+            return unauthorizedResult;
+        }
+
         var categories = await _dbContext.Categories
             .AsNoTracking()
+            .Where(category => category.UserId == userId)
             .OrderBy(category => category.Name)
             .ThenBy(category => category.Id)
             .Select(category => new CategoryDto(category.Id, category.Name, category.Color))
@@ -45,9 +52,14 @@ public sealed class CategoriesController : ControllerBase
         [FromRoute] [Range(TodoContractConstants.MinId, int.MaxValue)] int id,
         CancellationToken cancellationToken)
     {
+        if (!this.TryGetAuthenticatedUserId(out var userId, out var unauthorizedResult))
+        {
+            return unauthorizedResult;
+        }
+
         var category = await _dbContext.Categories
             .AsNoTracking()
-            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+            .FirstOrDefaultAsync(item => item.Id == id && item.UserId == userId, cancellationToken);
 
         if (category is null)
         {
@@ -66,6 +78,11 @@ public sealed class CategoriesController : ControllerBase
         [FromBody] CreateCategoryRequest? request,
         CancellationToken cancellationToken)
     {
+        if (!this.TryGetAuthenticatedUserId(out var userId, out var unauthorizedResult))
+        {
+            return unauthorizedResult;
+        }
+
         if (request is null)
         {
             return BadRequest(ApiValidationErrorResponse.Create(
@@ -86,7 +103,7 @@ public sealed class CategoriesController : ControllerBase
         }
 
         var exists = await _dbContext.Categories
-            .AnyAsync(c => c.Name.ToLower() == normalizedName.ToLower(), cancellationToken);
+            .AnyAsync(c => c.UserId == userId && c.Name.ToLower() == normalizedName.ToLower(), cancellationToken);
         if (exists)
         {
             return CreateProblemResult(
@@ -99,7 +116,8 @@ public sealed class CategoriesController : ControllerBase
         var category = new Category
         {
             Name = normalizedName,
-            Color = normalizedColor
+            Color = normalizedColor,
+            UserId = userId
         };
 
         _dbContext.Categories.Add(category);
@@ -130,6 +148,11 @@ public sealed class CategoriesController : ControllerBase
         [FromBody] UpdateCategoryRequest? request,
         CancellationToken cancellationToken)
     {
+        if (!this.TryGetAuthenticatedUserId(out var userId, out var unauthorizedResult))
+        {
+            return unauthorizedResult;
+        }
+
         if (request is null)
         {
             return BadRequest(ApiValidationErrorResponse.Create(
@@ -139,7 +162,7 @@ public sealed class CategoriesController : ControllerBase
         }
 
         var category = await _dbContext.Categories
-            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+            .FirstOrDefaultAsync(item => item.Id == id && item.UserId == userId, cancellationToken);
         if (category is null)
         {
             return CreateProblemResult(
@@ -158,7 +181,7 @@ public sealed class CategoriesController : ControllerBase
         }
 
         var duplicateExists = await _dbContext.Categories
-            .AnyAsync(c => c.Id != id && c.Name.ToLower() == normalizedName.ToLower(), cancellationToken);
+            .AnyAsync(c => c.UserId == userId && c.Id != id && c.Name.ToLower() == normalizedName.ToLower(), cancellationToken);
         if (duplicateExists)
         {
             return CreateProblemResult(
@@ -193,8 +216,13 @@ public sealed class CategoriesController : ControllerBase
         [FromRoute] [Range(TodoContractConstants.MinId, int.MaxValue)] int id,
         CancellationToken cancellationToken)
     {
+        if (!this.TryGetAuthenticatedUserId(out var userId, out var unauthorizedResult))
+        {
+            return unauthorizedResult;
+        }
+
         var category = await _dbContext.Categories
-            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+            .FirstOrDefaultAsync(item => item.Id == id && item.UserId == userId, cancellationToken);
         if (category is null)
         {
             return CreateProblemResult(

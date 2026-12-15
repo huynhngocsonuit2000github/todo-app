@@ -1,11 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { forkJoin } from 'rxjs';
+import { Subscription, forkJoin } from 'rxjs';
 
 import { CategoryDto, TagDto, TodoApiError } from '../../../../core/models/todo.models';
 import { TODO_API_SERVICE } from '../../../../core/services/todo-api.token';
+import { WorkspaceStateService } from '../../../../core/services/workspace-state.service';
 
 @Component({
   selector: 'app-settings-shell',
@@ -16,7 +17,9 @@ import { TODO_API_SERVICE } from '../../../../core/services/todo-api.token';
 })
 export class SettingsShellComponent implements OnInit {
   private readonly todoApi = inject(TODO_API_SERVICE);
+  private readonly workspaceState = inject(WorkspaceStateService);
   private readonly destroyRef = inject(DestroyRef);
+  private loadSubscription: Subscription | null = null;
 
   readonly categories = signal<CategoryDto[]>([]);
   readonly tags = signal<TagDto[]>([]);
@@ -35,26 +38,67 @@ export class SettingsShellComponent implements OnInit {
   editTagName = '';
   editTagColor = '#10b981';
 
+  constructor() {
+    let lastGeneration = this.workspaceState.sessionGeneration();
+    effect(() => {
+      const currentGeneration = this.workspaceState.sessionGeneration();
+      if (currentGeneration === lastGeneration) {
+        return;
+      }
+
+      lastGeneration = currentGeneration;
+      this.resetWorkspaceViewState();
+      if (this.workspaceState.activeUserId() !== null) {
+        this.loadAll();
+      }
+    });
+  }
+
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => {
+      this.loadSubscription?.unsubscribe();
+    });
     this.loadAll();
   }
 
+  private resetWorkspaceViewState(): void {
+    this.loadSubscription?.unsubscribe();
+    this.categories.set([]);
+    this.tags.set([]);
+    this.editingCategoryId.set(null);
+    this.editingTagId.set(null);
+    this.newCategoryName = '';
+    this.editCategoryName = '';
+    this.newTagName = '';
+    this.editTagName = '';
+    this.errorMessage.set(null);
+    this.loading.set(false);
+  }
+
   loadAll(): void {
+    this.loadSubscription?.unsubscribe();
+    const requestGen = this.workspaceState.sessionGeneration();
     this.loading.set(true);
     this.errorMessage.set(null);
 
-    forkJoin({
+    this.loadSubscription = forkJoin({
       categories: this.todoApi.listCategories(),
       tags: this.todoApi.listTags(),
     })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ({ categories, tags }) => {
+          if (requestGen !== this.workspaceState.sessionGeneration()) {
+            return;
+          }
           this.categories.set(categories);
           this.tags.set(tags);
           this.loading.set(false);
         },
         error: () => {
+          if (requestGen !== this.workspaceState.sessionGeneration()) {
+            return;
+          }
           this.errorMessage.set('Failed to load categories and tags.');
           this.loading.set(false);
         },

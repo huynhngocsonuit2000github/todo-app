@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
+using TodoApp.Api.Configuration;
 using TodoApp.Api.Contracts;
 using TodoApp.Api.Entities;
 using TodoApp.Api.Persistence;
@@ -40,6 +41,11 @@ public sealed class UpdateTodoController : ControllerBase
         [FromBody] UpdateTodoRequest? request,
         CancellationToken cancellationToken)
     {
+        if (!this.TryGetAuthenticatedUserId(out var userId, out var unauthorizedResult))
+        {
+            return unauthorizedResult;
+        }
+
         if (request is null)
         {
             return CreateProblemResult(
@@ -51,7 +57,7 @@ public sealed class UpdateTodoController : ControllerBase
 
         var todo = await _dbContext.Todos
             .Include(item => item.TodoTags)
-            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+            .FirstOrDefaultAsync(item => item.Id == id && item.UserId == userId, cancellationToken);
 
         if (todo is null)
         {
@@ -65,7 +71,7 @@ public sealed class UpdateTodoController : ControllerBase
         if (request.CategoryId.HasValue)
         {
             var categoryExists = await _dbContext.Categories
-                .AnyAsync(c => c.Id == request.CategoryId.Value, cancellationToken);
+                .AnyAsync(c => c.Id == request.CategoryId.Value && c.UserId == userId, cancellationToken);
             if (!categoryExists)
             {
                 return BadRequest(ApiValidationErrorResponse.Create(
@@ -110,7 +116,7 @@ public sealed class UpdateTodoController : ControllerBase
 
             var distinctTagIds = request.TagIds.Distinct().ToHashSet();
             var existingTagIds = await _dbContext.Tags
-                .Where(tag => distinctTagIds.Contains(tag.Id))
+                .Where(tag => tag.UserId == userId && distinctTagIds.Contains(tag.Id))
                 .Select(tag => tag.Id)
                 .ToListAsync(cancellationToken);
 
@@ -140,7 +146,7 @@ public sealed class UpdateTodoController : ControllerBase
             .Include(item => item.Category)
             .Include(item => item.TodoTags)
             .ThenInclude(tt => tt.Tag)
-            .FirstAsync(item => item.Id == todo.Id, cancellationToken);
+            .FirstAsync(item => item.Id == todo.Id && item.UserId == userId, cancellationToken);
 
         return Ok(MapToDto(updated));
     }

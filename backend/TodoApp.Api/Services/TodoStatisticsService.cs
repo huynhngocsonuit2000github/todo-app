@@ -19,12 +19,15 @@ public sealed class TodoStatisticsService : ITodoStatisticsService
     }
 
     /// <inheritdoc />
-    public async Task<TodoStatisticsDto> GetStatisticsAsync(CancellationToken cancellationToken = default)
+    public async Task<TodoStatisticsDto> GetStatisticsAsync(string userId, CancellationToken cancellationToken = default)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(userId);
+
         var nowUtc = _timeProvider.GetUtcNow().UtcDateTime;
 
         var items = await _dbContext.Todos
             .AsNoTracking()
+            .Where(todo => todo.UserId == userId)
             .Select(todo => new { todo.IsCompleted, todo.Deadline })
             .ToListAsync(cancellationToken);
 

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TodoApp.Api.Configuration;
 using TodoApp.Api.Contracts;
 using TodoApp.Api.Services;
 
@@ -36,6 +37,11 @@ public sealed class TodoCompletionController : ControllerBase
         [FromBody] UpdateTodoCompletionRequest request,
         CancellationToken cancellationToken)
     {
+        if (!this.TryGetAuthenticatedUserId(out var userId, out var unauthorizedResult))
+        {
+            return unauthorizedResult;
+        }
+
         var instance = HttpContext?.Request.Path.Value;
         var traceId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
 
@@ -66,6 +72,7 @@ public sealed class TodoCompletionController : ControllerBase
         }
 
         var updatedTodo = await _todoCompletionService.UpdateCompletionAsync(
+            userId,
             id,
             request.IsCompleted.Value,
             cancellationToken);
@@ -96,6 +103,11 @@ public sealed class TodoCompletionController : ControllerBase
         [FromBody] UpdateTodoStatusRequest request,
         CancellationToken cancellationToken)
     {
+        if (!this.TryGetAuthenticatedUserId(out var userId, out var unauthorizedResult))
+        {
+            return unauthorizedResult;
+        }
+
         var instance = HttpContext?.Request.Path.Value;
         var traceId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
 
@@ -126,6 +138,7 @@ public sealed class TodoCompletionController : ControllerBase
         }
 
         var updatedTodo = await _todoCompletionService.UpdateStatusAsync(
+            userId,
             id,
             request.Status.Value,
             cancellationToken);
