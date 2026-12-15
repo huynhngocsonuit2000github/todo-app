@@ -1,5 +1,7 @@
 import { Routes } from '@angular/router';
 
+import { authGuard, guestGuard } from './core/guards/auth.guard';
+
 export const routes: Routes = [
   {
     path: '',
@@ -7,8 +9,27 @@ export const routes: Routes = [
     redirectTo: 'todos',
   },
   {
+    path: 'login',
+    title: 'Sign in | TodoApp',
+    canActivate: [guestGuard],
+    loadComponent: () =>
+      import('./features/auth/pages/login/login.component').then(
+        (m) => m.LoginComponent
+      ),
+  },
+  {
+    path: 'register',
+    title: 'Create account | TodoApp',
+    canActivate: [guestGuard],
+    loadComponent: () =>
+      import('./features/auth/pages/register/register.component').then(
+        (m) => m.RegisterComponent
+      ),
+  },
+  {
     path: 'todos',
     title: 'Todos | TodoApp',
+    canActivate: [authGuard],
     loadComponent: () =>
       import('./features/todos/pages/todos-shell/todos-shell.component').then(
         (m) => m.TodosShellComponent
@@ -17,6 +38,7 @@ export const routes: Routes = [
   {
     path: 'kanban',
     title: 'Kanban | TodoApp',
+    canActivate: [authGuard],
     loadComponent: () =>
       import('./features/kanban/pages/kanban-shell/kanban-shell.component').then(
         (m) => m.KanbanShellComponent
@@ -25,6 +47,7 @@ export const routes: Routes = [
   {
     path: 'calendar',
     title: 'Calendar | TodoApp',
+    canActivate: [authGuard],
     loadComponent: () =>
       import('./features/calendar/pages/calendar-shell/calendar-shell.component').then(
         (m) => m.CalendarShellComponent
@@ -33,6 +56,7 @@ export const routes: Routes = [
   {
     path: 'statistics',
     title: 'Statistics | TodoApp',
+    canActivate: [authGuard],
     loadComponent: () =>
       import('./features/statistics/pages/statistics-shell/statistics-shell.component').then(
         (m) => m.StatisticsShellComponent
@@ -41,6 +65,7 @@ export const routes: Routes = [
   {
     path: 'settings',
     title: 'Settings | TodoApp',
+    canActivate: [authGuard],
     loadComponent: () =>
       import('./features/settings/pages/settings-shell/settings-shell.component').then(
         (m) => m.SettingsShellComponent

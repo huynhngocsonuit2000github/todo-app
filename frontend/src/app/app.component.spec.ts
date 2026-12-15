@@ -1,21 +1,47 @@
 import { DOCUMENT, Location } from '@angular/common';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 
 import { AppComponent } from './app.component';
 import { routes } from './app.routes';
+import { AuthUserDto } from './core/models/todo.models';
+import { AuthService } from './core/services/auth.service';
 import { THEME_STORAGE_KEY, ThemeService } from './core/services/theme.service';
 import { TODO_API_SERVICE } from './core/services/todo-api.token';
 import { TodoMockService } from './core/services/todo-mock.service';
 
+class StubAuthService {
+  readonly userSignal = signal<AuthUserDto | null>({
+    id: 'user-1',
+    email: 'user@example.com',
+  });
+  readonly isAuthenticated = () => this.userSignal() !== null;
+  readonly currentUser = this.userSignal.asReadonly();
+
+  ensureSessionInitialized = jasmine
+    .createSpy('ensureSessionInitialized')
+    .and.callFake(() => Promise.resolve(this.isAuthenticated()));
+
+  logout = jasmine.createSpy('logout').and.callFake(() => {
+    this.userSignal.set(null);
+    return of(void 0);
+  });
+}
+
 describe('AppComponent', () => {
+  let stubAuth: StubAuthService;
+
   beforeEach(async () => {
     window.localStorage.removeItem(THEME_STORAGE_KEY);
+    stubAuth = new StubAuthService();
 
     await TestBed.configureTestingModule({
       imports: [AppComponent],
       providers: [
         provideRouter(routes),
+        { provide: AuthService, useValue: stubAuth },
         { provide: TODO_API_SERVICE, useExisting: TodoMockService },
       ],
     }).compileComponents();
@@ -28,7 +54,7 @@ describe('AppComponent', () => {
     doc.documentElement.style.colorScheme = '';
   });
 
-  it('renders the responsive shell landmarks and navigation links', () => {
+  it('renders the responsive shell landmarks and navigation links when authenticated', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
@@ -36,6 +62,8 @@ describe('AppComponent', () => {
     expect(compiled.querySelector('.brand-title')?.textContent?.trim()).toBe('TodoApp');
     expect(compiled.querySelector('main#main-content')).not.toBeNull();
     expect(compiled.querySelector('footer.app-footer')).not.toBeNull();
+    expect(compiled.querySelector('.user-email')?.textContent?.trim()).toBe('user@example.com');
+    expect(compiled.querySelector('.logout-button')?.textContent?.trim()).toBe('Logout');
 
     const navLinks = Array.from(compiled.querySelectorAll('.desktop-nav .nav-link')).map((el) =>
       el.textContent?.trim()
@@ -43,7 +71,7 @@ describe('AppComponent', () => {
     expect(navLinks).toEqual(['Todos', 'Kanban', 'Calendar', 'Statistics', 'Settings']);
   });
 
-  it('redirects root path to /todos and navigates to /calendar and /statistics', async () => {
+  it('redirects root path to /todos and navigates to /calendar and /statistics when authenticated', async () => {
     const fixture = TestBed.createComponent(AppComponent);
     const router = TestBed.inject(Router);
     const location = TestBed.inject(Location);
@@ -75,6 +103,35 @@ describe('AppComponent', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('#statistics-heading')?.textContent
     ).toContain('Statistics');
+  });
+
+  it('redirects unauthenticated navigation to /login and logs out back to /login', async () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    const router = TestBed.inject(Router);
+    const location = TestBed.inject(Location);
+
+    fixture.detectChanges();
+    await router.navigateByUrl('/todos');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(location.path()).toBe('/todos');
+
+    const logoutButton = (fixture.nativeElement as HTMLElement).querySelector(
+      '.logout-button'
+    ) as HTMLButtonElement;
+    logoutButton.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(stubAuth.logout).toHaveBeenCalled();
+    expect(location.path()).toBe('/login');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.desktop-nav')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.guest-nav')).not.toBeNull();
+
+    await router.navigateByUrl('/statistics');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(location.path()).toBe('/login?returnUrl=%2Fstatistics');
   });
 
   it('toggles theme preference and persists it in localStorage', () => {
@@ -119,6 +176,7 @@ describe('AppComponent', () => {
       imports: [AppComponent],
       providers: [
         provideRouter(routes),
+        { provide: AuthService, useValue: new StubAuthService() },
         { provide: TODO_API_SERVICE, useExisting: TodoMockService },
       ],
     }).compileComponents();
@@ -145,6 +203,7 @@ describe('AppComponent', () => {
       imports: [AppComponent],
       providers: [
         provideRouter(routes),
+        { provide: AuthService, useValue: new StubAuthService() },
         { provide: TODO_API_SERVICE, useExisting: TodoMockService },
       ],
     }).compileComponents();

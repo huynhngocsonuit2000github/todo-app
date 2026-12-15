@@ -238,6 +238,7 @@ describe('TodoFormComponent', () => {
       deadline: new Date(2026, 11, 20, 15, 30, 0, 0),
       deadlineStatus: 'upcoming',
       priority: 'high',
+      status: 'todo',
     };
 
     beforeEach(() => {

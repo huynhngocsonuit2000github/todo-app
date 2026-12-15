@@ -19,7 +19,7 @@ public sealed class TodoStatisticsControllerTests
     public async Task GetStatistics_WhenEmpty_ReturnsZeroCounts()
     {
         using var factory = new StatisticsTestFactory(new FixedTimeProvider(new DateTimeOffset(2026, 12, 13, 10, 0, 0, TimeSpan.Zero)));
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         var response = await client.GetAsync(TodoApiRoutes.Statistics);
 
@@ -87,7 +87,7 @@ public sealed class TodoStatisticsControllerTests
                 Deadline = now.UtcDateTime.AddDays(2)
             });
 
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
         var response = await client.GetAsync(TodoApiRoutes.Statistics);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);

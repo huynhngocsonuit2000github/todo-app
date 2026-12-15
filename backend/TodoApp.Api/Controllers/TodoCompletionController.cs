@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TodoApp.Api.Contracts;
 using TodoApp.Api.Services;
@@ -8,6 +9,7 @@ namespace TodoApp.Api.Controllers;
 /// <summary>
 /// Exposes the REST endpoint for updating a persisted todo item's completion state.
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/todos")]
 public sealed class TodoCompletionController : ControllerBase

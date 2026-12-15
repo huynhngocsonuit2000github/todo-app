@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TodoApp.Api.Contracts;
 using TodoApp.Api.Services;
@@ -8,6 +9,7 @@ namespace TodoApp.Api.Controllers;
 /// <summary>
 /// Exposes REST endpoints for managing subtasks of a persisted todo item.
 /// </summary>
+[Authorize]
 [ApiController]
 [TodoValidationProblemFilter]
 [Route("api/todos/{todoId:int}/subtasks")]

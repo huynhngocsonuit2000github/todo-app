@@ -13,7 +13,7 @@ info:
       - `deadline` is optional (`null` means no deadline). Past deadlines are permitted.
       - Completed todos are never classified as overdue.
     - **Errors**: All error responses use RFC 7807 `application/problem+json` (`ApiErrorResponse` or `ApiValidationErrorResponse`).
-    - **Out of Scope**: Authentication, authorization, multiple users, and reminder notifications.
+    - **Authentication**: Bearer JWT access tokens paired with HttpOnly refresh cookies, refresh rotation, and CSRF double-submit protection.
 
 servers:
   - url: http://localhost:5000
@@ -21,7 +21,12 @@ servers:
   - url: https://localhost:5001
     description: Local HTTPS development server
 
+security:
+  - bearerAuth: []
+
 tags:
+  - name: Auth
+    description: Account registration, login, refresh token rotation, and logout endpoints
   - name: Health
     description: Operational health and startup metadata endpoints
   - name: Todos
@@ -32,9 +37,123 @@ tags:
     description: Tag CRUD endpoints
 
 paths:
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      security: []
+      operationId: registerUser
+      summary: Register a new user account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: User registered and session created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponse'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '409':
+          description: Duplicate email address
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimitExceeded'
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      security: []
+      operationId: loginUser
+      summary: Authenticate with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Authenticated session created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponse'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimitExceeded'
+
+  /api/auth/refresh:
+    post:
+      tags: [Auth]
+      security: []
+      operationId: refreshAuthSession
+      summary: Rotate refresh cookie and issue a new JWT access token
+      responses:
+        '200':
+          description: Session refreshed and refresh token rotated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: CSRF validation failed
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimitExceeded'
+
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      security: []
+      operationId: logoutUser
+      summary: Revoke refresh session and clear authentication cookies
+      responses:
+        '204':
+          description: Logged out successfully
+        '403':
+          description: CSRF validation failed
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimitExceeded'
+
+  /api/auth/me:
+    get:
+      tags: [Auth]
+      operationId: getCurrentAuthUser
+      summary: Get currently authenticated user profile
+      responses:
+        '200':
+          description: Current authenticated user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUserDto'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
   /health:
     get:
       tags: [Health]
+      security: []
       operationId: getHealthPlainText
       summary: Plain-text health probe
       description: Returns plain-text `Healthy` when the API host is operational.
@@ -50,6 +169,7 @@ paths:
   /api/health:
     get:
       tags: [Health]
+      security: []
       operationId: getApiHealth
       summary: Structured API health status
       description: Returns API health status, application name, and server UTC timestamp.
@@ -698,6 +818,12 @@ paths:
                 $ref: '#/components/schemas/ApiErrorResponse'
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
   parameters:
     TodoId:
       name: id
@@ -771,7 +897,113 @@ components:
             instance: /api/todos
             errorCode: INTERNAL_SERVER_ERROR
 
+    Unauthorized:
+      description: Authentication is required or credentials/tokens are invalid or expired
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiErrorResponse'
+          example:
+            type: https://todo-app.contracts/errors/unauthorized
+            title: Authentication required.
+            status: 401
+            detail: Authentication is required or the provided access token is invalid or expired.
+            instance: /api/todos
+            errorCode: UNAUTHORIZED
+
+    RateLimitExceeded:
+      description: Rate limit exceeded for authentication endpoints
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiErrorResponse'
+          example:
+            type: https://todo-app.contracts/errors/rate-limit-exceeded
+            title: Too many requests.
+            status: 429
+            detail: Too many authentication requests. Please try again later.
+            instance: /api/auth/login
+            errorCode: RATE_LIMIT_EXCEEDED
+
   schemas:
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 256
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 128
+        rememberMe:
+          type: boolean
+          default: false
+
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 256
+        password:
+          type: string
+          format: password
+        rememberMe:
+          type: boolean
+          default: false
+
+    AuthUserDto:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - email
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+          format: email
+
+    AuthSessionResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - accessToken
+        - tokenType
+        - expiresAtUtc
+        - sessionExpiresAtUtc
+        - rememberMe
+        - user
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          example: Bearer
+        expiresAtUtc:
+          type: string
+          format: date-time
+        sessionExpiresAtUtc:
+          type: string
+          format: date-time
+        rememberMe:
+          type: boolean
+        user:
+          $ref: '#/components/schemas/AuthUserDto'
+
     HealthStatusResponse:
       type: object
       additionalProperties: false
@@ -1350,6 +1582,9 @@ components:
             - CATEGORY_NOT_FOUND
             - TAG_NOT_FOUND
             - CONFLICT
+            - UNAUTHORIZED
+            - FORBIDDEN
+            - RATE_LIMIT_EXCEEDED
             - UNSUPPORTED_MEDIA_TYPE
             - INTERNAL_SERVER_ERROR
             - null

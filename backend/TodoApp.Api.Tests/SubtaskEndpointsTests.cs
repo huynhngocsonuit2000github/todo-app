@@ -1,9 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using TodoApp.Api.Contracts;
 using TodoApp.Api.Entities;
 using TodoApp.Api.Persistence;
@@ -114,13 +116,21 @@ public sealed class SubtaskEndpointsTests : IDisposable
     }
 }
 
-public sealed class SubtaskControllerIntegrationTests : IClassFixture<WebApplicationFactory<Program>>
+public sealed class SubtaskControllerIntegrationTests : IAsyncLifetime
 {
-    private readonly HttpClient _client;
+    private readonly SubtaskApiFactory _factory = new();
+    private HttpClient _client = null!;
 
-    public SubtaskControllerIntegrationTests(WebApplicationFactory<Program> factory)
+    public async Task InitializeAsync()
     {
-        _client = factory.CreateClient();
+        _client = await TestAuthHelper.CreateAuthenticatedClientAsync(_factory);
+    }
+
+    public Task DisposeAsync()
+    {
+        _client.Dispose();
+        _factory.Dispose();
+        return Task.CompletedTask;
     }
 
     [Fact]
@@ -161,5 +171,53 @@ public sealed class SubtaskControllerIntegrationTests : IClassFixture<WebApplica
         // Delete subtask returns 204
         var deleteSubtask = await _client.DeleteAsync($"/api/todos/{todo.Id}/subtasks/{created.Id}");
         Assert.Equal(HttpStatusCode.NoContent, deleteSubtask.StatusCode);
+    }
+
+    private sealed class SubtaskApiFactory : WebApplicationFactory<Program>
+    {
+        private readonly string _databasePath = Path.Combine(
+            Path.GetTempPath(),
+            $"todoapp-subtask-tests-{Guid.NewGuid():N}.db");
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.ConfigureAppConfiguration((_, config) =>
+            {
+                config.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    [$"ConnectionStrings:{PersistenceOptions.ConnectionStringName}"] = $"Data Source={_databasePath}",
+                    [$"{PersistenceOptions.SectionName}:AutoMigrate"] = "true"
+                });
+            });
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+
+            if (disposing)
+            {
+                SqliteConnection.ClearAllPools();
+                TryDeleteFile(_databasePath);
+                TryDeleteFile($"{_databasePath}-shm");
+                TryDeleteFile($"{_databasePath}-wal");
+            }
+        }
+
+        private static void TryDeleteFile(string path)
+        {
+            if (!File.Exists(path))
+            {
+                return;
+            }
+
+            try
+            {
+                File.Delete(path);
+            }
+            catch (IOException)
+            {
+            }
+        }
     }
 }

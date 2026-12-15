@@ -1,12 +1,15 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using TodoApp.Api.Configuration;
 using TodoApp.Api.Controllers;
+using TodoApp.Api.Persistence;
 using Xunit;
 
 namespace TodoApp.Api.Tests;
@@ -14,13 +17,13 @@ namespace TodoApp.Api.Tests;
 /// <summary>
 /// Integration tests verifying API host startup, dependency registration, health endpoints, and CORS policy.
 /// </summary>
-public sealed class ApiStartupTests : IClassFixture<WebApplicationFactory<Program>>
+public sealed class ApiStartupTests : IDisposable
 {
-    private readonly WebApplicationFactory<Program> _factory;
+    private readonly StartupApiFactory _factory = new();
 
-    public ApiStartupTests(WebApplicationFactory<Program> factory)
+    public void Dispose()
     {
-        _factory = factory;
+        _factory.Dispose();
     }
 
     [Fact]
@@ -109,7 +112,9 @@ public sealed class ApiStartupTests : IClassFixture<WebApplicationFactory<Progra
                 config.AddInMemoryCollection(new Dictionary<string, string?>
                 {
                     ["AllowedHosts"] = "*",
-                    ["Api:ApplicationName"] = "TodoApp.Api"
+                    ["Api:ApplicationName"] = "TodoApp.Api",
+                    [$"ConnectionStrings:{PersistenceOptions.ConnectionStringName}"] = $"Data Source={_factory.DatabasePath}",
+                    [$"{PersistenceOptions.SectionName}:AutoMigrate"] = "false"
                 });
             });
         });
@@ -122,5 +127,53 @@ public sealed class ApiStartupTests : IClassFixture<WebApplicationFactory<Progra
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.False(response.Headers.Contains("Access-Control-Allow-Origin"));
+    }
+
+    private sealed class StartupApiFactory : WebApplicationFactory<Program>
+    {
+        public string DatabasePath { get; } = Path.Combine(
+            Path.GetTempPath(),
+            $"todoapp-startup-tests-{Guid.NewGuid():N}.db");
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.ConfigureAppConfiguration((_, config) =>
+            {
+                config.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    [$"ConnectionStrings:{PersistenceOptions.ConnectionStringName}"] = $"Data Source={DatabasePath}",
+                    [$"{PersistenceOptions.SectionName}:AutoMigrate"] = "true"
+                });
+            });
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+
+            if (disposing)
+            {
+                SqliteConnection.ClearAllPools();
+                TryDeleteFile(DatabasePath);
+                TryDeleteFile($"{DatabasePath}-shm");
+                TryDeleteFile($"{DatabasePath}-wal");
+            }
+        }
+
+        private static void TryDeleteFile(string path)
+        {
+            if (!File.Exists(path))
+            {
+                return;
+            }
+
+            try
+            {
+                File.Delete(path);
+            }
+            catch (IOException)
+            {
+            }
+        }
     }
 }

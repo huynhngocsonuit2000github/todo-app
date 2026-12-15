@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TodoApp.Api.Contracts;
@@ -10,6 +11,7 @@ namespace TodoApp.Api.Controllers;
 /// <summary>
 /// Handles permanent deletion of existing Todo items (<c>DELETE /api/todos/{id}</c>).
 /// </summary>
+[Authorize]
 [ApiController]
 [TodoValidationProblemFilter]
 public sealed class DeleteTodoController : ControllerBase

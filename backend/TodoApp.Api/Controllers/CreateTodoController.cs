@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TodoApp.Api.Contracts;
@@ -9,6 +10,7 @@ namespace TodoApp.Api.Controllers;
 /// <summary>
 /// Handles creation of new Todo items (<c>POST /api/todos</c>).
 /// </summary>
+[Authorize]
 [ApiController]
 [TodoValidationProblemFilter]
 [Route(TodoApiRoutes.Todos)]

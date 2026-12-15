@@ -52,7 +52,7 @@ public sealed class TodoCompletionEndpointsTests
             Priority = TodoPriority.High
         });
 
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
         using var response = await SendPatchJsonAsync(
             client,
             TodoApiRoutes.TodoCompletion(seeded.Id),
@@ -117,7 +117,7 @@ public sealed class TodoCompletionEndpointsTests
             Deadline = null
         });
 
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
         using var response = await SendPatchJsonAsync(
             client,
             TodoApiRoutes.TodoCompletion(seeded.Id),
@@ -171,7 +171,7 @@ public sealed class TodoCompletionEndpointsTests
                 });
                 todoId = seeded.Id;
 
-                using var client = firstHost.CreateClient();
+                using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(firstHost);
                 using var completeResponse = await SendPatchJsonAsync(
                     client,
                     TodoApiRoutes.TodoCompletion(todoId),
@@ -183,7 +183,7 @@ public sealed class TodoCompletionEndpointsTests
 
             using (var secondHost = new TodoCompletionApiFactory(databasePath, deleteOnDispose: false))
             {
-                using var client = secondHost.CreateClient();
+                using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(secondHost);
                 using var getCompleted = await client.GetAsync(TodoApiRoutes.TodoById(todoId));
                 Assert.Equal(HttpStatusCode.OK, getCompleted.StatusCode);
                 var completedDto = await getCompleted.Content.ReadFromJsonAsync<TodoItemDto>(JsonOptions);
@@ -201,7 +201,7 @@ public sealed class TodoCompletionEndpointsTests
 
             using (var thirdHost = new TodoCompletionApiFactory(databasePath, deleteOnDispose: false))
             {
-                using var client = thirdHost.CreateClient();
+                using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(thirdHost);
                 using var getReopened = await client.GetAsync(TodoApiRoutes.TodoById(todoId));
                 Assert.Equal(HttpStatusCode.OK, getReopened.StatusCode);
                 var reopenedDto = await getReopened.Content.ReadFromJsonAsync<TodoItemDto>(JsonOptions);
@@ -236,7 +236,7 @@ public sealed class TodoCompletionEndpointsTests
             Deadline = deadline
         });
 
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
         var payloadJson = initialState ? """{"isCompleted":true}""" : """{"isCompleted":false}""";
         using var response = await SendPatchJsonAsync(
             client,
@@ -280,7 +280,7 @@ public sealed class TodoCompletionEndpointsTests
             CreatedAt = createdAt.AddMinutes(1)
         });
 
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
         using var response = await SendPatchJsonAsync(
             client,
             TodoApiRoutes.TodoCompletion(targetTodo.Id),
@@ -301,7 +301,7 @@ public sealed class TodoCompletionEndpointsTests
     public async Task PatchCompletion_WhenTodoDoesNotExist_Returns404ProblemDetails()
     {
         using var factory = new TodoCompletionApiFactory();
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         using var response = await SendPatchJsonAsync(
             client,
@@ -327,7 +327,7 @@ public sealed class TodoCompletionEndpointsTests
     public async Task PatchCompletion_WhenIdIsNonPositive_Returns400ValidationProblem(int invalidId)
     {
         using var factory = new TodoCompletionApiFactory();
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         using var response = await SendPatchJsonAsync(
             client,
@@ -349,7 +349,7 @@ public sealed class TodoCompletionEndpointsTests
     public async Task PatchCompletion_WhenIdIsNotAnInteger_Returns400ProblemDetails()
     {
         using var factory = new TodoCompletionApiFactory();
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
 
         using var response = await SendPatchJsonAsync(
             client,
@@ -374,7 +374,7 @@ public sealed class TodoCompletionEndpointsTests
             CreatedAt = new DateTime(2026, 12, 13, 11, 0, 0, DateTimeKind.Utc)
         });
 
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
         using var response = await SendPatchJsonAsync(
             client,
             TodoApiRoutes.TodoCompletion(seeded.Id),
@@ -400,7 +400,7 @@ public sealed class TodoCompletionEndpointsTests
             CreatedAt = new DateTime(2026, 12, 13, 11, 30, 0, DateTimeKind.Utc)
         });
 
-        using var client = factory.CreateClient();
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
         using var request = new HttpRequestMessage(HttpMethod.Patch, TodoApiRoutes.TodoCompletion(seeded.Id))
         {
             Content = new StringContent("""{"isCompleted":true}""", Encoding.UTF8, "text/plain")

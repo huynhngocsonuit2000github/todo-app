@@ -12,8 +12,8 @@ This directory defines the canonical REST API specification shared between the A
 
 ## Scope Boundaries
 
-- **Included**: Todo CRUD, categories and tags management, subtasks, priority management (`low`, `medium`, `high`), completion toggle/update, optional deadlines, search, status/priority/deadline/category/tag filtering, sorting, aggregate statistics, and health probes.
-- **Explicitly Out of Scope**: Authentication/authorization, multi-user accounts, and reminder notifications.
+- **Included**: ASP.NET Core Identity authentication (`/api/auth/register`, `/api/auth/login`, `/api/auth/refresh`, `/api/auth/logout`, `/api/auth/me`), JWT access tokens, refresh token rotation, rate limiting, Todo CRUD, categories and tags management, subtasks, priority management (`low`, `medium`, `high`), completion toggle/update, optional deadlines, search, status/priority/deadline/category/tag filtering, sorting, aggregate statistics, and health probes.
+- **Explicitly Out of Scope**: External OAuth providers (Google/Microsoft), admin role management, cross-user task sharing, and reminder notifications.
 
 ---
 
@@ -239,6 +239,9 @@ All error responses use `Content-Type: application/problem+json`.
 | --- | --- | --- | --- |
 | `400` | `VALIDATION_ERROR` | `https://todo-app.contracts/errors/validation-failed` | Field, query, or payload validation failures (`ApiValidationErrorResponse`). |
 | `400` | `INVALID_REQUEST` | `https://todo-app.contracts/errors/invalid-request` | Malformed request syntax or invalid non-field request parameters. |
+| `401` | `UNAUTHORIZED` | `https://todo-app.contracts/errors/unauthorized` | Authentication is required or credentials/tokens are invalid or expired. |
+| `403` | `FORBIDDEN` | `https://todo-app.contracts/errors/forbidden` | CSRF validation or permission check failed. |
 | `404` | `TODO_NOT_FOUND` | `https://todo-app.contracts/errors/not-found` | No todo exists with the requested `id`. |
 | `415` | `UNSUPPORTED_MEDIA_TYPE` | `https://todo-app.contracts/errors/unsupported-media-type` | Request body is not `application/json`. |
+| `429` | `RATE_LIMIT_EXCEEDED` | `https://todo-app.contracts/errors/rate-limit-exceeded` | Too many authentication requests within the configured window. |
 | `500` | `INTERNAL_SERVER_ERROR` | `https://todo-app.contracts/errors/internal-server-error` | Unhandled server exception (stack traces are never exposed). |

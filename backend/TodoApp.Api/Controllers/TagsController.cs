@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TodoApp.Api.Contracts;
@@ -10,6 +11,7 @@ namespace TodoApp.Api.Controllers;
 /// <summary>
 /// Handles CRUD operations for Todo tags (<c>/api/tags</c>).
 /// </summary>
+[Authorize]
 [ApiController]
 [TodoValidationProblemFilter]
 [Route(TodoApiRoutes.Tags)]

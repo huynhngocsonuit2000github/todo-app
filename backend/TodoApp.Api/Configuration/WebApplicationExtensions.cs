@@ -6,7 +6,8 @@ namespace TodoApp.Api.Configuration;
 public static class WebApplicationExtensions
 {
     /// <summary>
-    /// Configures exception handling, CORS, health checks, and controller routing.
+    /// Configures exception handling, CORS, rate limiting, authentication, authorization,
+    /// health checks, and controller routing.
     /// </summary>
     public static WebApplication UseApiConfiguration(this WebApplication app)
     {
@@ -14,6 +15,9 @@ public static class WebApplicationExtensions
 
         app.UseExceptionHandler();
         app.UseCors(ApiOptions.CorsPolicyName);
+        app.UseRateLimiter();
+        app.UseAuthentication();
+        app.UseAuthorization();
 
         app.MapHealthChecks("/health");
         app.MapControllers();

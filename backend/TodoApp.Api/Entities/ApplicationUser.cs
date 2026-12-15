@@ -1,0 +1,13 @@
+using Microsoft.AspNetCore.Identity;
+
+namespace TodoApp.Api.Entities;
+
+/// <summary>
+/// ASP.NET Core Identity user entity for TodoApp accounts.
+/// </summary>
+public class ApplicationUser : IdentityUser
+{
+    public DateTime CreatedAtUtc { get; set; }
+
+    public ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();
+}

@@ -24,6 +24,7 @@ public sealed class TodoPersistenceTests : IDisposable
     private const string AddPriorityMigrationId = "20261213120000_AddTodoPriority";
     private const string AddCategoriesAndTagsMigrationId = "20261213120500_AddCategoriesAndTags";
     private const string AddStatusMigrationId = "20261213121000_AddTodoStatus";
+    private const string AddIdentityAndRefreshTokensMigrationId = "20261215120000_AddIdentityAndRefreshTokens";
     private readonly string _tempDirectory;
 
     public TodoPersistenceTests()
@@ -68,6 +69,7 @@ public sealed class TodoPersistenceTests : IDisposable
         Assert.Contains(AddPriorityMigrationId, appliedMigrations);
         Assert.Contains(AddCategoriesAndTagsMigrationId, appliedMigrations);
         Assert.Contains(AddStatusMigrationId, appliedMigrations);
+        Assert.Contains(AddIdentityAndRefreshTokensMigrationId, appliedMigrations);
         Assert.Empty(pendingMigrations);
         Assert.True(File.Exists(dbPath));
 
@@ -94,6 +96,9 @@ public sealed class TodoPersistenceTests : IDisposable
         Assert.True(await TableExistsAsync(connectionString, "Categories"));
         Assert.True(await TableExistsAsync(connectionString, "Tags"));
         Assert.True(await TableExistsAsync(connectionString, "TodoTags"));
+        Assert.True(await TableExistsAsync(connectionString, "AspNetUsers"));
+        Assert.True(await TableExistsAsync(connectionString, "AspNetRoles"));
+        Assert.True(await TableExistsAsync(connectionString, "RefreshTokens"));
     }
 
     [Fact]
@@ -195,15 +200,66 @@ public sealed class TodoPersistenceTests : IDisposable
         Assert.False(await TableExistsAsync(connectionString, "Categories"));
         Assert.False(await TableExistsAsync(connectionString, "Tags"));
         Assert.False(await TableExistsAsync(connectionString, "TodoTags"));
+        Assert.False(await TableExistsAsync(connectionString, "AspNetUsers"));
+        Assert.False(await TableExistsAsync(connectionString, "RefreshTokens"));
 
         await migrator.MigrateAsync();
         Assert.True(await TableExistsAsync(connectionString, "Todos"));
         Assert.True(await TableExistsAsync(connectionString, "Categories"));
         Assert.True(await TableExistsAsync(connectionString, "Tags"));
         Assert.True(await TableExistsAsync(connectionString, "TodoTags"));
+        Assert.True(await TableExistsAsync(connectionString, "AspNetUsers"));
+        Assert.True(await TableExistsAsync(connectionString, "RefreshTokens"));
         Assert.Contains(InitialMigrationId, await dbContext.Database.GetAppliedMigrationsAsync());
         Assert.Contains(AddPriorityMigrationId, await dbContext.Database.GetAppliedMigrationsAsync());
         Assert.Contains(AddCategoriesAndTagsMigrationId, await dbContext.Database.GetAppliedMigrationsAsync());
+        Assert.Contains(AddIdentityAndRefreshTokensMigrationId, await dbContext.Database.GetAppliedMigrationsAsync());
+    }
+
+    [Fact]
+    public async Task AddIdentityAndRefreshTokensMigration_PreservesExistingV2DataAndRelationships()
+    {
+        var dbPath = Path.Combine(_tempDirectory, "v2-to-auth-migration.db");
+        var connectionString = $"Data Source={dbPath}";
+
+        await using (var v2Context = CreateDbContext(connectionString))
+        {
+            var migrator = v2Context.GetService<IMigrator>();
+            await migrator.MigrateAsync(AddStatusMigrationId);
+
+            await using var connection = new SqliteConnection(connectionString);
+            await connection.OpenAsync();
+            await using var cmd = connection.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO Categories (Name, Color) VALUES ('Work', '#2563eb');
+                INSERT INTO Tags (Name, Color) VALUES ('Urgent', '#dc2626');
+                INSERT INTO Todos (Title, Description, IsCompleted, CreatedAt, Deadline, Priority, Status, CategoryId)
+                VALUES ('Existing V2 Todo', 'Keep intact', 0, '2026-12-13 10:00:00', NULL, 2, 1, 1);
+                INSERT INTO Subtasks (TodoId, Title, IsCompleted) VALUES (1, 'Preserve subtask', 1);
+                INSERT INTO TodoTags (TodoId, TagId) VALUES (1, 1);
+                """;
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        await using var authContext = CreateDbContext(connectionString);
+        await authContext.Database.MigrateAsync();
+
+        var migratedTodo = await authContext.Todos
+            .AsNoTracking()
+            .Include(t => t.Category)
+            .Include(t => t.Subtasks)
+            .Include(t => t.TodoTags)
+            .ThenInclude(tt => tt.Tag)
+            .SingleAsync();
+
+        Assert.Equal("Existing V2 Todo", migratedTodo.Title);
+        Assert.Equal("Work", migratedTodo.Category?.Name);
+        Assert.Single(migratedTodo.Subtasks);
+        Assert.Equal("Preserve subtask", migratedTodo.Subtasks.First().Title);
+        Assert.Single(migratedTodo.TodoTags);
+        Assert.Equal("Urgent", migratedTodo.TodoTags.First().Tag.Name);
+        Assert.True(await TableExistsAsync(connectionString, "AspNetUsers"));
+        Assert.True(await TableExistsAsync(connectionString, "RefreshTokens"));
     }
 
     [Fact]

@@ -1,12 +1,13 @@
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using TodoApp.Api.Entities;
 
 namespace TodoApp.Api.Persistence;
 
 /// <summary>
-/// Entity Framework Core database context for TodoApp persistence.
+/// Entity Framework Core database context for TodoApp persistence and ASP.NET Core Identity.
 /// </summary>
-public class TodoDbContext : DbContext
+public class TodoDbContext : IdentityDbContext<ApplicationUser>
 {
     public TodoDbContext(DbContextOptions<TodoDbContext> options)
         : base(options)
@@ -22,6 +23,8 @@ public class TodoDbContext : DbContext
     public DbSet<TodoTag> TodoTags => Set<TodoTag>();
 
     public DbSet<Subtask> Subtasks => Set<Subtask>();
+
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
@@ -11,6 +12,7 @@ namespace TodoApp.Api.Controllers;
 /// <summary>
 /// Handles metadata updates for existing Todo items (<c>PUT /api/todos/{id}</c>).
 /// </summary>
+[Authorize]
 [ApiController]
 [TodoValidationProblemFilter]
 public sealed class UpdateTodoController : ControllerBase
