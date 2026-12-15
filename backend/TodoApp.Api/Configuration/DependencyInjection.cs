@@ -1,9 +1,12 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -88,6 +91,7 @@ public static class DependencyInjection
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<IJwtSigningKeyProvider, JwtSigningKeyProvider>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IAccountService, AccountService>();
 
         services.AddIdentityCore<ApplicationUser>(options =>
             {
@@ -148,6 +152,32 @@ public static class DependencyInjection
 
                     jwtOptions.Events = new JwtBearerEvents
                     {
+                        OnTokenValidated = async context =>
+                        {
+                            var principal = context.Principal;
+                            var userId = principal?.FindFirstValue(ClaimTypes.NameIdentifier)
+                                ?? principal?.FindFirstValue(JwtRegisteredClaimNames.Sub);
+                            var tokenSecurityStamp = principal?.FindFirstValue(AuthService.SecurityStampClaimType);
+
+                            if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(tokenSecurityStamp))
+                            {
+                                context.Fail("Invalid session claims.");
+                                return;
+                            }
+
+                            var dbContext = context.HttpContext.RequestServices.GetRequiredService<TodoDbContext>();
+                            var currentSecurityStamp = await dbContext.Users
+                                .AsNoTracking()
+                                .Where(u => u.Id == userId)
+                                .Select(u => u.SecurityStamp)
+                                .SingleOrDefaultAsync(context.HttpContext.RequestAborted);
+
+                            if (string.IsNullOrWhiteSpace(currentSecurityStamp) ||
+                                !string.Equals(tokenSecurityStamp, currentSecurityStamp, StringComparison.Ordinal))
+                            {
+                                context.Fail("Session has been revoked.");
+                            }
+                        },
                         OnChallenge = async context =>
                         {
                             context.HandleResponse();

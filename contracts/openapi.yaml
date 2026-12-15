@@ -27,6 +27,8 @@ security:
 tags:
   - name: Auth
     description: Account registration, login, refresh token rotation, and logout endpoints
+  - name: Account
+    description: Authenticated user profile management and password security endpoints
   - name: Health
     description: Operational health and startup metadata endpoints
   - name: Todos
@@ -149,6 +151,75 @@ paths:
                 $ref: '#/components/schemas/AuthUserDto'
         '401':
           $ref: '#/components/responses/Unauthorized'
+
+  /api/account/me:
+    get:
+      tags: [Account]
+      operationId: getAccountProfile
+      summary: Get authenticated user profile and account security summary
+      responses:
+        '200':
+          description: Current authenticated user profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountProfileDto'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/account/profile:
+    put:
+      tags: [Account]
+      operationId: updateAccountProfile
+      summary: Update authenticated user personal profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+      responses:
+        '200':
+          description: Profile updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountProfileDto'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Email address already in use
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+
+  /api/account/change-password:
+    post:
+      tags: [Account]
+      operationId: changeAccountPassword
+      summary: Change authenticated user password and revoke prior sessions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '200':
+          description: Password changed, prior sessions revoked, and fresh session issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangePasswordResponse'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimitExceeded'
 
   /health:
     get:
@@ -1003,6 +1074,91 @@ components:
           type: boolean
         user:
           $ref: '#/components/schemas/AuthUserDto'
+
+    AccountProfileDto:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - email
+        - displayName
+        - phoneNumber
+        - createdAtUtc
+        - activeSessionCount
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+          format: email
+        displayName:
+          type: string
+          maxLength: 100
+        phoneNumber:
+          type: string
+          nullable: true
+          maxLength: 32
+        createdAtUtc:
+          type: string
+          format: date-time
+        activeSessionCount:
+          type: integer
+          format: int32
+          minimum: 0
+
+    UpdateProfileRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        displayName:
+          type: string
+          nullable: true
+          maxLength: 100
+        email:
+          type: string
+          format: email
+          nullable: true
+          maxLength: 256
+        phoneNumber:
+          type: string
+          nullable: true
+          maxLength: 32
+
+    ChangePasswordRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - currentPassword
+        - newPassword
+      properties:
+        currentPassword:
+          type: string
+          format: password
+        newPassword:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 128
+        rememberMe:
+          type: boolean
+          default: false
+
+    ChangePasswordResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+        - revokedSessionCount
+        - session
+      properties:
+        message:
+          type: string
+        revokedSessionCount:
+          type: integer
+          format: int32
+          minimum: 0
+        session:
+          $ref: '#/components/schemas/AuthSessionResponse'
 
     HealthStatusResponse:
       type: object

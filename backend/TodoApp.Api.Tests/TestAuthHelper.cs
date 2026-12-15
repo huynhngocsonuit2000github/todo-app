@@ -1,8 +1,11 @@
+using System.Data;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using TodoApp.Api.Contracts;
 using TodoApp.Api.Entities;
 using TodoApp.Api.Persistence;
@@ -116,8 +119,117 @@ internal static class TestAuthHelper
             CreatedAtUtc = DateTime.UtcNow
         };
 
+        if (dbContext.Database.IsRelational() &&
+            !await ColumnExistsAsync(dbContext, "AspNetUsers", nameof(ApplicationUser.DisplayName)))
+        {
+            await InsertLegacyUserWithoutDisplayNameAsync(dbContext, user);
+            dbContext.Attach(user);
+            return user;
+        }
+
         dbContext.Users.Add(user);
         await dbContext.SaveChangesAsync();
         return user;
+    }
+
+    private static async Task<bool> ColumnExistsAsync(
+        TodoDbContext dbContext,
+        string tableName,
+        string columnName)
+    {
+        var connection = dbContext.Database.GetDbConnection();
+        var shouldClose = connection.State != ConnectionState.Open;
+        if (shouldClose)
+        {
+            await connection.OpenAsync();
+        }
+
+        try
+        {
+            await using var cmd = connection.CreateCommand();
+            cmd.CommandText = $"PRAGMA table_info('{tableName.Replace("'", "''", StringComparison.Ordinal)}');";
+            await using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                if (string.Equals(reader.GetString(1), columnName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+        finally
+        {
+            if (shouldClose)
+            {
+                await connection.CloseAsync();
+            }
+        }
+    }
+
+    private static async Task InsertLegacyUserWithoutDisplayNameAsync(
+        TodoDbContext dbContext,
+        ApplicationUser user)
+    {
+        var connection = dbContext.Database.GetDbConnection();
+        var shouldClose = connection.State != ConnectionState.Open;
+        if (shouldClose)
+        {
+            await connection.OpenAsync();
+        }
+
+        try
+        {
+            await using var cmd = connection.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO AspNetUsers (
+                    Id, CreatedAtUtc, UserName, NormalizedUserName, Email, NormalizedEmail,
+                    EmailConfirmed, PasswordHash, SecurityStamp, ConcurrencyStamp,
+                    PhoneNumber, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnd,
+                    LockoutEnabled, AccessFailedCount
+                )
+                VALUES (
+                    $id, $createdAtUtc, $userName, $normalizedUserName, $email, $normalizedEmail,
+                    $emailConfirmed, $passwordHash, $securityStamp, $concurrencyStamp,
+                    $phoneNumber, $phoneNumberConfirmed, $twoFactorEnabled, $lockoutEnd,
+                    $lockoutEnabled, $accessFailedCount
+                );
+                """;
+
+            AddParameter(cmd, "$id", user.Id);
+            AddParameter(cmd, "$createdAtUtc", user.CreatedAtUtc.ToString("yyyy-MM-dd HH:mm:ss.fffffff", CultureInfo.InvariantCulture));
+            AddParameter(cmd, "$userName", (object?)user.UserName ?? DBNull.Value);
+            AddParameter(cmd, "$normalizedUserName", (object?)user.NormalizedUserName ?? DBNull.Value);
+            AddParameter(cmd, "$email", (object?)user.Email ?? DBNull.Value);
+            AddParameter(cmd, "$normalizedEmail", (object?)user.NormalizedEmail ?? DBNull.Value);
+            AddParameter(cmd, "$emailConfirmed", user.EmailConfirmed ? 1 : 0);
+            AddParameter(cmd, "$passwordHash", (object?)user.PasswordHash ?? DBNull.Value);
+            AddParameter(cmd, "$securityStamp", (object?)user.SecurityStamp ?? DBNull.Value);
+            AddParameter(cmd, "$concurrencyStamp", (object?)user.ConcurrencyStamp ?? DBNull.Value);
+            AddParameter(cmd, "$phoneNumber", (object?)user.PhoneNumber ?? DBNull.Value);
+            AddParameter(cmd, "$phoneNumberConfirmed", user.PhoneNumberConfirmed ? 1 : 0);
+            AddParameter(cmd, "$twoFactorEnabled", user.TwoFactorEnabled ? 1 : 0);
+            AddParameter(cmd, "$lockoutEnd", user.LockoutEnd.HasValue ? user.LockoutEnd.Value.ToString("O", CultureInfo.InvariantCulture) : DBNull.Value);
+            AddParameter(cmd, "$lockoutEnabled", user.LockoutEnabled ? 1 : 0);
+            AddParameter(cmd, "$accessFailedCount", user.AccessFailedCount);
+
+            await cmd.ExecuteNonQueryAsync();
+        }
+        finally
+        {
+            if (shouldClose)
+            {
+                await connection.CloseAsync();
+            }
+        }
+    }
+
+    private static void AddParameter(System.Data.Common.DbCommand cmd, string name, object value)
+    {
+        var param = cmd.CreateParameter();
+        param.ParameterName = name;
+        param.Value = value;
+        cmd.Parameters.Add(param);
     }
 }

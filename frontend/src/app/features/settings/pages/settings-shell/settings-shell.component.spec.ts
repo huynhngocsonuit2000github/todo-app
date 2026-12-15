@@ -1,12 +1,30 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 
+import { AuthService } from '../../../../core/services/auth.service';
 import { TODO_API_SERVICE } from '../../../../core/services/todo-api.token';
+import { AccountService } from '../../../account/services/account.service';
 import { SettingsShellComponent } from './settings-shell.component';
 
 describe('SettingsShellComponent', () => {
   let component: SettingsShellComponent;
   let fixture: ComponentFixture<SettingsShellComponent>;
+
+  const mockAccountService = {
+    getProfile: jasmine.createSpy('getProfile').and.returnValue(
+      of({
+        id: 'user-1',
+        email: 'user@example.com',
+        displayName: 'Test User',
+        phoneNumber: null,
+        createdAtUtc: '2026-12-15T08:00:00.000Z',
+        activeSessionCount: 1,
+      })
+    ),
+    updateProfile: jasmine.createSpy('updateProfile'),
+    changePassword: jasmine.createSpy('changePassword'),
+  };
 
   const mockApi = {
     listCategories: jasmine.createSpy('listCategories').and.returnValue(
@@ -33,9 +51,18 @@ describe('SettingsShellComponent', () => {
 
   beforeEach(async () => {
     Object.values(mockApi).forEach((spy) => spy.calls.reset());
+    mockAccountService.getProfile.calls.reset();
+
     await TestBed.configureTestingModule({
       imports: [SettingsShellComponent],
-      providers: [{ provide: TODO_API_SERVICE, useValue: mockApi }],
+      providers: [
+        { provide: TODO_API_SERVICE, useValue: mockApi },
+        { provide: AccountService, useValue: mockAccountService },
+        {
+          provide: AuthService,
+          useValue: { rememberMe: signal(false).asReadonly() },
+        },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(SettingsShellComponent);
@@ -43,10 +70,14 @@ describe('SettingsShellComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should create and load categories and tags', () => {
+  it('should create and load account profile, categories, and tags', () => {
     expect(component).toBeTruthy();
+    expect(mockAccountService.getProfile).toHaveBeenCalled();
     expect(component.categories().length).toBe(1);
     expect(component.tags().length).toBe(1);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-account-management')
+    ).not.toBeNull();
   });
 
   it('should create a new category', () => {

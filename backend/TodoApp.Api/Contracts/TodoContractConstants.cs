@@ -22,6 +22,10 @@ public static class TodoApiRoutes
     public const string AuthRefresh = "/api/auth/refresh";
     public const string AuthLogout = "/api/auth/logout";
     public const string AuthMe = "/api/auth/me";
+    public const string Account = "/api/account";
+    public const string AccountMe = "/api/account/me";
+    public const string AccountProfile = "/api/account/profile";
+    public const string AccountChangePassword = "/api/account/change-password";
 
     public static string TodoById(int id) => $"{Todos}/{id}";
 
@@ -50,6 +54,8 @@ public static class TodoContractConstants
     public const int TagNameMaxLength = 100;
     public const int ColorMaxLength = 20;
     public const int EmailMaxLength = 256;
+    public const int DisplayNameMaxLength = 100;
+    public const int PhoneNumberMaxLength = 32;
     public const int PasswordMinLength = 8;
     public const int PasswordMaxLength = 128;
 }

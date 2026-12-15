@@ -1,0 +1,223 @@
+<section class="account-section" aria-labelledby="account-overview-heading">
+  <div class="settings-card account-summary-card">
+    <div class="summary-header">
+      <div>
+        <h2 id="account-overview-heading">Account Information</h2>
+        <p class="section-subtitle">
+          Your signed-in identity, membership details, and active session status.
+        </p>
+      </div>
+      @if (loadError()) {
+        <button type="button" class="secondary-button" (click)="loadProfile()">
+          Retry
+        </button>
+      }
+    </div>
+
+    @if (loadError()) {
+      <div class="banner banner-error" role="alert">{{ loadError() }}</div>
+    } @else if (loadingProfile()) {
+      <p class="loading-text">Loading account information...</p>
+    } @else {
+      @if (profile(); as account) {
+        <dl class="account-meta-grid">
+          <div class="meta-item">
+            <dt>Email</dt>
+            <dd class="meta-value" data-testid="account-email">{{ account.email }}</dd>
+          </div>
+          <div class="meta-item">
+            <dt>Display Name</dt>
+            <dd class="meta-value" data-testid="account-display-name">
+              {{ account.displayName || 'Not set' }}
+            </dd>
+          </div>
+          <div class="meta-item">
+            <dt>Phone Number</dt>
+            <dd class="meta-value" data-testid="account-phone">
+              {{ account.phoneNumber || 'Not set' }}
+            </dd>
+          </div>
+          <div class="meta-item">
+            <dt>Member Since</dt>
+            <dd class="meta-value" data-testid="account-created-at">
+              {{ account.createdAtUtc | date: 'mediumDate' }}
+            </dd>
+          </div>
+          <div class="meta-item">
+            <dt>Active Sessions</dt>
+            <dd class="meta-value" data-testid="account-active-sessions">
+              {{ account.activeSessionCount }}
+            </dd>
+          </div>
+          <div class="meta-item">
+            <dt>Session Persistence</dt>
+            <dd class="meta-value" data-testid="account-remember-me">
+              {{ authService.rememberMe() ? 'Remember me enabled' : 'Current browser session' }}
+            </dd>
+          </div>
+        </dl>
+      }
+    }
+  </div>
+
+  <div class="account-forms-grid">
+    <section class="settings-card" aria-labelledby="profile-heading">
+      <h2 id="profile-heading">Personal Profile</h2>
+      <p class="section-subtitle">Update your personal details and contact email.</p>
+
+      @if (profileError()) {
+        <div class="banner banner-error" role="alert">{{ profileError() }}</div>
+      }
+      @if (profileSuccess()) {
+        <div class="banner banner-success" role="status">{{ profileSuccess() }}</div>
+      }
+
+      <form [formGroup]="profileForm" (ngSubmit)="saveProfile()" novalidate class="account-form">
+        <div class="field-group">
+          <label for="profile-display-name" class="field-label">Display Name</label>
+          <input
+            id="profile-display-name"
+            type="text"
+            class="field-input"
+            formControlName="displayName"
+            placeholder="Your name"
+            [attr.maxlength]="limits.displayNameMaxLength"
+            [attr.aria-invalid]="profileForm.controls.displayName.invalid && profileForm.controls.displayName.touched"
+          />
+          @if (profileForm.controls.displayName.touched && profileForm.controls.displayName.invalid) {
+            <p class="field-error">
+              Display name must not exceed {{ limits.displayNameMaxLength }} characters.
+            </p>
+          }
+        </div>
+
+        <div class="field-group">
+          <label for="profile-email" class="field-label">Email</label>
+          <input
+            id="profile-email"
+            type="email"
+            class="field-input"
+            formControlName="email"
+            autocomplete="email"
+            placeholder="you@example.com"
+            [attr.maxlength]="limits.emailMaxLength"
+            [attr.aria-invalid]="profileForm.controls.email.invalid && profileForm.controls.email.touched"
+          />
+          @if (profileForm.controls.email.touched && profileForm.controls.email.invalid) {
+            <p class="field-error">Enter a valid email address.</p>
+          }
+        </div>
+
+        <div class="field-group">
+          <label for="profile-phone" class="field-label">Phone Number (optional)</label>
+          <input
+            id="profile-phone"
+            type="tel"
+            class="field-input"
+            formControlName="phoneNumber"
+            autocomplete="tel"
+            placeholder="+1 (555) 123-4567"
+            [attr.maxlength]="limits.phoneNumberMaxLength"
+            [attr.aria-invalid]="profileForm.controls.phoneNumber.invalid && profileForm.controls.phoneNumber.touched"
+          />
+          @if (profileForm.controls.phoneNumber.touched && profileForm.controls.phoneNumber.invalid) {
+            <p class="field-error">Enter a valid phone number or leave blank.</p>
+          }
+        </div>
+
+        <button
+          type="submit"
+          class="primary-button"
+          [disabled]="savingProfile() || loadingProfile()"
+        >
+          {{ savingProfile() ? 'Saving profile...' : 'Save profile' }}
+        </button>
+      </form>
+    </section>
+
+    <section class="settings-card" aria-labelledby="security-heading">
+      <h2 id="security-heading">Account Security &amp; Password</h2>
+      <p class="section-subtitle">
+        Changing your password immediately revokes all prior active sessions across devices.
+      </p>
+
+      @if (passwordError()) {
+        <div class="banner banner-error" role="alert">{{ passwordError() }}</div>
+      }
+      @if (passwordSuccess()) {
+        <div class="banner banner-success" role="status">{{ passwordSuccess() }}</div>
+      }
+
+      <form
+        [formGroup]="passwordForm"
+        (ngSubmit)="submitPasswordChange()"
+        novalidate
+        class="account-form"
+      >
+        <div class="field-group">
+          <label for="current-password" class="field-label">Current Password</label>
+          <input
+            id="current-password"
+            type="password"
+            class="field-input"
+            formControlName="currentPassword"
+            autocomplete="current-password"
+            placeholder="Enter current password"
+            [attr.aria-invalid]="passwordForm.controls.currentPassword.invalid && passwordForm.controls.currentPassword.touched"
+          />
+          @if (passwordForm.controls.currentPassword.touched && passwordForm.controls.currentPassword.invalid) {
+            <p class="field-error">Current password is required.</p>
+          }
+        </div>
+
+        <div class="field-group">
+          <label for="new-password" class="field-label">New Password</label>
+          <input
+            id="new-password"
+            type="password"
+            class="field-input"
+            formControlName="newPassword"
+            autocomplete="new-password"
+            placeholder="At least 8 chars, upper, lower, digit"
+            [attr.aria-invalid]="(passwordForm.controls.newPassword.invalid || passwordForm.hasError('sameAsCurrentPassword')) && passwordForm.controls.newPassword.touched"
+          />
+          @if (passwordForm.controls.newPassword.touched && passwordForm.controls.newPassword.invalid) {
+            <p class="field-error">
+              Password must be {{ limits.passwordMinLength }}-{{ limits.passwordMaxLength }} characters and include uppercase, lowercase, and a digit.
+            </p>
+          } @else if (passwordForm.controls.newPassword.touched && passwordForm.hasError('sameAsCurrentPassword')) {
+            <p class="field-error">
+              New password must be different from your current password.
+            </p>
+          }
+        </div>
+
+        <div class="field-group">
+          <label for="confirm-new-password" class="field-label">Confirm New Password</label>
+          <input
+            id="confirm-new-password"
+            type="password"
+            class="field-input"
+            formControlName="confirmNewPassword"
+            autocomplete="new-password"
+            placeholder="Repeat new password"
+            [attr.aria-invalid]="(passwordForm.controls.confirmNewPassword.invalid || passwordForm.hasError('passwordMismatch')) && passwordForm.controls.confirmNewPassword.touched"
+          />
+          @if (passwordForm.controls.confirmNewPassword.touched && passwordForm.controls.confirmNewPassword.hasError('required')) {
+            <p class="field-error">Please confirm your new password.</p>
+          } @else if (passwordForm.controls.confirmNewPassword.touched && passwordForm.hasError('passwordMismatch')) {
+            <p class="field-error">New passwords do not match.</p>
+          }
+        </div>
+
+        <button
+          type="submit"
+          class="primary-button"
+          [disabled]="changingPassword()"
+        >
+          {{ changingPassword() ? 'Updating password...' : 'Change password' }}
+        </button>
+      </form>
+    </section>
+  </div>
+</section>

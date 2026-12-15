@@ -12,7 +12,7 @@ This directory defines the canonical REST API specification shared between the A
 
 ## Scope Boundaries
 
-- **Included**: ASP.NET Core Identity authentication (`/api/auth/register`, `/api/auth/login`, `/api/auth/refresh`, `/api/auth/logout`, `/api/auth/me`), JWT access tokens, refresh token rotation, rate limiting, Todo CRUD, categories and tags management, subtasks, priority management (`low`, `medium`, `high`), completion toggle/update, optional deadlines, search, status/priority/deadline/category/tag filtering, sorting, aggregate statistics, and health probes.
+- **Included**: ASP.NET Core Identity authentication (`/api/auth/register`, `/api/auth/login`, `/api/auth/refresh`, `/api/auth/logout`, `/api/auth/me`), user profile & account security (`/api/account/me`, `/api/account/profile`, `/api/account/change-password`), JWT access tokens, refresh token rotation, rate limiting, Todo CRUD, categories and tags management, subtasks, priority management (`low`, `medium`, `high`), completion toggle/update, optional deadlines, search, status/priority/deadline/category/tag filtering, sorting, aggregate statistics, and health probes.
 - **Explicitly Out of Scope**: External OAuth providers (Google/Microsoft), admin role management, cross-user task sharing, and reminder notifications.
 
 ---

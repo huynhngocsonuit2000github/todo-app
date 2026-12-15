@@ -1,4 +1,5 @@
 using TodoApp.Api.Contracts;
+using TodoApp.Api.Entities;
 
 namespace TodoApp.Api.Services;
 
@@ -31,4 +32,8 @@ public interface IAuthService
     Task<AuthServiceResult> RefreshAsync(string? rawRefreshToken, CancellationToken cancellationToken);
 
     Task LogoutAsync(string? rawRefreshToken, CancellationToken cancellationToken);
+
+    Task<int> RevokeAllUserSessionsAsync(string userId, string reason, CancellationToken cancellationToken);
+
+    Task<AuthServiceResult> IssueSessionAsync(ApplicationUser user, bool rememberMe, CancellationToken cancellationToken);
 }

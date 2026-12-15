@@ -20,6 +20,7 @@ namespace TodoApp.Api.Services;
 /// </summary>
 public sealed class AuthService : IAuthService
 {
+    public const string SecurityStampClaimType = "security_stamp";
     private static readonly EmailAddressAttribute EmailValidator = new();
 
     private readonly UserManager<ApplicationUser> _userManager;
@@ -265,6 +266,60 @@ public sealed class AuthService : IAuthService
         await RevokeTokenFamilyAsync(existingToken.FamilyId, nowUtc, "Logout", cancellationToken);
     }
 
+    public async Task<int> RevokeAllUserSessionsAsync(
+        string userId,
+        string reason,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return 0;
+        }
+
+        var nowUtc = _timeProvider.GetUtcNow().UtcDateTime;
+        var activeTokens = await _dbContext.RefreshTokens
+            .Where(rt => rt.UserId == userId && rt.RevokedAtUtc == null)
+            .ToListAsync(cancellationToken);
+
+        if (activeTokens.Count == 0)
+        {
+            return 0;
+        }
+
+        var activeSessionCount = activeTokens
+            .Where(rt => nowUtc < rt.ExpiresAtUtc && nowUtc < rt.SessionExpiresAtUtc)
+            .Select(rt => rt.FamilyId)
+            .Distinct(StringComparer.Ordinal)
+            .Count();
+
+        foreach (var token in activeTokens)
+        {
+            token.RevokedAtUtc = nowUtc;
+            token.RevocationReason = reason;
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        return activeSessionCount;
+    }
+
+    public async Task<AuthServiceResult> IssueSessionAsync(
+        ApplicationUser user,
+        bool rememberMe,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        var nowUtc = _timeProvider.GetUtcNow().UtcDateTime;
+        var (session, rawRefreshToken, refreshExpiresAtUtc) =
+            await CreateSessionAsync(user, rememberMe, nowUtc, cancellationToken);
+
+        return new AuthServiceResult(
+            AuthResultStatus.Success,
+            Session: session,
+            RefreshToken: rawRefreshToken,
+            RefreshTokenExpiresAtUtc: refreshExpiresAtUtc);
+    }
+
     private async Task<(AuthSessionResponse Session, string RawRefreshToken, DateTime RefreshExpiresAtUtc)> CreateSessionAsync(
         ApplicationUser user,
         bool rememberMe,
@@ -321,7 +376,8 @@ public sealed class AuthService : IAuthService
             new Claim(JwtRegisteredClaimNames.Sub, user.Id),
             new Claim(ClaimTypes.NameIdentifier, user.Id),
             new Claim(JwtRegisteredClaimNames.Email, user.Email ?? string.Empty),
-            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N"))
+            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")),
+            new Claim(SecurityStampClaimType, user.SecurityStamp ?? string.Empty)
         };
 
         var token = new JwtSecurityToken(
@@ -383,51 +439,69 @@ public sealed class AuthService : IAuthService
         }
 
         var email = request.Email?.Trim() ?? string.Empty;
-        if (string.IsNullOrEmpty(email))
+        var emailError = ValidateEmailAddress(email);
+        if (emailError is not null)
         {
-            errors["email"] = ["Email is required."];
-        }
-        else if (email.Length > TodoContractConstants.EmailMaxLength ||
-                 email.Any(char.IsWhiteSpace) ||
-                 !EmailValidator.IsValid(email))
-        {
-            errors["email"] = ["Please enter a valid email address."];
+            errors["email"] = [emailError];
         }
 
-        var password = request.Password ?? string.Empty;
-        var passwordErrors = new List<string>();
-        if (string.IsNullOrEmpty(password))
-        {
-            passwordErrors.Add("Password is required.");
-        }
-        else
-        {
-            if (password.Length < TodoContractConstants.PasswordMinLength ||
-                password.Length > TodoContractConstants.PasswordMaxLength)
-            {
-                passwordErrors.Add(
-                    $"Password must be between {TodoContractConstants.PasswordMinLength} and {TodoContractConstants.PasswordMaxLength} characters.");
-            }
-            if (!password.Any(char.IsLower))
-            {
-                passwordErrors.Add("Password must contain at least one lowercase letter.");
-            }
-            if (!password.Any(char.IsUpper))
-            {
-                passwordErrors.Add("Password must contain at least one uppercase letter.");
-            }
-            if (!password.Any(char.IsDigit))
-            {
-                passwordErrors.Add("Password must contain at least one digit.");
-            }
-        }
-
+        var passwordErrors = ValidatePasswordStrength(request.Password);
         if (passwordErrors.Count > 0)
         {
             errors["password"] = passwordErrors.ToArray();
         }
 
         return errors;
+    }
+
+    internal static string? ValidateEmailAddress(string? rawEmail)
+    {
+        var email = rawEmail?.Trim() ?? string.Empty;
+        if (string.IsNullOrEmpty(email))
+        {
+            return "Email is required.";
+        }
+
+        if (email.Length > TodoContractConstants.EmailMaxLength ||
+            email.Any(char.IsWhiteSpace) ||
+            !EmailValidator.IsValid(email))
+        {
+            return "Please enter a valid email address.";
+        }
+
+        return null;
+    }
+
+    internal static List<string> ValidatePasswordStrength(string? rawPassword, string fieldLabel = "Password")
+    {
+        var password = rawPassword ?? string.Empty;
+        var passwordErrors = new List<string>();
+        if (string.IsNullOrEmpty(password))
+        {
+            passwordErrors.Add($"{fieldLabel} is required.");
+            return passwordErrors;
+        }
+
+        if (password.Length < TodoContractConstants.PasswordMinLength ||
+            password.Length > TodoContractConstants.PasswordMaxLength)
+        {
+            passwordErrors.Add(
+                $"{fieldLabel} must be between {TodoContractConstants.PasswordMinLength} and {TodoContractConstants.PasswordMaxLength} characters.");
+        }
+        if (!password.Any(char.IsLower))
+        {
+            passwordErrors.Add($"{fieldLabel} must contain at least one lowercase letter.");
+        }
+        if (!password.Any(char.IsUpper))
+        {
+            passwordErrors.Add($"{fieldLabel} must contain at least one uppercase letter.");
+        }
+        if (!password.Any(char.IsDigit))
+        {
+            passwordErrors.Add($"{fieldLabel} must contain at least one digit.");
+        }
+
+        return passwordErrors;
     }
 
     private static Dictionary<string, string[]> ValidateLoginRequest(LoginRequest? request)
@@ -439,16 +513,10 @@ public sealed class AuthService : IAuthService
             return errors;
         }
 
-        var email = request.Email?.Trim() ?? string.Empty;
-        if (string.IsNullOrEmpty(email))
+        var emailError = ValidateEmailAddress(request.Email);
+        if (emailError is not null)
         {
-            errors["email"] = ["Email is required."];
-        }
-        else if (email.Length > TodoContractConstants.EmailMaxLength ||
-                 email.Any(char.IsWhiteSpace) ||
-                 !EmailValidator.IsValid(email))
-        {
-            errors["email"] = ["Please enter a valid email address."];
+            errors["email"] = [emailError];
         }
 
         if (string.IsNullOrEmpty(request.Password))
@@ -468,7 +536,7 @@ public sealed class AuthService : IAuthService
             .Replace('/', '_');
     }
 
-    private static string HashToken(string rawToken)
+    internal static string HashToken(string rawToken)
     {
         var hashBytes = SHA256.HashData(Encoding.UTF8.GetBytes(rawToken));
         return Convert.ToHexString(hashBytes);

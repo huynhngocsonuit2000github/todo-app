@@ -1,8 +1,10 @@
 <section class="settings-shell">
   <header class="settings-header">
-    <h1>Categories &amp; Tags</h1>
-    <p>Organize your todos with color-coded categories and flexible tags.</p>
+    <h1>Settings</h1>
+    <p>Manage your personal profile, account security, categories, and tags.</p>
   </header>
+
+  <app-account-management />
 
   @if (errorMessage()) {
     <div class="settings-error" role="alert">{{ errorMessage() }}</div>

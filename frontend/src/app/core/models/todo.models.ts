@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import type { Observable } from 'rxjs';
 
 import {
@@ -8,12 +9,15 @@ import {
   computeTodoDeadlineStatus,
 } from '../contracts/todo-contracts';
 import type {
+  AccountProfileDto,
   ApiErrorCode,
   ApiErrorResponse,
   ApiValidationErrorResponse,
   AuthSessionResponse,
   AuthUserDto,
   CategoryDto,
+  ChangePasswordRequest,
+  ChangePasswordResponse,
   CreateCategoryRequest,
   CreateSubtaskRequest,
   CreateTagRequest,
@@ -38,6 +42,7 @@ import type {
   TodoStatisticsDto,
   TodoStatus,
   UpdateCategoryRequest,
+  UpdateProfileRequest,
   UpdateSubtaskCompletionRequest,
   UpdateSubtaskRequest,
   UpdateTagRequest,
@@ -55,12 +60,15 @@ export {
 };
 
 export type {
+  AccountProfileDto,
   ApiErrorCode,
   ApiErrorResponse,
   ApiValidationErrorResponse,
   AuthSessionResponse,
   AuthUserDto,
   CategoryDto,
+  ChangePasswordRequest,
+  ChangePasswordResponse,
   CreateCategoryRequest,
   CreateSubtaskRequest,
   CreateTagRequest,
@@ -85,6 +93,7 @@ export type {
   TodoStatisticsDto,
   TodoStatus,
   UpdateCategoryRequest,
+  UpdateProfileRequest,
   UpdateSubtaskCompletionRequest,
   UpdateSubtaskRequest,
   UpdateTagRequest,
@@ -280,6 +289,60 @@ export class TodoApiError extends Error {
       ? this.errorResponse.errors
       : null;
   }
+}
+
+/**
+ * Converts unknown HTTP or runtime errors into a typed TodoApiError.
+ */
+export function toTodoApiError(
+  error: unknown,
+  fallbackTitle = 'Request failed'
+): TodoApiError {
+  if (error instanceof TodoApiError) {
+    return error;
+  }
+
+  if (error instanceof HttpErrorResponse) {
+    const payload = error.error;
+    if (
+      typeof payload === 'object' &&
+      payload !== null &&
+      'title' in payload &&
+      'status' in payload &&
+      typeof (payload as { title?: unknown }).title === 'string' &&
+      typeof (payload as { status?: unknown }).status === 'number'
+    ) {
+      return new TodoApiError(
+        payload as ApiErrorResponse | ApiValidationErrorResponse
+      );
+    }
+
+    return new TodoApiError({
+      type:
+        error.status === 401
+          ? API_ERROR_TYPES.unauthorized
+          : error.status === 429
+            ? API_ERROR_TYPES.rateLimitExceeded
+            : API_ERROR_TYPES.internalServerError,
+      title: error.statusText || fallbackTitle,
+      status: error.status || 500,
+      detail: error.message || 'Unable to complete the request.',
+      errorCode:
+        error.status === 401
+          ? API_ERROR_CODES.unauthorized
+          : error.status === 429
+            ? API_ERROR_CODES.rateLimitExceeded
+            : API_ERROR_CODES.internalServerError,
+    });
+  }
+
+  return new TodoApiError({
+    type: API_ERROR_TYPES.internalServerError,
+    title: fallbackTitle,
+    status: 500,
+    detail: error instanceof Error ? error.message : 'An unexpected error occurred.',
+    errorCode: API_ERROR_CODES.internalServerError,
+  });
 }
 
 /**

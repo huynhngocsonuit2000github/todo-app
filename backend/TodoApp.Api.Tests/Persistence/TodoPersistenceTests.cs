@@ -26,6 +26,7 @@ public sealed class TodoPersistenceTests : IDisposable
     private const string AddStatusMigrationId = "20261213121000_AddTodoStatus";
     private const string AddIdentityAndRefreshTokensMigrationId = "20261215120000_AddIdentityAndRefreshTokens";
     private const string AddWorkspaceOwnershipMigrationId = "20261215140000_AddWorkspaceOwnership";
+    private const string AddUserProfileFieldsMigrationId = "20261215150000_AddUserProfileFields";
     private readonly string _tempDirectory;
 
     public TodoPersistenceTests()
@@ -72,6 +73,7 @@ public sealed class TodoPersistenceTests : IDisposable
         Assert.Contains(AddStatusMigrationId, appliedMigrations);
         Assert.Contains(AddIdentityAndRefreshTokensMigrationId, appliedMigrations);
         Assert.Contains(AddWorkspaceOwnershipMigrationId, appliedMigrations);
+        Assert.Contains(AddUserProfileFieldsMigrationId, appliedMigrations);
         Assert.Empty(pendingMigrations);
         Assert.True(File.Exists(dbPath));
 
@@ -115,6 +117,9 @@ public sealed class TodoPersistenceTests : IDisposable
         Assert.True(await TableExistsAsync(connectionString, "AspNetUsers"));
         Assert.True(await TableExistsAsync(connectionString, "AspNetRoles"));
         Assert.True(await TableExistsAsync(connectionString, "RefreshTokens"));
+
+        var userColumns = await GetTableColumnsAsync(connectionString, "AspNetUsers");
+        AssertColumn(userColumns, "DisplayName", "TEXT", notNull: true, isPrimaryKey: false);
     }
 
     [Fact]
@@ -246,6 +251,7 @@ public sealed class TodoPersistenceTests : IDisposable
         Assert.Contains(AddCategoriesAndTagsMigrationId, await dbContext.Database.GetAppliedMigrationsAsync());
         Assert.Contains(AddIdentityAndRefreshTokensMigrationId, await dbContext.Database.GetAppliedMigrationsAsync());
         Assert.Contains(AddWorkspaceOwnershipMigrationId, await dbContext.Database.GetAppliedMigrationsAsync());
+        Assert.Contains(AddUserProfileFieldsMigrationId, await dbContext.Database.GetAppliedMigrationsAsync());
     }
 
     [Fact]
@@ -308,6 +314,46 @@ public sealed class TodoPersistenceTests : IDisposable
     }
 
     [Fact]
+    public async Task AddUserProfileFieldsMigration_PreservesExistingUsersAndDefaultsDisplayName()
+    {
+        var dbPath = Path.Combine(_tempDirectory, "auth-to-profile-migration.db");
+        var connectionString = $"Data Source={dbPath}";
+
+        await using (var preProfileContext = CreateDbContext(connectionString))
+        {
+            var migrator = preProfileContext.GetService<IMigrator>();
+            await migrator.MigrateAsync(AddIdentityAndRefreshTokensMigrationId);
+
+            await using var connection = new SqliteConnection(connectionString);
+            await connection.OpenAsync();
+            await using var cmd = connection.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO AspNetUsers (
+                    Id, CreatedAtUtc, UserName, NormalizedUserName, Email, NormalizedEmail,
+                    EmailConfirmed, PasswordHash, SecurityStamp, ConcurrencyStamp,
+                    PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, AccessFailedCount
+                )
+                VALUES (
+                    'legacy-user-1', '2026-12-15 10:00:00', 'legacy@example.com', 'LEGACY@EXAMPLE.COM',
+                    'legacy@example.com', 'LEGACY@EXAMPLE.COM', 0, 'hash', 'stamp', 'conc',
+                    0, 0, 1, 0
+                );
+                """;
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        await using var migratedContext = CreateDbContext(connectionString);
+        await migratedContext.Database.MigrateAsync();
+
+        var migratedUser = await migratedContext.Users
+            .AsNoTracking()
+            .SingleAsync(u => u.Id == "legacy-user-1");
+
+        Assert.Equal("legacy@example.com", migratedUser.Email);
+        Assert.Equal(string.Empty, migratedUser.DisplayName);
+    }
+
+    [Fact]
     public void ModelSnapshot_MatchesCurrentDbContextModel()
     {
         var dbPath = Path.Combine(_tempDirectory, "snapshot-check.db");
@@ -331,6 +377,49 @@ public sealed class TodoPersistenceTests : IDisposable
         var hasDifferences = modelDiffer.HasDifferences(
             snapshotModel.GetRelationalModel(),
             designTimeModel.GetRelationalModel());
+
+        Assert.False(hasDifferences);
+    }
+
+    [Fact]
+    public void LatestMigrationTargetModel_MatchesModelSnapshot()
+    {
+        var dbPath = Path.Combine(_tempDirectory, "latest-migration-target-check.db");
+        using var dbContext = CreateDbContext($"Data Source={dbPath}");
+
+        var migrationsAssembly = dbContext.GetService<IMigrationsAssembly>();
+        var modelDiffer = dbContext.GetService<IMigrationsModelDiffer>();
+        var runtimeInitializer = dbContext.GetService<IModelRuntimeInitializer>();
+
+        Assert.NotNull(migrationsAssembly.ModelSnapshot);
+        Assert.NotEmpty(migrationsAssembly.Migrations);
+
+        var snapshotModel = migrationsAssembly.ModelSnapshot.Model;
+        if (snapshotModel is IMutableModel mutableSnapshotModel)
+        {
+            snapshotModel = mutableSnapshotModel.FinalizeModel();
+        }
+
+        snapshotModel = runtimeInitializer.Initialize(snapshotModel);
+
+        var latestMigrationEntry = migrationsAssembly.Migrations
+            .OrderBy(entry => entry.Key, StringComparer.Ordinal)
+            .Last();
+        var latestMigration = migrationsAssembly.CreateMigration(
+            latestMigrationEntry.Value,
+            dbContext.Database.ProviderName!);
+
+        var targetModel = latestMigration.TargetModel;
+        if (targetModel is IMutableModel mutableTargetModel)
+        {
+            targetModel = mutableTargetModel.FinalizeModel();
+        }
+
+        targetModel = runtimeInitializer.Initialize(targetModel);
+
+        var hasDifferences = modelDiffer.HasDifferences(
+            targetModel.GetRelationalModel(),
+            snapshotModel.GetRelationalModel());
 
         Assert.False(hasDifferences);
     }
