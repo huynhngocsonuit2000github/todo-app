@@ -166,7 +166,7 @@ export class AccountManagementComponent implements OnInit {
       .updateProfile({
         displayName: displayName.trim(),
         email: email.trim(),
-        phoneNumber: phoneNumber.trim() || null,
+        phoneNumber: phoneNumber.trim(),
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({

@@ -134,6 +134,33 @@ describe('AccountManagementComponent', () => {
     );
   });
 
+  it('sends empty string when clearing phone number so backend clears persisted phone', () => {
+    const clearedProfile: AccountProfileDto = {
+      ...sampleProfile,
+      phoneNumber: null,
+    };
+    accountServiceSpy.updateProfile.and.returnValue(of(clearedProfile));
+
+    setInput('#profile-phone', '   ');
+
+    const profileSubmit = host.querySelectorAll('button[type="submit"]')[0] as HTMLButtonElement;
+    profileSubmit.click();
+    fixture.detectChanges();
+
+    expect(accountServiceSpy.updateProfile).toHaveBeenCalledWith({
+      displayName: 'Alice',
+      email: 'alice@example.com',
+      phoneNumber: '',
+    });
+    expect(host.querySelector('.banner-success')?.textContent?.trim()).toBe(
+      'Profile updated successfully.'
+    );
+    expect(host.querySelector('[data-testid="account-phone"]')?.textContent?.trim()).toBe(
+      'Not set'
+    );
+    expect(component.profileForm.controls.phoneNumber.value).toBe('');
+  });
+
   it('validates password change mismatch, same-password, and complexity rules before submitting', () => {
     setInput('#current-password', 'Password123!');
     setInput('#new-password', 'Password123!');

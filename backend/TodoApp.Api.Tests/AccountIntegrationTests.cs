@@ -154,6 +154,44 @@ public sealed class AccountIntegrationTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, loginNewEmailRes.StatusCode);
     }
 
+    [Fact]
+    public async Task UpdateProfile_ClearingPhoneNumberWithEmptyString_PersistsNull()
+    {
+        using var factory = CreateFactory($"account-clear-phone-{Guid.NewGuid():N}.db");
+        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
+
+        using var setPhoneRes = await client.PutAsJsonAsync(
+            TodoApiRoutes.AccountProfile,
+            new UpdateProfileRequest
+            {
+                DisplayName = "Alice",
+                PhoneNumber = "+15551234567"
+            },
+            JsonOptions);
+        Assert.Equal(HttpStatusCode.OK, setPhoneRes.StatusCode);
+        var withPhone = await setPhoneRes.Content.ReadFromJsonAsync<AccountProfileDto>(JsonOptions);
+        Assert.Equal("+15551234567", withPhone?.PhoneNumber);
+
+        using var clearPhoneRes = await client.PutAsJsonAsync(
+            TodoApiRoutes.AccountProfile,
+            new UpdateProfileRequest
+            {
+                DisplayName = "Alice",
+                PhoneNumber = ""
+            },
+            JsonOptions);
+        Assert.Equal(HttpStatusCode.OK, clearPhoneRes.StatusCode);
+        var cleared = await clearPhoneRes.Content.ReadFromJsonAsync<AccountProfileDto>(JsonOptions);
+        Assert.NotNull(cleared);
+        Assert.Null(cleared.PhoneNumber);
+
+        using var meRes = await client.GetAsync(TodoApiRoutes.AccountMe);
+        Assert.Equal(HttpStatusCode.OK, meRes.StatusCode);
+        var me = await meRes.Content.ReadFromJsonAsync<AccountProfileDto>(JsonOptions);
+        Assert.NotNull(me);
+        Assert.Null(me.PhoneNumber);
+    }
+
     [Theory]
     [InlineData("too-long-name", "valid@example.com", "+15551234567", "displayName")]
     [InlineData("Alice", "not-an-email", "+15551234567", "email")]
