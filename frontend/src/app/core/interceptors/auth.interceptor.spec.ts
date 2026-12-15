@@ -138,4 +138,71 @@ describe('authInterceptor', () => {
     expect(authService.isAuthenticated()).toBeFalse();
     expect(navigateSpy).toHaveBeenCalledWith(['/login'], jasmine.any(Object));
   });
+
+  it('preserves session and propagates retried non-401 error after successful refresh', () => {
+    const navigateSpy = spyOn(router, 'navigate').and.returnValue(Promise.resolve(true));
+
+    authService
+      .login({ email: 'user@example.com', password: 'Password123!' })
+      .subscribe();
+    httpMock.expectOne(TODO_API_ROUTES.authLogin).flush(initialSession);
+
+    let capturedError: HttpErrorResponse | undefined;
+    http.get(TODO_API_ROUTES.todoById(999)).subscribe({
+      error: (err: HttpErrorResponse) => {
+        capturedError = err;
+      },
+    });
+
+    httpMock
+      .expectOne(TODO_API_ROUTES.todoById(999))
+      .flush({ status: 401 }, { status: 401, statusText: 'Unauthorized' });
+
+    httpMock.expectOne(TODO_API_ROUTES.authRefresh).flush(refreshedSession);
+
+    const retryAttempt = httpMock.expectOne(TODO_API_ROUTES.todoById(999));
+    expect(retryAttempt.request.headers.get('Authorization')).toBe('Bearer token-refreshed');
+    retryAttempt.flush(
+      { status: 404, detail: 'Todo not found.' },
+      { status: 404, statusText: 'Not Found' }
+    );
+
+    expect(capturedError?.status).toBe(404);
+    expect(capturedError?.error).toEqual({ status: 404, detail: 'Todo not found.' });
+    expect(authService.isAuthenticated()).toBeTrue();
+    expect(authService.getAccessToken()).toBe('token-refreshed');
+    expect(navigateSpy).not.toHaveBeenCalled();
+  });
+
+  it('clears session, navigates to /login, and propagates retried 401 when retry also fails with 401', () => {
+    const navigateSpy = spyOn(router, 'navigate').and.returnValue(Promise.resolve(true));
+
+    authService
+      .login({ email: 'user@example.com', password: 'Password123!' })
+      .subscribe();
+    httpMock.expectOne(TODO_API_ROUTES.authLogin).flush(initialSession);
+
+    let capturedError: HttpErrorResponse | undefined;
+    http.get(TODO_API_ROUTES.todos).subscribe({
+      error: (err: HttpErrorResponse) => {
+        capturedError = err;
+      },
+    });
+
+    httpMock
+      .expectOne(TODO_API_ROUTES.todos)
+      .flush({ status: 401, detail: 'Expired token.' }, { status: 401, statusText: 'Unauthorized' });
+
+    httpMock.expectOne(TODO_API_ROUTES.authRefresh).flush(refreshedSession);
+
+    httpMock
+      .expectOne(TODO_API_ROUTES.todos)
+      .flush({ status: 401, detail: 'Still unauthorized.' }, { status: 401, statusText: 'Unauthorized' });
+
+    expect(capturedError?.status).toBe(401);
+    expect(capturedError?.error).toEqual({ status: 401, detail: 'Still unauthorized.' });
+    expect(authService.isAuthenticated()).toBeFalse();
+    expect(authService.getAccessToken()).toBeNull();
+    expect(navigateSpy).toHaveBeenCalledWith(['/login'], jasmine.any(Object));
+  });
 });

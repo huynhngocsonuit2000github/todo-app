@@ -160,7 +160,6 @@ export class AuthService {
         catchError(() => of(void 0)),
         finalize(() => {
           this.clearSession();
-          this.initializationPromise = Promise.resolve(false);
         })
       );
   }
@@ -172,6 +171,7 @@ export class AuthService {
     this.rememberMeSignal.set(false);
     this.expiresAtUtcSignal.set(null);
     this.sessionExpiresAtUtcSignal.set(null);
+    this.initializationPromise = Promise.resolve(false);
   }
 
   private applySession(session: AuthSessionResponse): void {

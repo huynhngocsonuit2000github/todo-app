@@ -149,4 +149,18 @@ describe('AuthService', () => {
     expect(service.getAccessToken()).toBeNull();
     expect(service.currentUser()).toBeNull();
   });
+
+  it('resets initializationPromise to false when clearSession is called after login', async () => {
+    service
+      .login({ email: 'alice@example.com', password: 'Password123!', rememberMe: true })
+      .subscribe();
+    httpMock.expectOne(TODO_API_ROUTES.authLogin).flush(sampleSession);
+
+    expect(await service.ensureSessionInitialized()).toBeTrue();
+
+    service.clearSession();
+
+    expect(service.isAuthenticated()).toBeFalse();
+    expect(await service.ensureSessionInitialized()).toBeFalse();
+  });
 });

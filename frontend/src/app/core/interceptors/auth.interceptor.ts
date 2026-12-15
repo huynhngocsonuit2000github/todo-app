@@ -86,6 +86,19 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       })
     : req;
 
+  const handleAuthFailure = (): void => {
+    authService.clearSession();
+    const currentUrl = router.url;
+    if (!currentUrl.startsWith('/login') && !currentUrl.startsWith('/register')) {
+      void router.navigate(['/login'], {
+        queryParams:
+          currentUrl && currentUrl.startsWith('/') && !currentUrl.startsWith('//')
+            ? { returnUrl: currentUrl }
+            : undefined,
+      });
+    }
+  };
+
   return next(authenticatedReq).pipe(
     catchError((error: unknown) => {
       if (
@@ -97,6 +110,10 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       }
 
       return authService.refreshSession().pipe(
+        catchError(() => {
+          handleAuthFailure();
+          return throwError(() => error);
+        }),
         switchMap((session) => {
           const retriedReq = req.clone({
             context: req.context.set(AUTH_RETRY_ATTEMPTED, true),
@@ -104,20 +121,14 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
               Authorization: `Bearer ${session.accessToken}`,
             },
           });
-          return next(retriedReq);
-        }),
-        catchError(() => {
-          authService.clearSession();
-          const currentUrl = router.url;
-          if (!currentUrl.startsWith('/login') && !currentUrl.startsWith('/register')) {
-            void router.navigate(['/login'], {
-              queryParams:
-                currentUrl && currentUrl.startsWith('/') && !currentUrl.startsWith('//')
-                  ? { returnUrl: currentUrl }
-                  : undefined,
-            });
-          }
-          return throwError(() => error);
+          return next(retriedReq).pipe(
+            catchError((retryError: unknown) => {
+              if (retryError instanceof HttpErrorResponse && retryError.status === 401) {
+                handleAuthFailure();
+              }
+              return throwError(() => retryError);
+            })
+          );
         })
       );
     })
