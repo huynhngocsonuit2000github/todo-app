@@ -19,10 +19,13 @@ public sealed class TodoCompletionService : ITodoCompletionService
 
     /// <inheritdoc />
     public async Task<TodoItemDto?> UpdateCompletionAsync(
+        string userId,
         int id,
         bool isCompleted,
         CancellationToken cancellationToken = default)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(userId);
+
         if (id < TodoContractConstants.MinId)
         {
             return null;
@@ -32,7 +35,7 @@ public sealed class TodoCompletionService : ITodoCompletionService
             .Include(todo => todo.Category)
             .Include(todo => todo.TodoTags)
             .ThenInclude(tt => tt.Tag)
-            .SingleOrDefaultAsync(todo => todo.Id == id, cancellationToken);
+            .SingleOrDefaultAsync(todo => todo.Id == id && todo.UserId == userId, cancellationToken);
 
         if (entity is null)
         {
@@ -55,10 +58,13 @@ public sealed class TodoCompletionService : ITodoCompletionService
 
     /// <inheritdoc />
     public async Task<TodoItemDto?> UpdateStatusAsync(
+        string userId,
         int id,
         TodoStatus status,
         CancellationToken cancellationToken = default)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(userId);
+
         if (id < TodoContractConstants.MinId)
         {
             return null;
@@ -68,7 +74,7 @@ public sealed class TodoCompletionService : ITodoCompletionService
             .Include(todo => todo.Category)
             .Include(todo => todo.TodoTags)
             .ThenInclude(tt => tt.Tag)
-            .SingleOrDefaultAsync(todo => todo.Id == id, cancellationToken);
+            .SingleOrDefaultAsync(todo => todo.Id == id && todo.UserId == userId, cancellationToken);
 
         if (entity is null)
         {

@@ -29,7 +29,17 @@ public sealed class TagConfiguration : IEntityTypeConfiguration<Tag>
             .IsRequired()
             .HasMaxLength(ColorMaxLength);
 
-        builder.HasIndex(tag => tag.Name)
+        builder.Property(tag => tag.UserId)
+            .IsRequired();
+
+        builder.HasOne(tag => tag.User)
+            .WithMany(user => user.Tags)
+            .HasForeignKey(tag => tag.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasIndex(tag => tag.UserId);
+
+        builder.HasIndex(tag => new { tag.UserId, tag.Name })
             .IsUnique();
     }
 }

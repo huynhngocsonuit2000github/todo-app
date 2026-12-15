@@ -8,6 +8,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { AuthSessionResponse, TODO_API_ROUTES } from '../models/todo.models';
 import { AuthService, CSRF_COOKIE_NAME, CSRF_HEADER_NAME } from './auth.service';
+import { WorkspaceStateService } from './workspace-state.service';
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -162,5 +163,43 @@ describe('AuthService', () => {
 
     expect(service.isAuthenticated()).toBeFalse();
     expect(await service.ensureSessionInitialized()).toBeFalse();
+  });
+
+  it('clears per-user workspace state on logout and account switch', () => {
+    const workspaceState = TestBed.inject(WorkspaceStateService);
+    const resetSpy = jasmine.createSpy('resetSpy');
+    workspaceState.registerResetHandler(resetSpy);
+
+    service
+      .login({ email: 'alice@example.com', password: 'Password123!', rememberMe: false })
+      .subscribe();
+    httpMock.expectOne(TODO_API_ROUTES.authLogin).flush(sampleSession);
+
+    expect(workspaceState.activeUserId()).toBe('user-1');
+    const generationAfterUser1 = workspaceState.sessionGeneration();
+
+    // Logging in as a second user clears User 1 state and updates activeUserId
+    const secondUserSession: AuthSessionResponse = {
+      ...sampleSession,
+      accessToken: 'jwt-user-2',
+      user: { id: 'user-2', email: 'bob@example.com' },
+    };
+    service
+      .login({ email: 'bob@example.com', password: 'Password123!', rememberMe: false })
+      .subscribe();
+    httpMock.expectOne(TODO_API_ROUTES.authLogin).flush(secondUserSession);
+
+    expect(workspaceState.activeUserId()).toBe('user-2');
+    expect(workspaceState.sessionGeneration()).toBeGreaterThan(generationAfterUser1);
+    expect(resetSpy.calls.count()).toBeGreaterThanOrEqual(2);
+
+    // Logout clears workspace state back to null
+    service.logout().subscribe();
+    httpMock
+      .expectOne(TODO_API_ROUTES.authLogout)
+      .flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(workspaceState.activeUserId()).toBeNull();
+    expect(service.currentUser()).toBeNull();
   });
 });

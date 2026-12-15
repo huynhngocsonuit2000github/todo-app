@@ -61,7 +61,29 @@ public static class PersistenceExtensions
         if (dbContext.Database.IsRelational())
         {
             SqliteConnectionHelper.EnsureDatabaseDirectoryExists(dbContext.Database.GetConnectionString());
-            dbContext.Database.Migrate();
+
+            var hasLegacyRows = LegacyWorkspaceMigrationService
+                .HasLegacyWorkspaceDataPendingOwnershipAsync(dbContext)
+                .GetAwaiter()
+                .GetResult();
+
+            if (hasLegacyRows)
+            {
+                LegacyWorkspaceMigrationService.MigrateAsync(
+                        dbContext,
+                        new LegacyWorkspaceMigrationOptions
+                        {
+                            OwnerUserId = options.LegacyOwnerUserId,
+                            OwnerEmail = options.LegacyOwnerEmail,
+                            RequireConfirmedEmail = options.RequireVerifiedLegacyOwnerEmail
+                        })
+                    .GetAwaiter()
+                    .GetResult();
+            }
+            else
+            {
+                dbContext.Database.Migrate();
+            }
         }
         else
         {

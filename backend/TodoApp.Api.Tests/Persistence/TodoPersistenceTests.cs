@@ -25,6 +25,7 @@ public sealed class TodoPersistenceTests : IDisposable
     private const string AddCategoriesAndTagsMigrationId = "20261213120500_AddCategoriesAndTags";
     private const string AddStatusMigrationId = "20261213121000_AddTodoStatus";
     private const string AddIdentityAndRefreshTokensMigrationId = "20261215120000_AddIdentityAndRefreshTokens";
+    private const string AddWorkspaceOwnershipMigrationId = "20261215140000_AddWorkspaceOwnership";
     private readonly string _tempDirectory;
 
     public TodoPersistenceTests()
@@ -70,11 +71,12 @@ public sealed class TodoPersistenceTests : IDisposable
         Assert.Contains(AddCategoriesAndTagsMigrationId, appliedMigrations);
         Assert.Contains(AddStatusMigrationId, appliedMigrations);
         Assert.Contains(AddIdentityAndRefreshTokensMigrationId, appliedMigrations);
+        Assert.Contains(AddWorkspaceOwnershipMigrationId, appliedMigrations);
         Assert.Empty(pendingMigrations);
         Assert.True(File.Exists(dbPath));
 
         var columns = await GetTableColumnsAsync(connectionString, "Todos");
-        Assert.Equal(9, columns.Count);
+        Assert.Equal(10, columns.Count);
         AssertColumn(columns, "Id", "INTEGER", notNull: true, isPrimaryKey: true);
         AssertColumn(columns, "Title", "TEXT", notNull: true, isPrimaryKey: false);
         AssertColumn(columns, "Description", "TEXT", notNull: true, isPrimaryKey: false);
@@ -84,6 +86,7 @@ public sealed class TodoPersistenceTests : IDisposable
         AssertColumn(columns, "Priority", "INTEGER", notNull: true, isPrimaryKey: false);
         AssertColumn(columns, "Status", "INTEGER", notNull: true, isPrimaryKey: false);
         AssertColumn(columns, "CategoryId", "INTEGER", notNull: false, isPrimaryKey: false);
+        AssertColumn(columns, "UserId", "TEXT", notNull: true, isPrimaryKey: false);
 
         var indexes = await GetTableIndexesAsync(connectionString, "Todos");
         Assert.Contains("IX_Todos_CreatedAt", indexes);
@@ -92,6 +95,19 @@ public sealed class TodoPersistenceTests : IDisposable
         Assert.Contains("IX_Todos_Priority", indexes);
         Assert.Contains("IX_Todos_Status", indexes);
         Assert.Contains("IX_Todos_CategoryId", indexes);
+        Assert.Contains("IX_Todos_UserId", indexes);
+
+        var categoryColumns = await GetTableColumnsAsync(connectionString, "Categories");
+        AssertColumn(categoryColumns, "UserId", "TEXT", notNull: true, isPrimaryKey: false);
+        var categoryIndexes = await GetTableIndexesAsync(connectionString, "Categories");
+        Assert.Contains("IX_Categories_UserId", categoryIndexes);
+        Assert.Contains("IX_Categories_UserId_Name", categoryIndexes);
+
+        var tagColumns = await GetTableColumnsAsync(connectionString, "Tags");
+        AssertColumn(tagColumns, "UserId", "TEXT", notNull: true, isPrimaryKey: false);
+        var tagIndexes = await GetTableIndexesAsync(connectionString, "Tags");
+        Assert.Contains("IX_Tags_UserId", tagIndexes);
+        Assert.Contains("IX_Tags_UserId_Name", tagIndexes);
 
         Assert.True(await TableExistsAsync(connectionString, "Categories"));
         Assert.True(await TableExistsAsync(connectionString, "Tags"));
@@ -124,9 +140,20 @@ public sealed class TodoPersistenceTests : IDisposable
             await cmd.ExecuteNonQueryAsync();
         }
 
+        string designatedOwnerId;
+        await using (var identityContext = CreateDbContext(connectionString))
+        {
+            var migrator = identityContext.GetService<IMigrator>();
+            await migrator.MigrateAsync(AddIdentityAndRefreshTokensMigrationId);
+            var owner = await TestAuthHelper.SeedUserAsync(identityContext, "v1-owner@example.com");
+            designatedOwnerId = owner.Id;
+        }
+
         await using (var v2Context = CreateDbContext(connectionString))
         {
-            await v2Context.Database.MigrateAsync();
+            await LegacyWorkspaceMigrationService.MigrateAsync(
+                v2Context,
+                new LegacyWorkspaceMigrationOptions { OwnerUserId = designatedOwnerId });
 
             var migrated = await v2Context.Todos
                 .AsNoTracking()
@@ -141,6 +168,7 @@ public sealed class TodoPersistenceTests : IDisposable
             Assert.Equal(TodoPriority.Medium, migrated[0].Priority);
             Assert.Null(migrated[0].CategoryId);
             Assert.NotNull(migrated[0].Deadline);
+            Assert.Equal(designatedOwnerId, migrated[0].UserId);
 
             Assert.Equal("Legacy completed task", migrated[1].Title);
             Assert.Equal("No deadline in V1", migrated[1].Description);
@@ -148,6 +176,7 @@ public sealed class TodoPersistenceTests : IDisposable
             Assert.Equal(TodoPriority.Medium, migrated[1].Priority);
             Assert.Null(migrated[1].CategoryId);
             Assert.Null(migrated[1].Deadline);
+            Assert.Equal(designatedOwnerId, migrated[1].UserId);
 
             v2Context.Todos.AddRange(
                 new Todo
@@ -156,7 +185,8 @@ public sealed class TodoPersistenceTests : IDisposable
                     Description = string.Empty,
                     IsCompleted = false,
                     CreatedAt = new DateTime(2026, 12, 13, 12, 0, 0, DateTimeKind.Utc),
-                    Priority = TodoPriority.Low
+                    Priority = TodoPriority.Low,
+                    UserId = designatedOwnerId
                 },
                 new Todo
                 {
@@ -164,7 +194,8 @@ public sealed class TodoPersistenceTests : IDisposable
                     Description = string.Empty,
                     IsCompleted = false,
                     CreatedAt = new DateTime(2026, 12, 13, 12, 5, 0, DateTimeKind.Utc),
-                    Priority = TodoPriority.High
+                    Priority = TodoPriority.High,
+                    UserId = designatedOwnerId
                 });
             await v2Context.SaveChangesAsync();
         }
@@ -214,6 +245,7 @@ public sealed class TodoPersistenceTests : IDisposable
         Assert.Contains(AddPriorityMigrationId, await dbContext.Database.GetAppliedMigrationsAsync());
         Assert.Contains(AddCategoriesAndTagsMigrationId, await dbContext.Database.GetAppliedMigrationsAsync());
         Assert.Contains(AddIdentityAndRefreshTokensMigrationId, await dbContext.Database.GetAppliedMigrationsAsync());
+        Assert.Contains(AddWorkspaceOwnershipMigrationId, await dbContext.Database.GetAppliedMigrationsAsync());
     }
 
     [Fact]
@@ -242,7 +274,19 @@ public sealed class TodoPersistenceTests : IDisposable
         }
 
         await using var authContext = CreateDbContext(connectionString);
-        await authContext.Database.MigrateAsync();
+        var authMigrator = authContext.GetService<IMigrator>();
+        await authMigrator.MigrateAsync(AddIdentityAndRefreshTokensMigrationId);
+
+        Assert.True(await TableExistsAsync(connectionString, "AspNetUsers"));
+        Assert.True(await TableExistsAsync(connectionString, "RefreshTokens"));
+
+        var owner = await TestAuthHelper.SeedUserAsync(authContext, "legacy-owner@example.com");
+        var result = await LegacyWorkspaceMigrationService.MigrateAsync(
+            authContext,
+            new LegacyWorkspaceMigrationOptions { OwnerEmail = owner.Email });
+
+        Assert.True(result.LegacyDataMigrated);
+        Assert.Equal(owner.Id, result.DesignatedOwnerUserId);
 
         var migratedTodo = await authContext.Todos
             .AsNoTracking()
@@ -253,13 +297,14 @@ public sealed class TodoPersistenceTests : IDisposable
             .SingleAsync();
 
         Assert.Equal("Existing V2 Todo", migratedTodo.Title);
+        Assert.Equal(owner.Id, migratedTodo.UserId);
         Assert.Equal("Work", migratedTodo.Category?.Name);
+        Assert.Equal(owner.Id, migratedTodo.Category?.UserId);
         Assert.Single(migratedTodo.Subtasks);
         Assert.Equal("Preserve subtask", migratedTodo.Subtasks.First().Title);
         Assert.Single(migratedTodo.TodoTags);
         Assert.Equal("Urgent", migratedTodo.TodoTags.First().Tag.Name);
-        Assert.True(await TableExistsAsync(connectionString, "AspNetUsers"));
-        Assert.True(await TableExistsAsync(connectionString, "RefreshTokens"));
+        Assert.Equal(owner.Id, migratedTodo.TodoTags.First().Tag.UserId);
     }
 
     [Fact]
@@ -304,6 +349,7 @@ public sealed class TodoPersistenceTests : IDisposable
         await using (var writerContext = CreateDbContext(connectionString))
         {
             await writerContext.Database.MigrateAsync();
+            var owner = await TestAuthHelper.SeedUserAsync(writerContext);
 
             var withDeadline = new Todo
             {
@@ -311,7 +357,8 @@ public sealed class TodoPersistenceTests : IDisposable
                 Description = "Verify migrations and persistence layer.",
                 IsCompleted = false,
                 CreatedAt = createdAt,
-                Deadline = deadline
+                Deadline = deadline,
+                UserId = owner.Id
             };
 
             var withoutDeadline = new Todo
@@ -320,7 +367,8 @@ public sealed class TodoPersistenceTests : IDisposable
                 Description = string.Empty,
                 IsCompleted = true,
                 CreatedAt = createdAt.AddMinutes(5),
-                Deadline = null
+                Deadline = null,
+                UserId = owner.Id
             };
 
             writerContext.Todos.AddRange(withDeadline, withoutDeadline);
@@ -368,6 +416,7 @@ public sealed class TodoPersistenceTests : IDisposable
         await using (var createContext = CreateDbContext(connectionString))
         {
             await createContext.Database.MigrateAsync();
+            var owner = await TestAuthHelper.SeedUserAsync(createContext);
 
             var todo = new Todo
             {
@@ -375,7 +424,8 @@ public sealed class TodoPersistenceTests : IDisposable
                 Description = "Initial description",
                 IsCompleted = false,
                 CreatedAt = createdAt,
-                Deadline = null
+                Deadline = null,
+                UserId = owner.Id
             };
 
             createContext.Todos.Add(todo);
@@ -418,6 +468,7 @@ public sealed class TodoPersistenceTests : IDisposable
 
         await using var dbContext = CreateDbContext(connectionString);
         await dbContext.Database.MigrateAsync();
+        var owner = await TestAuthHelper.SeedUserAsync(dbContext);
 
         dbContext.Todos.Add(new Todo
         {
@@ -425,9 +476,55 @@ public sealed class TodoPersistenceTests : IDisposable
             Description = "Missing title",
             IsCompleted = false,
             CreatedAt = DateTime.UtcNow,
-            Deadline = null
+            Deadline = null,
+            UserId = owner.Id
         });
 
+        await Assert.ThrowsAsync<DbUpdateException>(() => dbContext.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task Database_EnforcesRequiredUserIdForeignKeyConstraint()
+    {
+        var dbPath = Path.Combine(_tempDirectory, "userid-fk-check.db");
+        var connectionString = $"Data Source={dbPath}";
+
+        await using var dbContext = CreateDbContext(connectionString);
+        await dbContext.Database.MigrateAsync();
+
+        dbContext.Todos.Add(new Todo
+        {
+            Title = "Orphan todo",
+            Description = "Missing owner",
+            IsCompleted = false,
+            CreatedAt = DateTime.UtcNow,
+            UserId = "non-existent-user"
+        });
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => dbContext.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task CategoriesAndTags_EnforcePerOwnerUniqueness_AllowingSameNamesForDifferentOwners()
+    {
+        var dbPath = Path.Combine(_tempDirectory, "per-owner-uniqueness.db");
+        var connectionString = $"Data Source={dbPath}";
+
+        await using var dbContext = CreateDbContext(connectionString);
+        await dbContext.Database.MigrateAsync();
+
+        var userA = await TestAuthHelper.SeedUserAsync(dbContext, "user-a@example.com");
+        var userB = await TestAuthHelper.SeedUserAsync(dbContext, "user-b@example.com");
+
+        dbContext.Categories.AddRange(
+            new Category { Name = "Work", Color = "#3b82f6", UserId = userA.Id },
+            new Category { Name = "Work", Color = "#ef4444", UserId = userB.Id });
+        dbContext.Tags.AddRange(
+            new Tag { Name = "Urgent", Color = "#f59e0b", UserId = userA.Id },
+            new Tag { Name = "Urgent", Color = "#10b981", UserId = userB.Id });
+        await dbContext.SaveChangesAsync();
+
+        dbContext.Categories.Add(new Category { Name = "Work", Color = "#000000", UserId = userA.Id });
         await Assert.ThrowsAsync<DbUpdateException>(() => dbContext.SaveChangesAsync());
     }
 
@@ -449,6 +546,7 @@ public sealed class TodoPersistenceTests : IDisposable
 
             using var scope = firstHost.Services.CreateScope();
             var dbContext = scope.ServiceProvider.GetRequiredService<TodoDbContext>();
+            var owner = await TestAuthHelper.SeedUserAsync(dbContext, "restart-host@example.com");
 
             var todo = new Todo
             {
@@ -456,7 +554,8 @@ public sealed class TodoPersistenceTests : IDisposable
                 Description = "Stored in file-backed SQLite database.",
                 IsCompleted = false,
                 CreatedAt = createdAt,
-                Deadline = deadline
+                Deadline = deadline,
+                UserId = owner.Id
             };
 
             dbContext.Todos.Add(todo);

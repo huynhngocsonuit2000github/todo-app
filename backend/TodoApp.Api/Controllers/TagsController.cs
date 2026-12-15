@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using TodoApp.Api.Configuration;
 using TodoApp.Api.Contracts;
 using TodoApp.Api.Entities;
 using TodoApp.Api.Persistence;
@@ -28,8 +29,14 @@ public sealed class TagsController : ControllerBase
     [ProducesResponseType(typeof(IReadOnlyList<TagDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<TagDto>>> GetAllAsync(CancellationToken cancellationToken)
     {
+        if (!this.TryGetAuthenticatedUserId(out var userId, out var unauthorizedResult))
+        {
+            return unauthorizedResult;
+        }
+
         var tags = await _dbContext.Tags
             .AsNoTracking()
+            .Where(tag => tag.UserId == userId)
             .OrderBy(tag => tag.Name)
             .ThenBy(tag => tag.Id)
             .Select(tag => new TagDto(tag.Id, tag.Name, tag.Color))
@@ -45,9 +52,14 @@ public sealed class TagsController : ControllerBase
         [FromRoute] [Range(TodoContractConstants.MinId, int.MaxValue)] int id,
         CancellationToken cancellationToken)
     {
+        if (!this.TryGetAuthenticatedUserId(out var userId, out var unauthorizedResult))
+        {
+            return unauthorizedResult;
+        }
+
         var tag = await _dbContext.Tags
             .AsNoTracking()
-            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+            .FirstOrDefaultAsync(item => item.Id == id && item.UserId == userId, cancellationToken);
 
         if (tag is null)
         {
@@ -66,6 +78,11 @@ public sealed class TagsController : ControllerBase
         [FromBody] CreateTagRequest? request,
         CancellationToken cancellationToken)
     {
+        if (!this.TryGetAuthenticatedUserId(out var userId, out var unauthorizedResult))
+        {
+            return unauthorizedResult;
+        }
+
         if (request is null)
         {
             return BadRequest(ApiValidationErrorResponse.Create(
@@ -86,7 +103,7 @@ public sealed class TagsController : ControllerBase
         }
 
         var exists = await _dbContext.Tags
-            .AnyAsync(t => t.Name.ToLower() == normalizedName.ToLower(), cancellationToken);
+            .AnyAsync(t => t.UserId == userId && t.Name.ToLower() == normalizedName.ToLower(), cancellationToken);
         if (exists)
         {
             return CreateProblemResult(
@@ -99,7 +116,8 @@ public sealed class TagsController : ControllerBase
         var tag = new Tag
         {
             Name = normalizedName,
-            Color = normalizedColor
+            Color = normalizedColor,
+            UserId = userId
         };
 
         _dbContext.Tags.Add(tag);
@@ -130,6 +148,11 @@ public sealed class TagsController : ControllerBase
         [FromBody] UpdateTagRequest? request,
         CancellationToken cancellationToken)
     {
+        if (!this.TryGetAuthenticatedUserId(out var userId, out var unauthorizedResult))
+        {
+            return unauthorizedResult;
+        }
+
         if (request is null)
         {
             return BadRequest(ApiValidationErrorResponse.Create(
@@ -139,7 +162,7 @@ public sealed class TagsController : ControllerBase
         }
 
         var tag = await _dbContext.Tags
-            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+            .FirstOrDefaultAsync(item => item.Id == id && item.UserId == userId, cancellationToken);
         if (tag is null)
         {
             return CreateProblemResult(
@@ -158,7 +181,7 @@ public sealed class TagsController : ControllerBase
         }
 
         var duplicateExists = await _dbContext.Tags
-            .AnyAsync(t => t.Id != id && t.Name.ToLower() == normalizedName.ToLower(), cancellationToken);
+            .AnyAsync(t => t.UserId == userId && t.Id != id && t.Name.ToLower() == normalizedName.ToLower(), cancellationToken);
         if (duplicateExists)
         {
             return CreateProblemResult(
@@ -193,8 +216,13 @@ public sealed class TagsController : ControllerBase
         [FromRoute] [Range(TodoContractConstants.MinId, int.MaxValue)] int id,
         CancellationToken cancellationToken)
     {
+        if (!this.TryGetAuthenticatedUserId(out var userId, out var unauthorizedResult))
+        {
+            return unauthorizedResult;
+        }
+
         var tag = await _dbContext.Tags
-            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+            .FirstOrDefaultAsync(item => item.Id == id && item.UserId == userId, cancellationToken);
         if (tag is null)
         {
             return CreateProblemResult(

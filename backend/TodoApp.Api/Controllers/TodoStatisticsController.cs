@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TodoApp.Api.Configuration;
 using TodoApp.Api.Contracts;
 using TodoApp.Api.Services;
 
@@ -21,13 +22,19 @@ public sealed class TodoStatisticsController : ControllerBase
     }
 
     /// <summary>
-    /// Returns global total, completed, remaining, and deadline-based counts for persisted todos.
+    /// Returns owner-scoped total, completed, remaining, and deadline-based counts for persisted todos.
     /// </summary>
     [HttpGet]
     [ProducesResponseType(typeof(TodoStatisticsDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<TodoStatisticsDto>> Get(CancellationToken cancellationToken)
     {
-        var statistics = await _todoStatisticsService.GetStatisticsAsync(cancellationToken);
+        if (!this.TryGetAuthenticatedUserId(out var userId, out var unauthorizedResult))
+        {
+            return unauthorizedResult;
+        }
+
+        var statistics = await _todoStatisticsService.GetStatisticsAsync(userId, cancellationToken);
         return Ok(statistics);
     }
 }

@@ -26,7 +26,8 @@ public sealed class TodoStatusEndpointsTests
     public async Task PatchStatus_TransitionsBetweenColumnsAndSynchronizesIsCompleted()
     {
         using var factory = new TodoStatusApiFactory();
-        var seeded = await SeedTodoAsync(factory, new Todo
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(factory);
+        var seeded = await SeedTodoAsync(factory, session.UserId, new Todo
         {
             Title = "Kanban workflow task",
             Description = "Verify bidirectional status transitions.",
@@ -36,7 +37,7 @@ public sealed class TodoStatusEndpointsTests
             Priority = TodoPriority.High
         });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
+        var client = session.Client;
 
         // Todo -> InProgress
         using (var response = await SendPatchJsonAsync(client, TodoApiRoutes.TodoStatus(seeded.Id), """{"status":"inProgress"}"""))
@@ -73,7 +74,8 @@ public sealed class TodoStatusEndpointsTests
     public async Task PatchCompletion_MaintainsCompatibilityWithTodoStatus()
     {
         using var factory = new TodoStatusApiFactory();
-        var seeded = await SeedTodoAsync(factory, new Todo
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(factory);
+        var seeded = await SeedTodoAsync(factory, session.UserId, new Todo
         {
             Title = "Completion compatibility",
             IsCompleted = false,
@@ -82,7 +84,7 @@ public sealed class TodoStatusEndpointsTests
             Priority = TodoPriority.Medium
         });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
+        var client = session.Client;
 
         using (var completeResponse = await SendPatchJsonAsync(client, TodoApiRoutes.TodoCompletion(seeded.Id), """{"isCompleted":true}"""))
         {
@@ -107,7 +109,8 @@ public sealed class TodoStatusEndpointsTests
     public async Task PatchStatus_UpdatesStatisticsConsistently()
     {
         using var factory = new TodoStatusApiFactory();
-        var seeded = await SeedTodoAsync(factory, new Todo
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(factory);
+        var seeded = await SeedTodoAsync(factory, session.UserId, new Todo
         {
             Title = "Stats sync task",
             IsCompleted = false,
@@ -115,7 +118,7 @@ public sealed class TodoStatusEndpointsTests
             CreatedAt = new DateTime(2026, 12, 13, 10, 0, 0, DateTimeKind.Utc)
         });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
+        var client = session.Client;
 
         using var patchResponse = await SendPatchJsonAsync(client, TodoApiRoutes.TodoStatus(seeded.Id), """{"status":"done"}""");
         Assert.Equal(HttpStatusCode.OK, patchResponse.StatusCode);
@@ -133,7 +136,8 @@ public sealed class TodoStatusEndpointsTests
     public async Task PatchStatus_WithInvalidOrMissingStatus_ReturnsBadRequest()
     {
         using var factory = new TodoStatusApiFactory();
-        var seeded = await SeedTodoAsync(factory, new Todo
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(factory);
+        var seeded = await SeedTodoAsync(factory, session.UserId, new Todo
         {
             Title = "Invalid status test",
             IsCompleted = false,
@@ -141,7 +145,7 @@ public sealed class TodoStatusEndpointsTests
             CreatedAt = new DateTime(2026, 12, 13, 10, 0, 0, DateTimeKind.Utc)
         });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
+        var client = session.Client;
 
         using var invalidResponse = await SendPatchJsonAsync(client, TodoApiRoutes.TodoStatus(seeded.Id), """{"status":"archived"}""");
         Assert.Equal(HttpStatusCode.BadRequest, invalidResponse.StatusCode);
@@ -186,8 +190,9 @@ public sealed class TodoStatusEndpointsTests
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    private static async Task<Todo> SeedTodoAsync(TodoStatusApiFactory factory, Todo todo)
+    private static async Task<Todo> SeedTodoAsync(TodoStatusApiFactory factory, string userId, Todo todo)
     {
+        todo.UserId = userId;
         using var scope = factory.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<TodoDbContext>();
         dbContext.Todos.Add(todo);

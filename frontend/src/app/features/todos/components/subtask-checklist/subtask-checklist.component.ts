@@ -15,6 +15,7 @@ import {
   TODO_VALIDATION_LIMITS,
 } from '../../../../core/models/todo.models';
 import { TODO_API_SERVICE } from '../../../../core/services/todo-api.token';
+import { WorkspaceStateService } from '../../../../core/services/workspace-state.service';
 
 @Component({
   selector: 'app-subtask-checklist',
@@ -26,6 +27,7 @@ import { TODO_API_SERVICE } from '../../../../core/services/todo-api.token';
 })
 export class SubtaskChecklistComponent {
   private readonly todoApi = inject(TODO_API_SERVICE);
+  private readonly workspaceState = inject(WorkspaceStateService);
 
   readonly todoId = input.required<number>();
   readonly maxTitleLength = TODO_VALIDATION_LIMITS.titleMaxLength;
@@ -48,26 +50,43 @@ export class SubtaskChecklistComponent {
   });
 
   constructor() {
+    let lastGeneration = this.workspaceState.sessionGeneration();
     effect((onCleanup) => {
       const id = this.todoId();
+      const generation = this.workspaceState.sessionGeneration();
       this.editingSubtaskId.set(null);
       this.editingTitle.set('');
       this.newTitle.set('');
+      if (generation !== lastGeneration) {
+        lastGeneration = generation;
+        this.subtasks.set([]);
+        this.errorMessage.set(null);
+        if (this.workspaceState.activeUserId() === null) {
+          return;
+        }
+      }
       const sub = this.loadSubtasks(id);
       onCleanup(() => sub.unsubscribe());
     });
   }
 
   loadSubtasks(todoId: number): Subscription {
+    const requestGen = this.workspaceState.sessionGeneration();
     this.loading.set(true);
     this.errorMessage.set(null);
 
     return this.todoApi.getSubtasks(todoId).subscribe({
       next: (response) => {
+        if (requestGen !== this.workspaceState.sessionGeneration()) {
+          return;
+        }
         this.subtasks.set(response.items);
         this.loading.set(false);
       },
       error: () => {
+        if (requestGen !== this.workspaceState.sessionGeneration()) {
+          return;
+        }
         this.errorMessage.set('Unable to load subtasks.');
         this.loading.set(false);
       },

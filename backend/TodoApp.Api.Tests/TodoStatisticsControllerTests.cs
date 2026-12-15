@@ -42,8 +42,10 @@ public sealed class TodoStatisticsControllerTests
     {
         var now = new DateTimeOffset(2026, 12, 13, 10, 0, 0, TimeSpan.Zero);
         using var factory = new StatisticsTestFactory(new FixedTimeProvider(now));
+        using var session = await TestAuthHelper.CreateAuthenticatedSessionAsync(factory);
 
         await factory.SeedAsync(
+            session.UserId,
             new Todo
             {
                 Title = "Completed no deadline",
@@ -87,8 +89,7 @@ public sealed class TodoStatisticsControllerTests
                 Deadline = now.UtcDateTime.AddDays(2)
             });
 
-        using var client = await TestAuthHelper.CreateAuthenticatedClientAsync(factory);
-        var response = await client.GetAsync(TodoApiRoutes.Statistics);
+        var response = await session.Client.GetAsync(TodoApiRoutes.Statistics);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var stats = await response.Content.ReadFromJsonAsync<TodoStatisticsDto>();
@@ -140,10 +141,14 @@ public sealed class TodoStatisticsControllerTests
             });
         }
 
-        public async Task SeedAsync(params Todo[] todos)
+        public async Task SeedAsync(string userId, params Todo[] todos)
         {
             using var scope = Services.CreateScope();
             var dbContext = scope.ServiceProvider.GetRequiredService<TodoDbContext>();
+            foreach (var todo in todos)
+            {
+                todo.UserId = userId;
+            }
             dbContext.Todos.AddRange(todos);
             await dbContext.SaveChangesAsync();
         }

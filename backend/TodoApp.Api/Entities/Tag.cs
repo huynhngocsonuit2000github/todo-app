@@ -11,5 +11,9 @@ public class Tag
 
     public string Color { get; set; } = "#10b981";
 
+    public string UserId { get; set; } = string.Empty;
+
+    public ApplicationUser User { get; set; } = null!;
+
     public ICollection<TodoTag> TodoTags { get; set; } = new List<TodoTag>();
 }

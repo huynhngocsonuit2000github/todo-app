@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 import {
@@ -8,6 +8,7 @@ import {
   mapTodoDtoToModel,
 } from '../../../../core/models/todo.models';
 import { TODO_API_SERVICE } from '../../../../core/services/todo-api.token';
+import { WorkspaceStateService } from '../../../../core/services/workspace-state.service';
 
 export interface KanbanColumn {
   readonly status: TodoStatus;
@@ -30,6 +31,7 @@ export const KANBAN_COLUMNS: readonly KanbanColumn[] = [
 })
 export class KanbanShellComponent implements OnInit {
   private readonly todoApi = inject(TODO_API_SERVICE);
+  private readonly workspaceState = inject(WorkspaceStateService);
 
   readonly columns = KANBAN_COLUMNS;
   readonly todos = signal<readonly TodoItem[]>([]);
@@ -51,24 +53,58 @@ export class KanbanShellComponent implements OnInit {
     this.todos().filter((item) => item.status === 'done')
   );
 
+  constructor() {
+    let lastGeneration = this.workspaceState.sessionGeneration();
+    effect(() => {
+      const currentGeneration = this.workspaceState.sessionGeneration();
+      if (currentGeneration === lastGeneration) {
+        return;
+      }
+
+      lastGeneration = currentGeneration;
+      this.resetWorkspaceViewState();
+      if (this.workspaceState.activeUserId() !== null) {
+        void this.loadTodos();
+      }
+    });
+  }
+
   ngOnInit(): void {
     void this.loadTodos();
   }
 
+  private resetWorkspaceViewState(): void {
+    this.todos.set([]);
+    this.isLoading.set(false);
+    this.errorMessage.set(null);
+    this.draggedTodoId.set(null);
+    this.dragOverStatus.set(null);
+    this.updatingIds.set(new Set());
+  }
+
   async loadTodos(): Promise<void> {
+    const requestGen = this.workspaceState.sessionGeneration();
     this.isLoading.set(true);
     this.errorMessage.set(null);
 
     try {
       const response = await firstValueFrom(this.todoApi.listTodos({}));
+      if (requestGen !== this.workspaceState.sessionGeneration()) {
+        return;
+      }
       const items = response.items.map((dto) => mapTodoDtoToModel(dto));
       this.todos.set(items);
     } catch (error: unknown) {
+      if (requestGen !== this.workspaceState.sessionGeneration()) {
+        return;
+      }
       this.errorMessage.set(
         error instanceof Error ? error.message : 'Unable to load Kanban board.'
       );
     } finally {
-      this.isLoading.set(false);
+      if (requestGen === this.workspaceState.sessionGeneration()) {
+        this.isLoading.set(false);
+      }
     }
   }
 

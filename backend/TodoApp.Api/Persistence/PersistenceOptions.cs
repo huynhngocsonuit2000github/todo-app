@@ -12,4 +12,10 @@ public sealed class PersistenceOptions
     public string ConnectionString { get; set; } = DefaultConnectionString;
 
     public bool AutoMigrate { get; set; } = true;
+
+    public string? LegacyOwnerUserId { get; set; }
+
+    public string? LegacyOwnerEmail { get; set; }
+
+    public bool RequireVerifiedLegacyOwnerEmail { get; set; }
 }

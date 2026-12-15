@@ -43,34 +43,37 @@ public sealed class SubtaskEndpointsTests : IDisposable
     [Fact]
     public async Task CrudAndProgressCalculation_WorkAsExpected()
     {
+        var user = await TestAuthHelper.SeedUserAsync(_dbContext);
         var todo = new Todo
         {
             Title = "Parent Todo",
             Description = "Has subtasks",
             IsCompleted = false,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow,
+            UserId = user.Id
         };
         _dbContext.Todos.Add(todo);
         await _dbContext.SaveChangesAsync();
 
-        var first = await _service.CreateAsync(todo.Id, new CreateSubtaskRequest { Title = "First" }, CancellationToken.None);
-        var second = await _service.CreateAsync(todo.Id, new CreateSubtaskRequest { Title = "Second" }, CancellationToken.None);
+        var first = await _service.CreateAsync(user.Id, todo.Id, new CreateSubtaskRequest { Title = "First" }, CancellationToken.None);
+        var second = await _service.CreateAsync(user.Id, todo.Id, new CreateSubtaskRequest { Title = "Second" }, CancellationToken.None);
 
         Assert.NotNull(first);
         Assert.NotNull(second);
         Assert.False(first!.IsCompleted);
 
-        var (_, completedFirst) = await _service.UpdateCompletionAsync(todo.Id, first.Id, true, CancellationToken.None);
+        var (_, completedFirst) = await _service.UpdateCompletionAsync(user.Id, todo.Id, first.Id, true, CancellationToken.None);
         Assert.NotNull(completedFirst);
         Assert.True(completedFirst!.IsCompleted);
 
-        var list = await _service.GetByTodoIdAsync(todo.Id, CancellationToken.None);
+        var list = await _service.GetByTodoIdAsync(user.Id, todo.Id, CancellationToken.None);
         Assert.NotNull(list);
         Assert.Equal(2, list!.TotalCount);
         Assert.Equal(1, list.CompletedCount);
         Assert.Equal(50, list.CompletionPercentage);
 
         var (_, updatedSecond) = await _service.UpdateAsync(
+            user.Id,
             todo.Id,
             second!.Id,
             new UpdateSubtaskRequest { Title = "Second Updated", IsCompleted = true },
@@ -83,11 +86,11 @@ public sealed class SubtaskEndpointsTests : IDisposable
         Assert.NotNull(parentAfterAllComplete);
         Assert.False(parentAfterAllComplete!.IsCompleted);
 
-        var (todoExists, deleted) = await _service.DeleteAsync(todo.Id, first.Id, CancellationToken.None);
+        var (todoExists, deleted) = await _service.DeleteAsync(user.Id, todo.Id, first.Id, CancellationToken.None);
         Assert.True(todoExists);
         Assert.True(deleted);
 
-        var listAfterDelete = await _service.GetByTodoIdAsync(todo.Id, CancellationToken.None);
+        var listAfterDelete = await _service.GetByTodoIdAsync(user.Id, todo.Id, CancellationToken.None);
         Assert.Equal(1, listAfterDelete!.TotalCount);
         Assert.Equal(100, listAfterDelete.CompletionPercentage);
     }
@@ -95,18 +98,20 @@ public sealed class SubtaskEndpointsTests : IDisposable
     [Fact]
     public async Task DeletingTodo_CascadesToSubtasks()
     {
+        var user = await TestAuthHelper.SeedUserAsync(_dbContext);
         var todo = new Todo
         {
             Title = "Cascade Parent",
             Description = string.Empty,
             IsCompleted = false,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow,
+            UserId = user.Id
         };
         _dbContext.Todos.Add(todo);
         await _dbContext.SaveChangesAsync();
 
-        await _service.CreateAsync(todo.Id, new CreateSubtaskRequest { Title = "Child 1" }, CancellationToken.None);
-        await _service.CreateAsync(todo.Id, new CreateSubtaskRequest { Title = "Child 2" }, CancellationToken.None);
+        await _service.CreateAsync(user.Id, todo.Id, new CreateSubtaskRequest { Title = "Child 1" }, CancellationToken.None);
+        await _service.CreateAsync(user.Id, todo.Id, new CreateSubtaskRequest { Title = "Child 2" }, CancellationToken.None);
 
         _dbContext.Todos.Remove(todo);
         await _dbContext.SaveChangesAsync();
