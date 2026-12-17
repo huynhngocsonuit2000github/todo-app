@@ -4,14 +4,17 @@ import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import {
+  CreateIssueCommentRequest,
   CreateIssueLinkRequest,
   CreateIssueRequest,
+  IssueCommentDto,
   IssueDto,
   IssueHistoryDto,
   IssueLinkDto,
   IssueListFilter,
   ProjectBoardDto,
   ProjectBoardFilter,
+  UpdateIssueCommentRequest,
   UpdateIssueRequest,
   UpdateIssueStatusRequest,
 } from '../models/issue.models';
@@ -116,5 +119,26 @@ export class IssueService {
     request: UpdateIssueStatusRequest
   ): Observable<IssueDto> {
     return this.http.patch<IssueDto>(`${this.baseUrl}/${projectId}/issues/${issueId}/status`, request);
+  }
+
+  getIssueComments(projectId: number, issueId: number): Observable<IssueCommentDto[]> {
+    return this.http.get<IssueCommentDto[]>(`${this.baseUrl}/${projectId}/issues/${issueId}/comments`);
+  }
+
+  createIssueComment(projectId: number, issueId: number, request: CreateIssueCommentRequest): Observable<IssueCommentDto> {
+    return this.http.post<IssueCommentDto>(`${this.baseUrl}/${projectId}/issues/${issueId}/comments`, request);
+  }
+
+  updateIssueComment(
+    projectId: number,
+    issueId: number,
+    commentId: number,
+    request: UpdateIssueCommentRequest
+  ): Observable<IssueCommentDto> {
+    return this.http.put<IssueCommentDto>(`${this.baseUrl}/${projectId}/issues/${issueId}/comments/${commentId}`, request);
+  }
+
+  deleteIssueComment(projectId: number, issueId: number, commentId: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/${projectId}/issues/${issueId}/comments/${commentId}`);
   }
 }

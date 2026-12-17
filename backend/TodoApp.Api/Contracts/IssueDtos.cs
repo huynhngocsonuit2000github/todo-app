@@ -158,3 +158,53 @@ public sealed record ProjectBoardDto(
     IReadOnlyList<IssueDto> ToDo,
     IReadOnlyList<IssueDto> InProgress,
     IReadOnlyList<IssueDto> Done);
+
+/// <summary>
+/// Mentioned project member summary in an issue comment.
+/// </summary>
+public sealed record IssueCommentMentionDto(
+    string UserId,
+    string DisplayName,
+    string Email);
+
+/// <summary>
+/// Issue comment response contract.
+/// </summary>
+public sealed record IssueCommentDto(
+    int Id,
+    int IssueId,
+    int ProjectId,
+    string AuthorUserId,
+    string AuthorDisplayName,
+    string Body,
+    IReadOnlyList<IssueCommentMentionDto> Mentions,
+    bool IsEdited,
+    int Version,
+    DateTime CreatedAtUtc,
+    DateTime? UpdatedAtUtc);
+
+/// <summary>
+/// Request payload to create a new comment on a project issue.
+/// </summary>
+public sealed record CreateIssueCommentRequest
+{
+    [Required]
+    [StringLength(IssueCommentConfiguration.BodyMaxLength, MinimumLength = 1)]
+    public string Body { get; init; } = string.Empty;
+
+    public IReadOnlyList<string>? MentionedUserIds { get; init; }
+}
+
+/// <summary>
+/// Request payload to update an existing comment on a project issue.
+/// </summary>
+public sealed record UpdateIssueCommentRequest
+{
+    [Required]
+    [StringLength(IssueCommentConfiguration.BodyMaxLength, MinimumLength = 1)]
+    public string Body { get; init; } = string.Empty;
+
+    public IReadOnlyList<string>? MentionedUserIds { get; init; }
+
+    public int? Version { get; init; }
+}

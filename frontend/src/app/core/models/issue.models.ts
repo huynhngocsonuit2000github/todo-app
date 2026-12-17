@@ -121,3 +121,34 @@ export interface ProjectBoardFilter {
   assigneeUserId?: string;
   includeArchived?: boolean;
 }
+
+export interface IssueCommentMentionDto {
+  userId: string;
+  displayName: string;
+  email: string;
+}
+
+export interface IssueCommentDto {
+  id: number;
+  issueId: number;
+  projectId: number;
+  authorUserId: string;
+  authorDisplayName: string;
+  body: string;
+  mentions: IssueCommentMentionDto[];
+  isEdited: boolean;
+  version: number;
+  createdAtUtc: string;
+  updatedAtUtc: string | null;
+}
+
+export interface CreateIssueCommentRequest {
+  body: string;
+  mentionedUserIds?: string[];
+}
+
+export interface UpdateIssueCommentRequest {
+  body: string;
+  mentionedUserIds?: string[];
+  version?: number;
+}

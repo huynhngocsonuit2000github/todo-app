@@ -62,4 +62,6 @@ public class Issue
     public DateTime UpdatedAtUtc { get; set; }
 
     public ICollection<IssueHistory> HistoryEntries { get; set; } = new List<IssueHistory>();
+
+    public ICollection<IssueComment> Comments { get; set; } = new List<IssueComment>();
 }

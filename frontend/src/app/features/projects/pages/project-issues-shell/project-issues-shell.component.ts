@@ -5,6 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import {
   CreateIssueRequest,
+  IssueCommentDto,
   IssueDto,
   IssueHistoryDto,
   IssueLinkDto,
@@ -15,6 +16,7 @@ import {
   UpdateIssueRequest,
 } from '../../../../core/models/issue.models';
 import { ProjectDto, ProjectMemberDto } from '../../../../core/models/project.models';
+import { AuthService } from '../../../../core/services/auth.service';
 import { IssueService } from '../../../../core/services/issue.service';
 import { ProjectService } from '../../../../core/services/project.service';
 
@@ -285,14 +287,106 @@ import { ProjectService } from '../../../../core/services/project.service';
                 }
               </div>
               <div class="border-t border-gray-100 pt-3">
+                <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Comments</h3>
+                @if (commentErrorMessage()) {
+                  <div class="mb-2 rounded border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs text-red-700" role="alert">
+                    {{ commentErrorMessage() }}
+                  </div>
+                }
+                @for (comment of comments(); track comment.id) {
+                  <div class="mb-2 rounded border border-gray-100 bg-gray-50 p-2.5 text-xs" data-testid="issue-comment">
+                    <div class="mb-1 flex items-center justify-between gap-2">
+                      <div>
+                        <span class="font-semibold text-gray-900">{{ comment.authorDisplayName }}</span>
+                        <span class="ml-1.5 text-[11px] text-gray-400">{{ comment.createdAtUtc | date:'short' }}</span>
+                        @if (comment.isEdited) {
+                          <span class="ml-1 text-[10px] italic text-gray-400">(edited)</span>
+                        }
+                      </div>
+                      @if (!selectedIssue()!.isArchived) {
+                        <div class="flex gap-2">
+                          @if (canEditComment(comment)) {
+                            <button type="button" (click)="startEditComment(comment)" class="text-indigo-600 hover:text-indigo-800">Edit</button>
+                          }
+                          @if (canDeleteComment(comment)) {
+                            <button type="button" (click)="deleteComment(comment.id)" class="text-red-600 hover:text-red-800">Delete</button>
+                          }
+                        </div>
+                      }
+                    </div>
+                    @if (editingCommentId() === comment.id) {
+                      <form (ngSubmit)="saveEditComment(comment)" class="mt-1 space-y-2">
+                        <textarea
+                          [(ngModel)]="editCommentBody"
+                          name="editCommentBody"
+                          rows="2"
+                          required
+                          class="w-full rounded border border-gray-300 px-2 py-1 text-xs"
+                        ></textarea>
+                        <div class="flex gap-2">
+                          <button type="submit" class="rounded bg-indigo-600 px-2 py-1 text-xs font-semibold text-white">Save</button>
+                          <button type="button" (click)="cancelEditComment()" class="rounded border border-gray-300 px-2 py-1 text-xs">Cancel</button>
+                        </div>
+                      </form>
+                    } @else {
+                      <p class="whitespace-pre-wrap text-gray-800">{{ comment.body }}</p>
+                      @if (comment.mentions.length > 0) {
+                        <div class="mt-1 flex flex-wrap gap-1">
+                          @for (mention of comment.mentions; track mention.userId) {
+                            <span class="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700">&#64;{{ mention.displayName }}</span>
+                          }
+                        </div>
+                      }
+                    }
+                  </div>
+                } @empty {
+                  <p class="mb-2 text-xs text-gray-400">No comments yet.</p>
+                }
+                @if (canEdit() && !selectedIssue()!.isArchived) {
+                  <form (ngSubmit)="addComment()" class="mt-2 space-y-2">
+                    <textarea
+                      [(ngModel)]="newCommentBody"
+                      name="newCommentBody"
+                      rows="2"
+                      placeholder="Write a comment..."
+                      aria-label="New comment"
+                      class="w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                    ></textarea>
+                    @if (members().length > 0) {
+                      <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span class="text-gray-500">Mention:</span>
+                        @for (member of members(); track member.userId) {
+                          <label class="inline-flex items-center gap-1 rounded border border-gray-200 px-1.5 py-0.5">
+                            <input
+                              type="checkbox"
+                              [checked]="selectedMentionUserIds().includes(member.userId)"
+                              (change)="toggleMention(member.userId)"
+                            />
+                            <span>{{ member.displayName }}</span>
+                          </label>
+                        }
+                      </div>
+                    }
+                    <button
+                      type="submit"
+                      [disabled]="!newCommentBody.trim()"
+                      class="rounded bg-indigo-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+                    >
+                      Post Comment
+                    </button>
+                  </form>
+                }
+              </div>
+              <div class="border-t border-gray-100 pt-3">
                 <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">History</h3>
                 @for (entry of history(); track entry.id) {
-                  <div class="mb-1.5 text-xs text-gray-600">
+                  <div class="mb-1.5 text-xs text-gray-600" data-testid="issue-history-entry">
                     <span class="font-medium text-gray-900">{{ entry.actorDisplayName }}</span>
                     {{ entry.action }}
                     @if (entry.fieldName) {
                       <span>({{ entry.fieldName }}: {{ entry.oldValue ?? 'none' }} &rarr; {{ entry.newValue ?? 'none' }})</span>
                     }
+                    <span class="ml-1 text-[11px] text-gray-400">&bull; {{ entry.occurredAtUtc | date:'short' }}</span>
                   </div>
                 }
               </div>
@@ -309,6 +403,7 @@ export class ProjectIssuesShellComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly projectService = inject(ProjectService);
   private readonly issueService = inject(IssueService);
+  private readonly authService = inject(AuthService);
 
   readonly projectId = signal<number>(0);
   readonly project = signal<ProjectDto | null>(null);
@@ -317,7 +412,11 @@ export class ProjectIssuesShellComponent implements OnInit {
   readonly selectedIssue = signal<IssueDto | null>(null);
   readonly history = signal<IssueHistoryDto[]>([]);
   readonly links = signal<IssueLinkDto[]>([]);
+  readonly comments = signal<IssueCommentDto[]>([]);
   readonly linkErrorMessage = signal<string | null>(null);
+  readonly commentErrorMessage = signal<string | null>(null);
+  readonly editingCommentId = signal<number | null>(null);
+  readonly selectedMentionUserIds = signal<string[]>([]);
   readonly loading = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
 
@@ -327,6 +426,11 @@ export class ProjectIssuesShellComponent implements OnInit {
   readonly canEdit = computed(() => {
     const role = this.project()?.currentUserRole;
     return role === 'owner' || role === 'admin' || role === 'member';
+  });
+
+  readonly canModerate = computed(() => {
+    const role = this.project()?.currentUserRole;
+    return role === 'owner' || role === 'admin';
   });
 
   readonly eligibleParents = computed(() => {
@@ -345,6 +449,8 @@ export class ProjectIssuesShellComponent implements OnInit {
 
   linkType: IssueLinkType = 'blocks';
   linkTargetIssueId: number | null = null;
+  newCommentBody = '';
+  editCommentBody = '';
 
   searchTerm = '';
   filterType: IssueType | '' = '';
@@ -411,10 +517,131 @@ export class ProjectIssuesShellComponent implements OnInit {
     this.selectedIssue.set(issue);
     this.linkErrorMessage.set(null);
     this.linkTargetIssueId = null;
+    this.commentErrorMessage.set(null);
+    this.editingCommentId.set(null);
+    this.newCommentBody = '';
+    this.selectedMentionUserIds.set([]);
     this.issueService.getIssueHistory(this.projectId(), issue.id).subscribe({
       next: (entries) => this.history.set(entries),
     });
     this.loadIssueLinks(issue.id);
+    this.loadIssueComments(issue.id);
+  }
+
+  loadIssueComments(issueId: number): void {
+    this.issueService.getIssueComments(this.projectId(), issueId).subscribe({
+      next: (entries) => this.comments.set(entries),
+      error: () => this.comments.set([]),
+    });
+  }
+
+  canEditComment(comment: IssueCommentDto): boolean {
+    const currentUserId = this.authService.currentUser()?.id;
+    return this.canEdit() && !!currentUserId && comment.authorUserId === currentUserId;
+  }
+
+  canDeleteComment(comment: IssueCommentDto): boolean {
+    return this.canEditComment(comment) || this.canModerate();
+  }
+
+  toggleMention(userId: string): void {
+    const current = this.selectedMentionUserIds();
+    if (current.includes(userId)) {
+      this.selectedMentionUserIds.set(current.filter((id) => id !== userId));
+    } else {
+      this.selectedMentionUserIds.set([...current, userId]);
+    }
+  }
+
+  addComment(): void {
+    const issue = this.selectedIssue();
+    const body = this.newCommentBody.trim();
+    if (!issue || !body) {
+      return;
+    }
+
+    this.commentErrorMessage.set(null);
+    this.issueService
+      .createIssueComment(this.projectId(), issue.id, {
+        body,
+        mentionedUserIds: this.selectedMentionUserIds(),
+      })
+      .subscribe({
+        next: () => {
+          this.newCommentBody = '';
+          this.selectedMentionUserIds.set([]);
+          this.loadIssueComments(issue.id);
+          this.issueService.getIssueHistory(this.projectId(), issue.id).subscribe({
+            next: (entries) => this.history.set(entries),
+          });
+        },
+        error: (err) => {
+          const message = err?.error?.detail ?? err?.error?.title ?? 'Failed to post comment.';
+          this.commentErrorMessage.set(message);
+        },
+      });
+  }
+
+  startEditComment(comment: IssueCommentDto): void {
+    this.editingCommentId.set(comment.id);
+    this.editCommentBody = comment.body;
+    this.commentErrorMessage.set(null);
+  }
+
+  cancelEditComment(): void {
+    this.editingCommentId.set(null);
+    this.editCommentBody = '';
+  }
+
+  saveEditComment(comment: IssueCommentDto): void {
+    const issue = this.selectedIssue();
+    const body = this.editCommentBody.trim();
+    if (!issue || !body) {
+      return;
+    }
+
+    this.commentErrorMessage.set(null);
+    this.issueService
+      .updateIssueComment(this.projectId(), issue.id, comment.id, {
+        body,
+        mentionedUserIds: comment.mentions.map((m) => m.userId),
+        version: comment.version,
+      })
+      .subscribe({
+        next: () => {
+          this.editingCommentId.set(null);
+          this.editCommentBody = '';
+          this.loadIssueComments(issue.id);
+          this.issueService.getIssueHistory(this.projectId(), issue.id).subscribe({
+            next: (entries) => this.history.set(entries),
+          });
+        },
+        error: (err) => {
+          const message = err?.error?.detail ?? err?.error?.title ?? 'Failed to update comment.';
+          this.commentErrorMessage.set(message);
+        },
+      });
+  }
+
+  deleteComment(commentId: number): void {
+    const issue = this.selectedIssue();
+    if (!issue) {
+      return;
+    }
+
+    this.commentErrorMessage.set(null);
+    this.issueService.deleteIssueComment(this.projectId(), issue.id, commentId).subscribe({
+      next: () => {
+        this.loadIssueComments(issue.id);
+        this.issueService.getIssueHistory(this.projectId(), issue.id).subscribe({
+          next: (entries) => this.history.set(entries),
+        });
+      },
+      error: (err) => {
+        const message = err?.error?.detail ?? err?.error?.title ?? 'Failed to delete comment.';
+        this.commentErrorMessage.set(message);
+      },
+    });
   }
 
   loadIssueLinks(issueId: number): void {
