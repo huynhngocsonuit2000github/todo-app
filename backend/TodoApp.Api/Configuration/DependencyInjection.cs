@@ -287,6 +287,8 @@ public static class DependencyInjection
         services.AddScoped<ISubtaskService, SubtaskService>();
         services.AddScoped<IProjectAuthorizationService, ProjectAuthorizationService>();
         services.AddScoped<IProjectService, ProjectService>();
+        services.AddScoped<IIssueHistoryWriter, IssueHistoryWriter>();
+        services.AddScoped<IIssueService, IssueService>();
 
         return services;
     }
