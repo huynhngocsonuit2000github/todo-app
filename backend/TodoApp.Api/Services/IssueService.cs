@@ -559,6 +559,162 @@ public sealed class IssueService : IIssueService
     private static string? NormalizeOptionalId(string? value)
         => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
+    public async Task<ProjectOperationResult<ProjectBoardDto>> GetBoardAsync(
+        int projectId,
+        string userId,
+        int? sprintId = null,
+        IssueListFilter? filter = null,
+        CancellationToken cancellationToken = default)
+    {
+        var access = await _authorizationService.GetProjectAccessAsync(projectId, userId, cancellationToken);
+        if (access is null)
+        {
+            return ProjectOperationResult<ProjectBoardDto>.NotFound();
+        }
+
+        string? sprintName = null;
+        SprintStatus? sprintStatus = null;
+
+        if (sprintId.HasValue)
+        {
+            var sprint = await _dbContext.Sprints
+                .AsNoTracking()
+                .Where(s => s.Id == sprintId.Value && s.ProjectId == projectId)
+                .Select(s => new { s.Name, s.Status })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (sprint is null)
+            {
+                return ProjectOperationResult<ProjectBoardDto>.NotFound("Sprint not found.");
+            }
+
+            sprintName = sprint.Name;
+            sprintStatus = sprint.Status;
+        }
+
+        var query = _dbContext.Issues
+            .AsNoTracking()
+            .Where(issue => issue.ProjectId == projectId);
+
+        if (sprintId.HasValue)
+        {
+            query = query.Where(issue => issue.SprintId == sprintId.Value);
+        }
+
+        if (filter is null || !filter.IncludeArchived)
+        {
+            query = query.Where(issue => !issue.IsArchived);
+        }
+
+        if (filter is not null)
+        {
+            if (filter.Type.HasValue)
+            {
+                query = query.Where(issue => issue.Type == filter.Type.Value);
+            }
+
+            if (filter.Priority.HasValue)
+            {
+                query = query.Where(issue => issue.Priority == filter.Priority.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(filter.AssigneeUserId))
+            {
+                var assigneeId = filter.AssigneeUserId.Trim();
+                query = string.Equals(assigneeId, "unassigned", StringComparison.OrdinalIgnoreCase)
+                    ? query.Where(issue => issue.AssigneeUserId == null)
+                    : query.Where(issue => issue.AssigneeUserId == assigneeId);
+            }
+
+            if (!string.IsNullOrWhiteSpace(filter.Search))
+            {
+                var term = filter.Search.Trim().ToLowerInvariant();
+                query = query.Where(issue =>
+                    issue.Title.ToLower().Contains(term) ||
+                    issue.Key.ToLower().Contains(term) ||
+                    (issue.Description != null && issue.Description.ToLower().Contains(term)));
+            }
+        }
+
+        var issues = await ProjectIssueQuery(
+                query
+                    .OrderBy(issue => issue.BacklogOrder)
+                    .ThenByDescending(issue => issue.IssueNumber))
+            .ToListAsync(cancellationToken);
+
+        var toDo = issues.Where(i => i.Status == IssueStatus.ToDo).ToList();
+        var inProgress = issues.Where(i => i.Status == IssueStatus.InProgress).ToList();
+        var done = issues.Where(i => i.Status == IssueStatus.Done).ToList();
+
+        return ProjectOperationResult<ProjectBoardDto>.Ok(
+            new ProjectBoardDto(projectId, sprintId, sprintName, sprintStatus, toDo, inProgress, done));
+    }
+
+    public async Task<ProjectOperationResult<IssueDto>> UpdateIssueStatusAsync(
+        int projectId,
+        int issueId,
+        string userId,
+        UpdateIssueStatusRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var access = await _authorizationService.GetProjectAccessAsync(projectId, userId, cancellationToken);
+        if (access is null)
+        {
+            return ProjectOperationResult<IssueDto>.NotFound();
+        }
+
+        if (!_authorizationService.HasRoleAtLeast(access.Role, ProjectRole.Member))
+        {
+            return ProjectOperationResult<IssueDto>.Forbidden("Viewers cannot update issue status.");
+        }
+
+        if (access.Status == ProjectStatus.Archived)
+        {
+            return ProjectOperationResult<IssueDto>.Conflict("Archived projects are read-only.");
+        }
+
+        var issue = await _dbContext.Issues
+            .FirstOrDefaultAsync(i => i.Id == issueId && i.ProjectId == projectId, cancellationToken);
+
+        if (issue is null)
+        {
+            return ProjectOperationResult<IssueDto>.NotFound("Issue not found.");
+        }
+
+        if (issue.IsArchived)
+        {
+            return ProjectOperationResult<IssueDto>.Conflict("Archived issues cannot change status.");
+        }
+
+        if (request.Version.HasValue && request.Version.Value != issue.Version)
+        {
+            return ProjectOperationResult<IssueDto>.Conflict(
+                "The issue was modified by another user. Refresh and try again.");
+        }
+
+        if (issue.Status != request.Status)
+        {
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            var oldStatus = issue.Status;
+            issue.Status = request.Status;
+            issue.Version += 1;
+            issue.UpdatedAtUtc = now;
+
+            _historyWriter.RecordFieldChange(
+                issue,
+                userId,
+                "Updated",
+                "Status",
+                oldStatus.ToString(),
+                request.Status.ToString(),
+                now);
+
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        return await GetIssueByIdAsync(projectId, issueId, userId, cancellationToken);
+    }
+
     private static IQueryable<IssueDto> ProjectIssueQuery(IQueryable<Issue> query)
     {
         return query.Select(issue => new IssueDto(

@@ -98,6 +98,30 @@ export interface IssueListFilter {
   includeArchived?: boolean;
 }
 
+export interface UpdateIssueStatusRequest {
+  status: IssueStatus;
+  version?: number;
+}
+
+export interface ProjectBoardDto {
+  projectId: number;
+  sprintId: number | null;
+  sprintName: string | null;
+  sprintStatus: 'planned' | 'active' | 'completed' | null;
+  toDo: IssueDto[];
+  inProgress: IssueDto[];
+  done: IssueDto[];
+}
+
+export interface ProjectBoardFilter {
+  sprintId?: number | null;
+  search?: string;
+  type?: IssueType | '';
+  priority?: IssuePriority | '';
+  assigneeUserId?: string;
+  includeArchived?: boolean;
+}
+
 export interface IssueCommentMentionDto {
   userId: string;
   displayName: string;

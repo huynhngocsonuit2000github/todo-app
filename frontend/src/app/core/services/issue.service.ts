@@ -12,8 +12,11 @@ import {
   IssueHistoryDto,
   IssueLinkDto,
   IssueListFilter,
+  ProjectBoardDto,
+  ProjectBoardFilter,
   UpdateIssueCommentRequest,
   UpdateIssueRequest,
+  UpdateIssueStatusRequest,
 } from '../models/issue.models';
 
 @Injectable({
@@ -84,6 +87,38 @@ export class IssueService {
 
   deleteIssueLink(projectId: number, issueId: number, linkId: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${projectId}/issues/${issueId}/links/${linkId}`);
+  }
+
+  getBoard(projectId: number, filter?: ProjectBoardFilter): Observable<ProjectBoardDto> {
+    let params = new HttpParams();
+    if (filter?.sprintId != null) {
+      params = params.set('sprintId', String(filter.sprintId));
+    }
+    if (filter?.search?.trim()) {
+      params = params.set('search', filter.search.trim());
+    }
+    if (filter?.type) {
+      params = params.set('type', filter.type);
+    }
+    if (filter?.priority) {
+      params = params.set('priority', filter.priority);
+    }
+    if (filter?.assigneeUserId) {
+      params = params.set('assigneeUserId', filter.assigneeUserId);
+    }
+    if (filter?.includeArchived) {
+      params = params.set('includeArchived', 'true');
+    }
+
+    return this.http.get<ProjectBoardDto>(`${this.baseUrl}/${projectId}/board`, { params });
+  }
+
+  updateIssueStatus(
+    projectId: number,
+    issueId: number,
+    request: UpdateIssueStatusRequest
+  ): Observable<IssueDto> {
+    return this.http.patch<IssueDto>(`${this.baseUrl}/${projectId}/issues/${issueId}/status`, request);
   }
 
   getIssueComments(projectId: number, issueId: number): Observable<IssueCommentDto[]> {

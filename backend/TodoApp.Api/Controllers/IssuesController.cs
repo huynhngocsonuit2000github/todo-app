@@ -150,6 +150,50 @@ public sealed class IssuesController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : MapError(result);
     }
 
+    [HttpGet("~/api/projects/{projectId:int}/board")]
+    [ProducesResponseType(typeof(ProjectBoardDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ProjectBoardDto>> GetBoard(
+        int projectId,
+        [FromQuery] int? sprintId = null,
+        [FromQuery] string? search = null,
+        [FromQuery] IssueType? type = null,
+        [FromQuery] IssuePriority? priority = null,
+        [FromQuery] string? assigneeUserId = null,
+        [FromQuery] bool includeArchived = false,
+        CancellationToken cancellationToken = default)
+    {
+        if (!this.TryGetAuthenticatedUserId(out var userId, out var unauthorizedResult))
+        {
+            return unauthorizedResult;
+        }
+
+        var filter = new IssueListFilter(search, type, null, priority, assigneeUserId, null, includeArchived);
+        var result = await _issueService.GetBoardAsync(projectId, userId, sprintId, filter, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : MapError(result);
+    }
+
+    [HttpPatch("{issueId:int}/status")]
+    [ProducesResponseType(typeof(IssueDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<IssueDto>> UpdateIssueStatus(
+        int projectId,
+        int issueId,
+        [FromBody] UpdateIssueStatusRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        if (!this.TryGetAuthenticatedUserId(out var userId, out var unauthorizedResult))
+        {
+            return unauthorizedResult;
+        }
+
+        var result = await _issueService.UpdateIssueStatusAsync(projectId, issueId, userId, request, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : MapError(result);
+    }
+
     private ActionResult MapError<T>(ProjectOperationResult<T> result)
     {
         var traceId = Activity.Current?.Id ?? HttpContext.TraceIdentifier;

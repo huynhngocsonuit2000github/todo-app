@@ -57,4 +57,18 @@ public interface IIssueService
         string userId,
         int? expectedVersion = null,
         CancellationToken cancellationToken = default);
+
+    Task<ProjectOperationResult<ProjectBoardDto>> GetBoardAsync(
+        int projectId,
+        string userId,
+        int? sprintId = null,
+        IssueListFilter? filter = null,
+        CancellationToken cancellationToken = default);
+
+    Task<ProjectOperationResult<IssueDto>> UpdateIssueStatusAsync(
+        int projectId,
+        int issueId,
+        string userId,
+        UpdateIssueStatusRequest request,
+        CancellationToken cancellationToken = default);
 }
