@@ -29,7 +29,9 @@ public sealed record IssueDto(
     DateTime? ArchivedAtUtc,
     int Version,
     DateTime CreatedAtUtc,
-    DateTime UpdatedAtUtc);
+    DateTime UpdatedAtUtc,
+    int? SprintId = null,
+    int BacklogOrder = 0);
 
 /// <summary>
 /// Issue history audit entry response contract.

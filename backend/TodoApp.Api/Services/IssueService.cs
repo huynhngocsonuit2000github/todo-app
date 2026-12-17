@@ -583,6 +583,8 @@ public sealed class IssueService : IIssueService
             issue.ArchivedAtUtc,
             issue.Version,
             issue.CreatedAtUtc,
-            issue.UpdatedAtUtc));
+            issue.UpdatedAtUtc,
+            issue.SprintId,
+            issue.BacklogOrder));
     }
 }

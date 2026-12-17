@@ -98,6 +98,11 @@ public sealed class IssueConfiguration : IEntityTypeConfiguration<Issue>
             .HasForeignKey(issue => issue.ParentIssueId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne(issue => issue.Sprint)
+            .WithMany(sprint => sprint.Issues)
+            .HasForeignKey(issue => issue.SprintId)
+            .OnDelete(DeleteBehavior.SetNull);
+
         builder.HasIndex(issue => new { issue.ProjectId, issue.IssueNumber })
             .IsUnique();
 
@@ -106,6 +111,7 @@ public sealed class IssueConfiguration : IEntityTypeConfiguration<Issue>
 
         builder.HasIndex(issue => new { issue.ProjectId, issue.IsArchived, issue.Status });
         builder.HasIndex(issue => new { issue.ProjectId, issue.AssigneeUserId });
+        builder.HasIndex(issue => new { issue.ProjectId, issue.SprintId, issue.BacklogOrder });
         builder.HasIndex(issue => issue.ParentIssueId);
     }
 }
