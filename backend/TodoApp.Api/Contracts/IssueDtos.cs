@@ -104,3 +104,32 @@ public sealed record UpdateIssueRequest
 
     public int? Version { get; init; }
 }
+
+/// <summary>
+/// Issue link response contract from the perspective of the queried issue.
+/// </summary>
+public sealed record IssueLinkDto(
+    int Id,
+    int ProjectId,
+    int SourceIssueId,
+    int TargetIssueId,
+    IssueLinkType RelationType,
+    int LinkedIssueId,
+    string LinkedIssueKey,
+    string LinkedIssueTitle,
+    IssueStatus LinkedIssueStatus,
+    IssueType LinkedIssueType,
+    bool IsUnfinishedBlocker,
+    DateTime CreatedAtUtc);
+
+/// <summary>
+/// Request payload to create a link from the current issue to another issue in the same project.
+/// </summary>
+public sealed record CreateIssueLinkRequest
+{
+    [Required]
+    public int TargetIssueId { get; init; }
+
+    [Required]
+    public IssueLinkType LinkType { get; init; }
+}

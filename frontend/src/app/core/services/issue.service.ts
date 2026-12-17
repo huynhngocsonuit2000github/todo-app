@@ -4,9 +4,11 @@ import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import {
+  CreateIssueLinkRequest,
   CreateIssueRequest,
   IssueDto,
   IssueHistoryDto,
+  IssueLinkDto,
   IssueListFilter,
   UpdateIssueRequest,
 } from '../models/issue.models';
@@ -67,5 +69,17 @@ export class IssueService {
       params = params.set('version', String(version));
     }
     return this.http.post<IssueDto>(`${this.baseUrl}/${projectId}/issues/${issueId}/archive`, null, { params });
+  }
+
+  getIssueLinks(projectId: number, issueId: number): Observable<IssueLinkDto[]> {
+    return this.http.get<IssueLinkDto[]>(`${this.baseUrl}/${projectId}/issues/${issueId}/links`);
+  }
+
+  createIssueLink(projectId: number, issueId: number, request: CreateIssueLinkRequest): Observable<IssueLinkDto> {
+    return this.http.post<IssueLinkDto>(`${this.baseUrl}/${projectId}/issues/${issueId}/links`, request);
+  }
+
+  deleteIssueLink(projectId: number, issueId: number, linkId: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/${projectId}/issues/${issueId}/links/${linkId}`);
   }
 }

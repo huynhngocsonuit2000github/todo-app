@@ -942,6 +942,84 @@ namespace TodoApp.Api.Persistence.Migrations
                 {
                     b.Navigation("Members");
                 });
+
+            modelBuilder.Entity("TodoApp.Api.Entities.IssueLink", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedByUserId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LinkType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ProjectId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("SourceIssueId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TargetIssueId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("SourceIssueId");
+
+                    b.HasIndex("TargetIssueId");
+
+                    b.HasIndex("ProjectId", "TargetIssueId");
+
+                    b.HasIndex("ProjectId", "SourceIssueId", "TargetIssueId", "LinkType")
+                        .IsUnique();
+
+                    b.ToTable("IssueLinks", (string)null);
+                });
+
+            modelBuilder.Entity("TodoApp.Api.Entities.IssueLink", b =>
+                {
+                    b.HasOne("TodoApp.Api.Entities.ApplicationUser", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TodoApp.Api.Entities.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("TodoApp.Api.Entities.Issue", "SourceIssue")
+                        .WithMany()
+                        .HasForeignKey("SourceIssueId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TodoApp.Api.Entities.Issue", "TargetIssue")
+                        .WithMany()
+                        .HasForeignKey("TargetIssueId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("Project");
+
+                    b.Navigation("SourceIssue");
+
+                    b.Navigation("TargetIssue");
+                });
 #pragma warning restore 612, 618
         }
     }

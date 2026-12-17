@@ -34,6 +34,8 @@ public class TodoDbContext : IdentityDbContext<ApplicationUser>
 
     public DbSet<IssueHistory> IssueHistory => Set<IssueHistory>();
 
+    public DbSet<IssueLink> IssueLinks => Set<IssueLink>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

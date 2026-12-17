@@ -289,6 +289,7 @@ public static class DependencyInjection
         services.AddScoped<IProjectService, ProjectService>();
         services.AddScoped<IIssueHistoryWriter, IssueHistoryWriter>();
         services.AddScoped<IIssueService, IssueService>();
+        services.AddScoped<IIssueLinkService, IssueLinkService>();
 
         return services;
     }
