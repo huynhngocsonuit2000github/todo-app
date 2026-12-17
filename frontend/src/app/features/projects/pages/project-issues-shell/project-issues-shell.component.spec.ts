@@ -2,8 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
-import { IssueDto, IssueLinkDto } from '../../../../core/models/issue.models';
+import { IssueCommentDto, IssueDto, IssueLinkDto } from '../../../../core/models/issue.models';
 import { ProjectDto, ProjectMemberDto } from '../../../../core/models/project.models';
+import { AuthService } from '../../../../core/services/auth.service';
 import { IssueService } from '../../../../core/services/issue.service';
 import { ProjectService } from '../../../../core/services/project.service';
 import { ProjectIssuesShellComponent } from './project-issues-shell.component';
@@ -80,16 +81,27 @@ describe('ProjectIssuesShellComponent', () => {
       'createIssue',
       'updateIssue',
       'archiveIssue',
+      'getIssueComments',
+      'createIssueComment',
+      'updateIssueComment',
+      'deleteIssueComment',
     ]);
     issueServiceSpy.getIssues.and.returnValue(of(mockIssues));
     issueServiceSpy.getIssueHistory.and.returnValue(of([]));
     issueServiceSpy.getIssueLinks.and.returnValue(of([]));
+    issueServiceSpy.getIssueComments.and.returnValue(of([]));
 
     await TestBed.configureTestingModule({
       imports: [ProjectIssuesShellComponent],
       providers: [
         { provide: ProjectService, useValue: projectServiceSpy },
         { provide: IssueService, useValue: issueServiceSpy },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: () => ({ id: 'u1', email: 'owner@example.com', displayName: 'Owner User' }),
+          },
+        },
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { paramMap: convertToParamMap({ projectId: '1' }) } },
@@ -186,5 +198,43 @@ describe('ProjectIssuesShellComponent', () => {
     expect(component.canEdit()).toBeFalse();
     const addButton = fixture.nativeElement.querySelector('button[type="submit"]');
     expect(addButton).toBeNull();
+  });
+
+  it('renders comments with mentions and posts a new comment', () => {
+    const mockComment: IssueCommentDto = {
+      id: 50,
+      issueId: 100,
+      projectId: 1,
+      authorUserId: 'u1',
+      authorDisplayName: 'Owner User',
+      body: 'Looks good to me',
+      mentions: [{ userId: 'u1', displayName: 'Owner User', email: 'owner@example.com' }],
+      isEdited: false,
+      version: 1,
+      createdAtUtc: '2026-12-17T01:00:00Z',
+      updatedAtUtc: null,
+    };
+    issueServiceSpy.getIssueComments.and.returnValue(of([mockComment]));
+    issueServiceSpy.createIssueComment.and.returnValue(of(mockComment));
+
+    const fixture = TestBed.createComponent(ProjectIssuesShellComponent);
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+    component.selectIssue(mockIssues[0]);
+    fixture.detectChanges();
+
+    const commentEl = fixture.nativeElement.querySelector('[data-testid="issue-comment"]');
+    expect(commentEl?.textContent).toContain('Looks good to me');
+    expect(commentEl?.textContent).toContain('@Owner User');
+
+    component.newCommentBody = 'Follow up';
+    component.toggleMention('u1');
+    component.addComment();
+
+    expect(issueServiceSpy.createIssueComment).toHaveBeenCalledWith(1, 100, {
+      body: 'Follow up',
+      mentionedUserIds: ['u1'],
+    });
   });
 });
