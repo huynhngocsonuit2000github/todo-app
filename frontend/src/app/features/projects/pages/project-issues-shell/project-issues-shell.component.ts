@@ -7,6 +7,8 @@ import {
   CreateIssueRequest,
   IssueDto,
   IssueHistoryDto,
+  IssueLinkDto,
+  IssueLinkType,
   IssuePriority,
   IssueStatus,
   IssueType,
@@ -222,6 +224,67 @@ import { ProjectService } from '../../../../core/services/project.service';
                 <dt class="text-gray-500">Story Points</dt><dd class="font-medium">{{ selectedIssue()!.storyPoints ?? '—' }}</dd>
               </dl>
               <div class="border-t border-gray-100 pt-3">
+                <div class="mb-2 flex items-center justify-between">
+                  <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-500">Links &amp; Dependencies</h3>
+                  @if (unfinishedBlockerCount() > 0) {
+                    <span class="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-700" data-testid="unfinished-blocker-badge">
+                      Blocked by {{ unfinishedBlockerCount() }} unfinished
+                    </span>
+                  }
+                </div>
+                @if (linkErrorMessage()) {
+                  <div class="mb-2 rounded border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs text-red-700" role="alert">
+                    {{ linkErrorMessage() }}
+                  </div>
+                }
+                @for (link of links(); track link.id) {
+                  <div class="mb-1.5 flex items-center justify-between gap-2 rounded border border-gray-100 bg-gray-50 px-2.5 py-1.5 text-xs">
+                    <div class="min-w-0">
+                      <span class="font-medium text-gray-600">{{ formatLinkRelation(link.relationType) }}</span>
+                      <span class="ml-1.5 font-mono font-semibold text-indigo-700">{{ link.linkedIssueKey }}</span>
+                      <span class="ml-1 text-gray-800">{{ link.linkedIssueTitle }}</span>
+                      <span class="ml-1.5 text-[11px] text-gray-500">({{ link.linkedIssueStatus }})</span>
+                      @if (link.isUnfinishedBlocker) {
+                        <span class="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">Unfinished blocker</span>
+                      }
+                    </div>
+                    @if (canEdit() && !selectedIssue()!.isArchived) {
+                      <button
+                        type="button"
+                        (click)="removeIssueLink(link.id)"
+                        class="shrink-0 text-xs font-medium text-red-600 hover:text-red-800"
+                      >
+                        Remove
+                      </button>
+                    }
+                  </div>
+                } @empty {
+                  <p class="mb-2 text-xs text-gray-400">No linked issues.</p>
+                }
+                @if (canEdit() && !selectedIssue()!.isArchived) {
+                  <form (ngSubmit)="addIssueLink()" class="mt-2 flex flex-wrap items-center gap-2">
+                    <select [(ngModel)]="linkType" name="linkType" aria-label="Link type" class="rounded border border-gray-300 px-2 py-1 text-xs">
+                      <option value="blocks">Blocks</option>
+                      <option value="isBlockedBy">Is Blocked By</option>
+                      <option value="relatesTo">Relates To</option>
+                    </select>
+                    <select [(ngModel)]="linkTargetIssueId" name="linkTargetIssueId" aria-label="Target issue" class="min-w-0 flex-1 rounded border border-gray-300 px-2 py-1 text-xs">
+                      <option [ngValue]="null">Select issue...</option>
+                      @for (candidate of linkableIssues(); track candidate.id) {
+                        <option [ngValue]="candidate.id">{{ candidate.key }} &mdash; {{ candidate.title }}</option>
+                      }
+                    </select>
+                    <button
+                      type="submit"
+                      [disabled]="!linkTargetIssueId"
+                      class="rounded bg-indigo-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+                    >
+                      Add Link
+                    </button>
+                  </form>
+                }
+              </div>
+              <div class="border-t border-gray-100 pt-3">
                 <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">History</h3>
                 @for (entry of history(); track entry.id) {
                   <div class="mb-1.5 text-xs text-gray-600">
@@ -253,6 +316,8 @@ export class ProjectIssuesShellComponent implements OnInit {
   readonly issues = signal<IssueDto[]>([]);
   readonly selectedIssue = signal<IssueDto | null>(null);
   readonly history = signal<IssueHistoryDto[]>([]);
+  readonly links = signal<IssueLinkDto[]>([]);
+  readonly linkErrorMessage = signal<string | null>(null);
   readonly loading = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
 
@@ -268,6 +333,18 @@ export class ProjectIssuesShellComponent implements OnInit {
     const currentId = this.editingIssue()?.id;
     return this.issues().filter((i) => i.id !== currentId && !i.isArchived);
   });
+
+  readonly linkableIssues = computed(() => {
+    const currentId = this.selectedIssue()?.id;
+    return this.issues().filter((i) => i.id !== currentId && !i.isArchived);
+  });
+
+  readonly unfinishedBlockerCount = computed(
+    () => this.links().filter((l) => l.isUnfinishedBlocker).length,
+  );
+
+  linkType: IssueLinkType = 'blocks';
+  linkTargetIssueId: number | null = null;
 
   searchTerm = '';
   filterType: IssueType | '' = '';
@@ -332,9 +409,70 @@ export class ProjectIssuesShellComponent implements OnInit {
   selectIssue(issue: IssueDto): void {
     this.showForm.set(false);
     this.selectedIssue.set(issue);
+    this.linkErrorMessage.set(null);
+    this.linkTargetIssueId = null;
     this.issueService.getIssueHistory(this.projectId(), issue.id).subscribe({
       next: (entries) => this.history.set(entries),
     });
+    this.loadIssueLinks(issue.id);
+  }
+
+  loadIssueLinks(issueId: number): void {
+    this.issueService.getIssueLinks(this.projectId(), issueId).subscribe({
+      next: (entries) => this.links.set(entries),
+      error: () => this.links.set([]),
+    });
+  }
+
+  addIssueLink(): void {
+    const issue = this.selectedIssue();
+    if (!issue || !this.linkTargetIssueId) {
+      return;
+    }
+
+    this.linkErrorMessage.set(null);
+    this.issueService
+      .createIssueLink(this.projectId(), issue.id, {
+        targetIssueId: this.linkTargetIssueId,
+        linkType: this.linkType,
+      })
+      .subscribe({
+        next: () => {
+          this.linkTargetIssueId = null;
+          this.loadIssueLinks(issue.id);
+        },
+        error: (err) => {
+          const message = err?.error?.detail ?? err?.error?.title ?? 'Failed to create issue link.';
+          this.linkErrorMessage.set(message);
+        },
+      });
+  }
+
+  removeIssueLink(linkId: number): void {
+    const issue = this.selectedIssue();
+    if (!issue) {
+      return;
+    }
+
+    this.linkErrorMessage.set(null);
+    this.issueService.deleteIssueLink(this.projectId(), issue.id, linkId).subscribe({
+      next: () => this.loadIssueLinks(issue.id),
+      error: (err) => {
+        const message = err?.error?.detail ?? err?.error?.title ?? 'Failed to remove issue link.';
+        this.linkErrorMessage.set(message);
+      },
+    });
+  }
+
+  formatLinkRelation(relation: IssueLinkType): string {
+    switch (relation) {
+      case 'blocks':
+        return 'Blocks';
+      case 'isBlockedBy':
+        return 'Is Blocked By';
+      case 'relatesTo':
+        return 'Relates To';
+    }
   }
 
   openCreateForm(): void {

@@ -4,6 +4,28 @@ export type IssueStatus = 'toDo' | 'inProgress' | 'done';
 
 export type IssuePriority = 'low' | 'medium' | 'high' | 'critical';
 
+export type IssueLinkType = 'blocks' | 'isBlockedBy' | 'relatesTo';
+
+export interface IssueLinkDto {
+  id: number;
+  projectId: number;
+  sourceIssueId: number;
+  targetIssueId: number;
+  relationType: IssueLinkType;
+  linkedIssueId: number;
+  linkedIssueKey: string;
+  linkedIssueTitle: string;
+  linkedIssueStatus: IssueStatus;
+  linkedIssueType: IssueType;
+  isUnfinishedBlocker: boolean;
+  createdAtUtc: string;
+}
+
+export interface CreateIssueLinkRequest {
+  targetIssueId: number;
+  linkType: IssueLinkType;
+}
+
 export interface IssueDto {
   id: number;
   projectId: number;
