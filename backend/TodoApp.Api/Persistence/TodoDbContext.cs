@@ -30,6 +30,10 @@ public class TodoDbContext : IdentityDbContext<ApplicationUser>
 
     public DbSet<ProjectMember> ProjectMembers => Set<ProjectMember>();
 
+    public DbSet<Issue> Issues => Set<Issue>();
+
+    public DbSet<IssueHistory> IssueHistory => Set<IssueHistory>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

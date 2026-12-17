@@ -27,5 +27,7 @@ public class Project
 
     public DateTime? ArchivedAtUtc { get; set; }
 
+    public int NextIssueNumber { get; set; } = 1;
+
     public ICollection<ProjectMember> Members { get; set; } = new List<ProjectMember>();
 }

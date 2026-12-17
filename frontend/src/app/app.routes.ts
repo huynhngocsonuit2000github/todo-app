@@ -45,6 +45,15 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'projects/:projectId/issues',
+    title: 'Project Issues | TodoApp',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/projects/pages/project-issues-shell/project-issues-shell.component').then(
+        (m) => m.ProjectIssuesShellComponent
+      ),
+  },
+  {
     path: 'kanban',
     title: 'Kanban | TodoApp',
     canActivate: [authGuard],

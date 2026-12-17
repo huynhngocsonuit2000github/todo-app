@@ -52,6 +52,10 @@ public sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
         builder.Property(project => project.UpdatedAtUtc)
             .IsRequired();
 
+        builder.Property(project => project.NextIssueNumber)
+            .IsRequired()
+            .HasDefaultValue(1);
+
         builder.HasOne(project => project.CreatedByUser)
             .WithMany()
             .HasForeignKey(project => project.CreatedByUserId)

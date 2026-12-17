@@ -1,0 +1,77 @@
+export type IssueType = 'epic' | 'story' | 'task' | 'bug' | 'subtask';
+
+export type IssueStatus = 'toDo' | 'inProgress' | 'done';
+
+export type IssuePriority = 'low' | 'medium' | 'high' | 'critical';
+
+export interface IssueDto {
+  id: number;
+  projectId: number;
+  issueNumber: number;
+  key: string;
+  type: IssueType;
+  title: string;
+  description: string | null;
+  status: IssueStatus;
+  priority: IssuePriority;
+  reporterUserId: string;
+  reporterDisplayName: string;
+  assigneeUserId: string | null;
+  assigneeDisplayName: string | null;
+  parentIssueId: number | null;
+  parentIssueKey: string | null;
+  deadlineUtc: string | null;
+  storyPoints: number | null;
+  isArchived: boolean;
+  archivedAtUtc: string | null;
+  version: number;
+  createdAtUtc: string;
+  updatedAtUtc: string;
+}
+
+export interface IssueHistoryDto {
+  id: number;
+  issueId: number;
+  actorUserId: string;
+  actorDisplayName: string;
+  action: string;
+  fieldName: string | null;
+  oldValue: string | null;
+  newValue: string | null;
+  occurredAtUtc: string;
+}
+
+export interface CreateIssueRequest {
+  type: IssueType;
+  title: string;
+  description?: string | null;
+  status?: IssueStatus;
+  priority?: IssuePriority;
+  assigneeUserId?: string | null;
+  parentIssueId?: number | null;
+  deadlineUtc?: string | null;
+  storyPoints?: number | null;
+}
+
+export interface UpdateIssueRequest {
+  type: IssueType;
+  title: string;
+  description?: string | null;
+  status: IssueStatus;
+  priority: IssuePriority;
+  assigneeUserId?: string | null;
+  parentIssueId?: number | null;
+  deadlineUtc?: string | null;
+  storyPoints?: number | null;
+  version?: number;
+}
+
+export interface IssueListFilter {
+  search?: string;
+  type?: IssueType | '';
+  status?: IssueStatus | '';
+  priority?: IssuePriority | '';
+  assigneeUserId?: string;
+  parentIssueId?: number | null;
+  includeArchived?: boolean;
+}

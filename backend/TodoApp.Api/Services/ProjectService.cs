@@ -455,6 +455,37 @@ public sealed class ProjectService : IProjectService
         }
 
         _dbContext.ProjectMembers.Remove(member);
+
+        // Policy: unassign affected open issues when a member is removed from the project.
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var openAssignedIssues = await _dbContext.Issues
+            .Where(i =>
+                i.ProjectId == projectId &&
+                i.AssigneeUserId == member.UserId &&
+                !i.IsArchived &&
+                i.Status != IssueStatus.Done)
+            .ToListAsync(cancellationToken);
+
+        foreach (var issue in openAssignedIssues)
+        {
+            var previousAssignee = issue.AssigneeUserId;
+            issue.AssigneeUserId = null;
+            issue.Version += 1;
+            issue.UpdatedAtUtc = now;
+
+            _dbContext.IssueHistory.Add(new IssueHistory
+            {
+                IssueId = issue.Id,
+                ProjectId = projectId,
+                ActorUserId = userId,
+                Action = "Unassigned",
+                FieldName = nameof(Issue.AssigneeUserId),
+                OldValue = previousAssignee,
+                NewValue = null,
+                OccurredAtUtc = now
+            });
+        }
+
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         return ProjectOperationResult<bool>.Ok(true);
