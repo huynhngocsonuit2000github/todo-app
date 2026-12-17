@@ -135,3 +135,26 @@ public sealed record CreateIssueLinkRequest
     [Required]
     public IssueLinkType LinkType { get; init; }
 }
+
+/// <summary>
+/// Request payload to update only the workflow status of an issue (e.g. from Kanban board).
+/// </summary>
+public sealed record UpdateIssueStatusRequest
+{
+    [Required]
+    public IssueStatus Status { get; init; }
+
+    public int? Version { get; init; }
+}
+
+/// <summary>
+/// Scoped project or sprint Kanban board response with issues grouped by status column.
+/// </summary>
+public sealed record ProjectBoardDto(
+    int ProjectId,
+    int? SprintId,
+    string? SprintName,
+    SprintStatus? SprintStatus,
+    IReadOnlyList<IssueDto> ToDo,
+    IReadOnlyList<IssueDto> InProgress,
+    IReadOnlyList<IssueDto> Done);
