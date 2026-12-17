@@ -603,6 +603,9 @@ namespace TodoApp.Api.Persistence.Migrations
                     b.Property<string>("AssigneeUserId")
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("BacklogOrder")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("TEXT");
 
@@ -648,6 +651,9 @@ namespace TodoApp.Api.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("SprintId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -687,6 +693,10 @@ namespace TodoApp.Api.Persistence.Migrations
                     b.HasIndex("ParentIssueId");
 
                     b.HasIndex("ReporterUserId");
+
+                    b.HasIndex("SprintId");
+
+                    b.HasIndex("ProjectId", "SprintId", "BacklogOrder");
 
                     b.HasIndex("ProjectId", "AssigneeUserId");
 
@@ -867,11 +877,18 @@ namespace TodoApp.Api.Persistence.Migrations
 
                     b.Navigation("AssigneeUser");
 
+                    b.HasOne("TodoApp.Api.Entities.Sprint", "Sprint")
+                        .WithMany("Issues")
+                        .HasForeignKey("SprintId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("ParentIssue");
 
                     b.Navigation("Project");
 
                     b.Navigation("ReporterUser");
+
+                    b.Navigation("Sprint");
                 });
 
             modelBuilder.Entity("TodoApp.Api.Entities.IssueHistory", b =>
@@ -1100,6 +1117,79 @@ namespace TodoApp.Api.Persistence.Migrations
             modelBuilder.Entity("TodoApp.Api.Entities.Issue", b =>
                 {
                     b.Navigation("Comments");
+                });
+
+            modelBuilder.Entity("TodoApp.Api.Entities.Sprint", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("EndDateUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Goal")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ProjectId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("StartDateUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("StartedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Sprints_ProjectId_Active")
+                        .HasFilter("\"Status\" = 'Active'");
+
+                    b.HasIndex("ProjectId", "Status");
+
+                    b.ToTable("Sprints", (string)null);
+                });
+
+            modelBuilder.Entity("TodoApp.Api.Entities.Sprint", b =>
+                {
+                    b.HasOne("TodoApp.Api.Entities.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("TodoApp.Api.Entities.Sprint", b =>
+                {
+                    b.Navigation("Issues");
                 });
 #pragma warning restore 612, 618
         }

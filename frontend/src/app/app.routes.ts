@@ -54,6 +54,15 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'projects/:projectId/backlog',
+    title: 'Backlog & Sprints | TodoApp',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/projects/pages/project-backlog-shell/project-backlog-shell.component').then(
+        (m) => m.ProjectBacklogShellComponent
+      ),
+  },
+  {
     path: 'kanban',
     title: 'Kanban | TodoApp',
     canActivate: [authGuard],

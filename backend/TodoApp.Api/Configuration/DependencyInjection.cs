@@ -291,6 +291,7 @@ public static class DependencyInjection
         services.AddScoped<IIssueService, IssueService>();
         services.AddScoped<IIssueLinkService, IssueLinkService>();
         services.AddScoped<IIssueCommentService, IssueCommentService>();
+        services.AddScoped<ISprintService, SprintService>();
 
         return services;
     }

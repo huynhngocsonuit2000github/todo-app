@@ -45,6 +45,12 @@ public class Issue
 
     public int? StoryPoints { get; set; }
 
+    public int? SprintId { get; set; }
+
+    public Sprint? Sprint { get; set; }
+
+    public int BacklogOrder { get; set; }
+
     public bool IsArchived { get; set; }
 
     public DateTime? ArchivedAtUtc { get; set; }

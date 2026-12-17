@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace TodoApp.Api.Persistence.Migrations
 {
     [DbContext(typeof(TodoDbContext))]
-    [Migration("20261217180000_AddIssueComments")]
+    [Migration("20261217190000_AddIssueComments")]
     partial class AddIssueComments
     {
         /// <inheritdoc />

@@ -38,6 +38,8 @@ public class TodoDbContext : IdentityDbContext<ApplicationUser>
 
     public DbSet<IssueComment> IssueComments => Set<IssueComment>();
 
+    public DbSet<Sprint> Sprints => Set<Sprint>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
