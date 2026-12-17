@@ -285,6 +285,8 @@ public static class DependencyInjection
         services.AddScoped<ITodoCompletionService, TodoCompletionService>();
         services.AddScoped<ITodoStatisticsService, TodoStatisticsService>();
         services.AddScoped<ISubtaskService, SubtaskService>();
+        services.AddScoped<IProjectAuthorizationService, ProjectAuthorizationService>();
+        services.AddScoped<IProjectService, ProjectService>();
 
         return services;
     }
