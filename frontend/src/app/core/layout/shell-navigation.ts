@@ -11,6 +11,11 @@ export const SHELL_NAV_ITEMS: readonly ShellNavItem[] = [
     description: 'Manage tasks, completion state, and deadlines',
   },
   {
+    label: 'Projects',
+    route: '/projects',
+    description: 'Create and manage private project workspaces and members',
+  },
+  {
     label: 'Kanban',
     route: '/kanban',
     description: 'Move tasks across To Do, In Progress, and Done columns',
