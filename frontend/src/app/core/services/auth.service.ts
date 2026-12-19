@@ -124,6 +124,12 @@ export class AuthService {
       return this.initializationPromise;
     }
 
+    // Avoid firing an unconditional /api/auth/refresh 401 when the browser holds no CSRF session cookie yet
+    if (!environment.useMockApi && !this.readCookie(CSRF_COOKIE_NAME)) {
+      this.initializationPromise = Promise.resolve(false);
+      return this.initializationPromise;
+    }
+
     this.initializationPromise = this.restoreSession();
     return this.initializationPromise;
   }
