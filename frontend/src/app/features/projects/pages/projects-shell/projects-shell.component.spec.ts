@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
 import { ProjectDto, ProjectMemberDto } from '../../../../core/models/project.models';
@@ -78,7 +79,7 @@ describe('ProjectsShellComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [ProjectsShellComponent],
-      providers: [{ provide: ProjectService, useValue: projectServiceSpy }],
+      providers: [provideRouter([]), { provide: ProjectService, useValue: projectServiceSpy }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ProjectsShellComponent);

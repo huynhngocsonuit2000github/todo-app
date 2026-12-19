@@ -26,6 +26,10 @@ export const TODO_API_ROUTES = {
   accountMe: '/api/account/me',
   accountProfile: '/api/account/profile',
   accountChangePassword: '/api/account/change-password',
+  projectDashboardReport: (projectId: number): string => `/api/projects/${projectId}/reports/dashboard`,
+  projectSprintReport: (projectId: number, sprintId: number): string =>
+    `/api/projects/${projectId}/reports/sprints/${sprintId}`,
+  projectWorkloadReport: (projectId: number): string => `/api/projects/${projectId}/reports/workload`,
 } as const;
 
 export const TODO_VALIDATION_LIMITS = {
@@ -349,4 +353,119 @@ export function computeTodoDeadlineStatus(
   );
 
   return deadlineMs < startOfNextUtcDayMs ? 'dueToday' : 'upcoming';
+}
+
+export type ProjectReportStatus = 'active' | 'archived';
+
+export type ProjectReportRole = 'owner' | 'admin' | 'member' | 'viewer';
+
+export type SprintReportStatus = 'planned' | 'active' | 'completed';
+
+export interface ProjectProgressMetricsDto {
+  totalIssueCount: number;
+  toDoCount: number;
+  inProgressCount: number;
+  doneCount: number;
+  openIssueCount: number;
+  completedIssueCount: number;
+  archivedIssueCount: number;
+  backlogIssueCount: number;
+  unassignedIssueCount: number;
+  completionRate: number;
+  totalStoryPoints: number;
+  completedStoryPoints: number;
+  remainingStoryPoints: number;
+  storyPointCompletionRate: number;
+  estimatedIssueCount: number;
+  unestimatedIssueCount: number;
+  epicCount: number;
+  storyCount: number;
+  taskCount: number;
+  bugCount: number;
+  subtaskCount: number;
+}
+
+export interface SprintProgressReportDto {
+  sprintId: number;
+  projectId: number;
+  name: string;
+  goal: string | null;
+  status: SprintReportStatus;
+  startDateUtc: IsoUtcDateTimeString | null;
+  endDateUtc: IsoUtcDateTimeString | null;
+  startedAtUtc: IsoUtcDateTimeString | null;
+  completedAtUtc: IsoUtcDateTimeString | null;
+  isHistoricalScope: boolean;
+  totalIssueCount: number;
+  toDoCount: number;
+  inProgressCount: number;
+  doneCount: number;
+  openIssueCount: number;
+  completedIssueCount: number;
+  rolledOverIssueCount: number;
+  completionRate: number;
+  totalStoryPoints: number;
+  completedStoryPoints: number;
+  remainingStoryPoints: number;
+  storyPointCompletionRate: number;
+  estimatedIssueCount: number;
+  unestimatedIssueCount: number;
+}
+
+export interface MemberWorkloadDto {
+  userId: string;
+  displayName: string;
+  email: string;
+  role: ProjectReportRole;
+  openIssueCount: number;
+  toDoCount: number;
+  inProgressCount: number;
+  doneIssueCount: number;
+  openStoryPoints: number;
+  estimatedOpenIssueCount: number;
+  unestimatedOpenIssueCount: number;
+  openIssueShareRate: number;
+  openStoryPointShareRate: number;
+}
+
+export interface UnassignedWorkloadDto {
+  openIssueCount: number;
+  toDoCount: number;
+  inProgressCount: number;
+  doneIssueCount: number;
+  openStoryPoints: number;
+  estimatedOpenIssueCount: number;
+  unestimatedOpenIssueCount: number;
+  openIssueShareRate: number;
+  openStoryPointShareRate: number;
+}
+
+export interface ProjectWorkloadSummaryDto {
+  projectId: number;
+  sprintId: number | null;
+  sprintName: string | null;
+  assigneeFilter: string | null;
+  totalOpenIssueCount: number;
+  totalOpenStoryPoints: number;
+  totalEstimatedOpenIssueCount: number;
+  totalUnestimatedOpenIssueCount: number;
+  members: MemberWorkloadDto[];
+  unassigned: UnassignedWorkloadDto;
+}
+
+export interface ProjectDashboardReportDto {
+  projectId: number;
+  projectKey: string;
+  projectName: string;
+  projectStatus: ProjectReportStatus;
+  currentUserRole: ProjectReportRole;
+  memberCount: number;
+  activeSprintId: number | null;
+  selectedSprintId: number | null;
+  selectedAssigneeUserId: string | null;
+  projectProgress: ProjectProgressMetricsDto;
+  sprints: SprintProgressReportDto[];
+  selectedSprint: SprintProgressReportDto | null;
+  workload: ProjectWorkloadSummaryDto;
+  computedAtUtc: IsoUtcDateTimeString;
 }
