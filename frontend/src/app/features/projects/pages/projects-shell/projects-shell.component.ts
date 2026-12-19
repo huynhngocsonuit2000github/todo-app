@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 
 import {
   ProjectDto,
@@ -12,7 +13,7 @@ import { ProjectService } from '../../../../core/services/project.service';
 @Component({
   selector: 'app-projects-shell',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   template: `
     <section class="projects-shell">
       <header class="projects-header">
@@ -129,6 +130,21 @@ import { ProjectService } from '../../../../core/services/project.service';
                   </div>
                 }
               </div>
+
+              <nav class="workspace-links" aria-label="Selected project views">
+                <a class="workspace-link" [routerLink]="['/projects', project.id, 'reports']">
+                  Dashboard &amp; Reports
+                </a>
+                <a class="workspace-link" [routerLink]="['/projects', project.id, 'issues']">
+                  Issues
+                </a>
+                <a class="workspace-link" [routerLink]="['/projects', project.id, 'backlog']">
+                  Backlog &amp; Sprints
+                </a>
+                <a class="workspace-link" [routerLink]="['/projects', project.id, 'board']">
+                  Board
+                </a>
+              </nav>
 
               @if (canEditSelected()) {
                 <form class="edit-form" (ngSubmit)="saveProject()">
@@ -249,6 +265,25 @@ import { ProjectService } from '../../../../core/services/project.service';
       display: flex;
       flex-direction: column;
       gap: 0.75rem;
+    }
+    .workspace-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .workspace-link {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.35rem 0.7rem;
+      border-radius: 0.45rem;
+      border: 1px solid var(--border-color, #cbd5e1);
+      color: var(--accent-primary, #2563eb);
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .workspace-link:hover {
+      background: var(--accent-soft, #eff6ff);
     }
     .projects-sidebar,
     .project-detail {

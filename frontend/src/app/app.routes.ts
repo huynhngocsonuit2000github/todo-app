@@ -72,6 +72,24 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'projects/:projectId/reports',
+    title: 'Project Dashboard & Reports | TodoApp',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/projects/pages/project-reports-shell/project-reports-shell.component').then(
+        (m) => m.ProjectReportsShellComponent
+      ),
+  },
+  {
+    path: 'projects/:projectId/dashboard',
+    title: 'Project Dashboard & Reports | TodoApp',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/projects/pages/project-reports-shell/project-reports-shell.component').then(
+        (m) => m.ProjectReportsShellComponent
+      ),
+  },
+  {
     path: 'kanban',
     title: 'Kanban | TodoApp',
     canActivate: [authGuard],

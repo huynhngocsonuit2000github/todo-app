@@ -37,6 +37,8 @@ tags:
     description: Category CRUD endpoints
   - name: Tags
     description: Tag CRUD endpoints
+  - name: ProjectReports
+    description: Scoped project dashboard overview, sprint progress, and member workload aggregation endpoints
 
 paths:
   /api/auth/register:
@@ -883,6 +885,127 @@ paths:
           description: Tag deleted successfully
         '404':
           description: Tag not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+
+  /api/projects/{projectId}/reports/dashboard:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        description: Positive integer identifier of the project.
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [ProjectReports]
+      operationId: getProjectDashboardReport
+      summary: Get scoped project dashboard overview, sprint progress, and member workload
+      parameters:
+        - name: sprintId
+          in: query
+          required: false
+          description: Optional sprint ID within the same project to focus sprint details and scope member workload.
+          schema:
+            type: integer
+            minimum: 1
+        - name: assigneeUserId
+          in: query
+          required: false
+          description: Optional project member userId or 'unassigned' to filter workload results.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Project dashboard report computed from authorized project data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectDashboardReportDto'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Project or sprint not found or caller is not a project member
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+
+  /api/projects/{projectId}/reports/sprints/{sprintId}:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      - name: sprintId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [ProjectReports]
+      operationId: getProjectSprintReport
+      summary: Get progress metrics by status and story points for a single sprint
+      responses:
+        '200':
+          description: Sprint progress report (preserving historical sprint scope for completed sprints)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SprintProgressReportDto'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Project or sprint not found or caller is not a project member
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+
+  /api/projects/{projectId}/reports/workload:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [ProjectReports]
+      operationId: getProjectWorkloadReport
+      summary: Get active open issue and story-point workload per member plus unassigned totals
+      parameters:
+        - name: sprintId
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: assigneeUserId
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Scoped member and unassigned workload report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectWorkloadSummaryDto'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Project or sprint not found or caller is not a project member
           content:
             application/problem+json:
               schema:
@@ -1767,3 +1890,400 @@ components:
               example:
                 title:
                   - Title is required.
+
+    ProjectProgressMetricsDto:
+      type: object
+      additionalProperties: false
+      required:
+        - totalIssueCount
+        - toDoCount
+        - inProgressCount
+        - doneCount
+        - openIssueCount
+        - completedIssueCount
+        - archivedIssueCount
+        - backlogIssueCount
+        - unassignedIssueCount
+        - completionRate
+        - totalStoryPoints
+        - completedStoryPoints
+        - remainingStoryPoints
+        - storyPointCompletionRate
+        - estimatedIssueCount
+        - unestimatedIssueCount
+        - epicCount
+        - storyCount
+        - taskCount
+        - bugCount
+        - subtaskCount
+      properties:
+        totalIssueCount:
+          type: integer
+          minimum: 0
+        toDoCount:
+          type: integer
+          minimum: 0
+        inProgressCount:
+          type: integer
+          minimum: 0
+        doneCount:
+          type: integer
+          minimum: 0
+        openIssueCount:
+          type: integer
+          minimum: 0
+        completedIssueCount:
+          type: integer
+          minimum: 0
+        archivedIssueCount:
+          type: integer
+          minimum: 0
+        backlogIssueCount:
+          type: integer
+          minimum: 0
+        unassignedIssueCount:
+          type: integer
+          minimum: 0
+        completionRate:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+        totalStoryPoints:
+          type: integer
+          minimum: 0
+        completedStoryPoints:
+          type: integer
+          minimum: 0
+        remainingStoryPoints:
+          type: integer
+          minimum: 0
+        storyPointCompletionRate:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+        estimatedIssueCount:
+          type: integer
+          minimum: 0
+        unestimatedIssueCount:
+          type: integer
+          minimum: 0
+        epicCount:
+          type: integer
+          minimum: 0
+        storyCount:
+          type: integer
+          minimum: 0
+        taskCount:
+          type: integer
+          minimum: 0
+        bugCount:
+          type: integer
+          minimum: 0
+        subtaskCount:
+          type: integer
+          minimum: 0
+
+    SprintProgressReportDto:
+      type: object
+      additionalProperties: false
+      required:
+        - sprintId
+        - projectId
+        - name
+        - status
+        - isHistoricalScope
+        - totalIssueCount
+        - toDoCount
+        - inProgressCount
+        - doneCount
+        - openIssueCount
+        - completedIssueCount
+        - rolledOverIssueCount
+        - completionRate
+        - totalStoryPoints
+        - completedStoryPoints
+        - remainingStoryPoints
+        - storyPointCompletionRate
+        - estimatedIssueCount
+        - unestimatedIssueCount
+      properties:
+        sprintId:
+          type: integer
+        projectId:
+          type: integer
+        name:
+          type: string
+        goal:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [planned, active, completed]
+        startDateUtc:
+          type: string
+          format: date-time
+          nullable: true
+        endDateUtc:
+          type: string
+          format: date-time
+          nullable: true
+        startedAtUtc:
+          type: string
+          format: date-time
+          nullable: true
+        completedAtUtc:
+          type: string
+          format: date-time
+          nullable: true
+        isHistoricalScope:
+          type: boolean
+        totalIssueCount:
+          type: integer
+          minimum: 0
+        toDoCount:
+          type: integer
+          minimum: 0
+        inProgressCount:
+          type: integer
+          minimum: 0
+        doneCount:
+          type: integer
+          minimum: 0
+        openIssueCount:
+          type: integer
+          minimum: 0
+        completedIssueCount:
+          type: integer
+          minimum: 0
+        rolledOverIssueCount:
+          type: integer
+          minimum: 0
+        completionRate:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+        totalStoryPoints:
+          type: integer
+          minimum: 0
+        completedStoryPoints:
+          type: integer
+          minimum: 0
+        remainingStoryPoints:
+          type: integer
+          minimum: 0
+        storyPointCompletionRate:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+        estimatedIssueCount:
+          type: integer
+          minimum: 0
+        unestimatedIssueCount:
+          type: integer
+          minimum: 0
+
+    MemberWorkloadDto:
+      type: object
+      additionalProperties: false
+      required:
+        - userId
+        - displayName
+        - email
+        - role
+        - openIssueCount
+        - toDoCount
+        - inProgressCount
+        - doneIssueCount
+        - openStoryPoints
+        - estimatedOpenIssueCount
+        - unestimatedOpenIssueCount
+        - openIssueShareRate
+        - openStoryPointShareRate
+      properties:
+        userId:
+          type: string
+        displayName:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [owner, admin, member, viewer]
+        openIssueCount:
+          type: integer
+          minimum: 0
+        toDoCount:
+          type: integer
+          minimum: 0
+        inProgressCount:
+          type: integer
+          minimum: 0
+        doneIssueCount:
+          type: integer
+          minimum: 0
+        openStoryPoints:
+          type: integer
+          minimum: 0
+        estimatedOpenIssueCount:
+          type: integer
+          minimum: 0
+        unestimatedOpenIssueCount:
+          type: integer
+          minimum: 0
+        openIssueShareRate:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+        openStoryPointShareRate:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+
+    UnassignedWorkloadDto:
+      type: object
+      additionalProperties: false
+      required:
+        - openIssueCount
+        - toDoCount
+        - inProgressCount
+        - doneIssueCount
+        - openStoryPoints
+        - estimatedOpenIssueCount
+        - unestimatedOpenIssueCount
+        - openIssueShareRate
+        - openStoryPointShareRate
+      properties:
+        openIssueCount:
+          type: integer
+          minimum: 0
+        toDoCount:
+          type: integer
+          minimum: 0
+        inProgressCount:
+          type: integer
+          minimum: 0
+        doneIssueCount:
+          type: integer
+          minimum: 0
+        openStoryPoints:
+          type: integer
+          minimum: 0
+        estimatedOpenIssueCount:
+          type: integer
+          minimum: 0
+        unestimatedOpenIssueCount:
+          type: integer
+          minimum: 0
+        openIssueShareRate:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+        openStoryPointShareRate:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+
+    ProjectWorkloadSummaryDto:
+      type: object
+      additionalProperties: false
+      required:
+        - projectId
+        - totalOpenIssueCount
+        - totalOpenStoryPoints
+        - totalEstimatedOpenIssueCount
+        - totalUnestimatedOpenIssueCount
+        - members
+        - unassigned
+      properties:
+        projectId:
+          type: integer
+        sprintId:
+          type: integer
+          nullable: true
+        sprintName:
+          type: string
+          nullable: true
+        assigneeFilter:
+          type: string
+          nullable: true
+        totalOpenIssueCount:
+          type: integer
+          minimum: 0
+        totalOpenStoryPoints:
+          type: integer
+          minimum: 0
+        totalEstimatedOpenIssueCount:
+          type: integer
+          minimum: 0
+        totalUnestimatedOpenIssueCount:
+          type: integer
+          minimum: 0
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberWorkloadDto'
+        unassigned:
+          $ref: '#/components/schemas/UnassignedWorkloadDto'
+
+    ProjectDashboardReportDto:
+      type: object
+      additionalProperties: false
+      required:
+        - projectId
+        - projectKey
+        - projectName
+        - projectStatus
+        - currentUserRole
+        - memberCount
+        - projectProgress
+        - sprints
+        - workload
+        - computedAtUtc
+      properties:
+        projectId:
+          type: integer
+        projectKey:
+          type: string
+        projectName:
+          type: string
+        projectStatus:
+          type: string
+          enum: [active, archived]
+        currentUserRole:
+          type: string
+          enum: [owner, admin, member, viewer]
+        memberCount:
+          type: integer
+          minimum: 0
+        activeSprintId:
+          type: integer
+          nullable: true
+        selectedSprintId:
+          type: integer
+          nullable: true
+        selectedAssigneeUserId:
+          type: string
+          nullable: true
+        projectProgress:
+          $ref: '#/components/schemas/ProjectProgressMetricsDto'
+        sprints:
+          type: array
+          items:
+            $ref: '#/components/schemas/SprintProgressReportDto'
+        selectedSprint:
+          allOf:
+            - $ref: '#/components/schemas/SprintProgressReportDto'
+          nullable: true
+        workload:
+          $ref: '#/components/schemas/ProjectWorkloadSummaryDto'
+        computedAtUtc:
+          type: string
+          format: date-time

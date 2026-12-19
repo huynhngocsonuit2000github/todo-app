@@ -37,6 +37,10 @@ interface BoardColumn {
             <a [routerLink]="['/projects', projectId(), 'backlog']" class="hover:text-indigo-500">
               Backlog &amp; Sprints
             </a>
+            <span aria-hidden="true" class="text-gray-300">|</span>
+            <a [routerLink]="['/projects', projectId(), 'reports']" class="hover:text-indigo-500">
+              Dashboard &amp; Reports
+            </a>
           </div>
           <h1 class="mt-1 text-2xl font-bold tracking-tight">
             {{ project()?.name ?? 'Project' }} &mdash; Kanban Board

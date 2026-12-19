@@ -28,9 +28,23 @@ import { ProjectService } from '../../../../core/services/project.service';
     <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
       <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <a routerLink="/projects" class="text-sm font-medium text-indigo-600 hover:text-indigo-500">
-            &larr; Back to Projects
-          </a>
+          <div class="flex flex-wrap items-center gap-3 text-sm font-medium text-indigo-600">
+            <a routerLink="/projects" class="hover:text-indigo-500">
+              &larr; Back to Projects
+            </a>
+            <span aria-hidden="true" class="text-gray-300">|</span>
+            <a [routerLink]="['/projects', projectId(), 'backlog']" class="hover:text-indigo-500">
+              Backlog &amp; Sprints
+            </a>
+            <span aria-hidden="true" class="text-gray-300">|</span>
+            <a [routerLink]="['/projects', projectId(), 'board']" class="hover:text-indigo-500">
+              Board
+            </a>
+            <span aria-hidden="true" class="text-gray-300">|</span>
+            <a [routerLink]="['/projects', projectId(), 'reports']" class="hover:text-indigo-500">
+              Dashboard &amp; Reports
+            </a>
+          </div>
           <h1 class="mt-1 text-2xl font-bold tracking-tight">
             {{ project()?.name ?? 'Project' }} &mdash; Issues
           </h1>

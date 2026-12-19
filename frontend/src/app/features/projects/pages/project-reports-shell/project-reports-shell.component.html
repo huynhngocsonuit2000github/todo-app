@@ -1,0 +1,446 @@
+<section class="reports-shell">
+  <header class="reports-header">
+    <div>
+      <nav class="project-subnav" aria-label="Project navigation">
+        <a routerLink="/projects">&larr; Projects</a>
+        <a [routerLink]="['/projects', projectId(), 'issues']">Issues</a>
+        <a [routerLink]="['/projects', projectId(), 'backlog']">Backlog &amp; Sprints</a>
+        <a [routerLink]="['/projects', projectId(), 'board']">Board</a>
+        <span class="subnav-current" aria-current="page">Dashboard &amp; Reports</span>
+      </nav>
+      <h1>
+        @if (dashboard(); as report) {
+          {{ report.projectName }} &mdash; Dashboard &amp; Reports
+        } @else {
+          Project Dashboard &amp; Reports
+        }
+      </h1>
+      @if (dashboard(); as report) {
+        <p class="subtitle">
+          <span class="badge key-badge">{{ report.projectKey }}</span>
+          <span class="badge">{{ report.currentUserRole }}</span>
+          @if (report.projectStatus === 'archived') {
+            <span class="badge badge-warn">archived</span>
+          }
+          <span>{{ report.memberCount }} member{{ report.memberCount === 1 ? '' : 's' }}</span>
+        </p>
+      }
+    </div>
+
+    <button
+      type="button"
+      class="btn-secondary"
+      data-testid="refresh-reports-btn"
+      (click)="loadDashboard()"
+      [disabled]="isLoading()"
+    >
+      {{ isLoading() ? 'Refreshing...' : 'Refresh Reports' }}
+    </button>
+  </header>
+
+  @if (errorMessage()) {
+    <div class="alert alert-error" role="alert" data-testid="reports-error">
+      <span>{{ errorMessage() }}</span>
+      <button type="button" class="btn-secondary" (click)="loadDashboard()">Retry</button>
+    </div>
+  }
+
+  @if (isLoading() && !dashboard()) {
+    <div class="status-banner" role="status" aria-live="polite" data-testid="reports-loading">
+      Loading project metrics, sprint progress, and member workload...
+    </div>
+  }
+
+  @if (dashboard(); as report) {
+    <!-- Filters -->
+    <section class="surface-card filters-bar" aria-label="Report filters">
+      <label class="filter-field">
+        <span>Sprint Scope (Workload &amp; Focus)</span>
+        <select
+          name="sprintScope"
+          data-testid="sprint-filter"
+          [(ngModel)]="selectedSprintId"
+          (ngModelChange)="onFilterChanged()"
+        >
+          <option [ngValue]="null">All Project Issues</option>
+          @for (sprint of report.sprints; track sprint.sprintId) {
+            <option [ngValue]="sprint.sprintId">
+              {{ sprint.name }} ({{ formatSprintStatus(sprint.status) }})
+            </option>
+          }
+        </select>
+      </label>
+
+      <label class="filter-field">
+        <span>Workload Assignee</span>
+        <select
+          name="assigneeFilter"
+          data-testid="assignee-filter"
+          [(ngModel)]="selectedAssigneeUserId"
+          (ngModelChange)="onFilterChanged()"
+        >
+          <option value="">All Members &amp; Unassigned</option>
+          <option value="unassigned">Unassigned Only</option>
+          @for (member of members(); track member.userId) {
+            <option [value]="member.userId">{{ member.displayName || member.email }}</option>
+          }
+        </select>
+      </label>
+
+      @if (hasActiveFilters()) {
+        <button
+          type="button"
+          class="btn-secondary reset-btn"
+          data-testid="reset-filters-btn"
+          (click)="resetFilters()"
+        >
+          Reset Filters
+        </button>
+      }
+    </section>
+
+    @if (isProjectEmpty()) {
+      <div class="surface-card empty-state" data-testid="empty-project-state">
+        <h2>This project has no issues or sprints yet</h2>
+        <p class="muted">
+          Create issues or plan a sprint to track completion progress, story points, and team workload.
+        </p>
+        <div class="empty-actions">
+          <a class="btn-primary" [routerLink]="['/projects', projectId(), 'issues']">Go to Issues</a>
+          <a class="btn-secondary" [routerLink]="['/projects', projectId(), 'backlog']">Plan Sprint</a>
+        </div>
+      </div>
+    }
+
+    <!-- 1. Project Overview & Progress -->
+    <section aria-labelledby="overview-heading" class="report-section">
+      <div class="section-header">
+        <h2 id="overview-heading">Project Overview</h2>
+        <span class="muted small">
+          Active issues only
+          @if (report.projectProgress.archivedIssueCount > 0) {
+            &bull; {{ report.projectProgress.archivedIssueCount }} archived excluded
+          }
+        </span>
+      </div>
+
+      <div class="kpi-grid" data-testid="project-kpi-grid">
+        <article class="surface-card kpi-card" data-tone="accent">
+          <span class="kpi-label">Active Issues</span>
+          <strong class="kpi-value" data-testid="kpi-total-issues">{{ report.projectProgress.totalIssueCount }}</strong>
+          <span class="kpi-meta">
+            {{ report.projectProgress.openIssueCount }} open &bull; {{ report.projectProgress.doneCount }} done
+          </span>
+        </article>
+
+        <article class="surface-card kpi-card" data-tone="success">
+          <span class="kpi-label">Issue Completion</span>
+          <strong class="kpi-value" data-testid="kpi-completion-rate">
+            {{ report.projectProgress.completionRate }}%
+          </strong>
+          <span class="kpi-meta">
+            {{ report.projectProgress.completedIssueCount }} / {{ report.projectProgress.totalIssueCount }} issues done
+          </span>
+        </article>
+
+        <article class="surface-card kpi-card" data-tone="accent">
+          <span class="kpi-label">Story Points</span>
+          <strong class="kpi-value" data-testid="kpi-story-points">
+            @if (report.projectProgress.estimatedIssueCount > 0) {
+              {{ report.projectProgress.completedStoryPoints }} / {{ report.projectProgress.totalStoryPoints }}
+            } @else {
+              Not estimated
+            }
+          </strong>
+          <span class="kpi-meta">
+            @if (report.projectProgress.estimatedIssueCount > 0) {
+              {{ report.projectProgress.storyPointCompletionRate }}% done &bull;
+              {{ report.projectProgress.unestimatedIssueCount }} missing estimates
+            } @else {
+              No story points supplied
+            }
+          </span>
+        </article>
+
+        <article class="surface-card kpi-card" data-tone="warning">
+          <span class="kpi-label">Backlog &amp; Unassigned</span>
+          <strong class="kpi-value" data-testid="kpi-unassigned-count">
+            {{ report.projectProgress.unassignedIssueCount }}
+          </strong>
+          <span class="kpi-meta">
+            unassigned &bull; {{ report.projectProgress.backlogIssueCount }} in backlog
+          </span>
+        </article>
+      </div>
+
+      <div class="surface-card progress-panel">
+        <div class="progress-row">
+          <div class="progress-labels">
+            <span>Issue Completion Progress</span>
+            <strong>{{ report.projectProgress.completionRate }}%</strong>
+          </div>
+          <div
+            class="progress-track"
+            role="progressbar"
+            [attr.aria-valuenow]="report.projectProgress.completionRate"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-label="Project issue completion"
+          >
+            <div
+              class="progress-fill fill-success"
+              [style.width.%]="clampPercentage(report.projectProgress.completionRate)"
+            ></div>
+          </div>
+        </div>
+
+        <div class="progress-row">
+          <div class="progress-labels">
+            <span>Story-Point Completion Progress</span>
+            <strong>
+              @if (report.projectProgress.totalStoryPoints > 0) {
+                {{ report.projectProgress.storyPointCompletionRate }}%
+                ({{ report.projectProgress.completedStoryPoints }} / {{ report.projectProgress.totalStoryPoints }} pts)
+              } @else {
+                No story points supplied
+              }
+            </strong>
+          </div>
+          <div
+            class="progress-track"
+            role="progressbar"
+            [attr.aria-valuenow]="report.projectProgress.storyPointCompletionRate"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-label="Project story point completion"
+          >
+            <div
+              class="progress-fill fill-accent"
+              [style.width.%]="clampPercentage(report.projectProgress.storyPointCompletionRate)"
+            ></div>
+          </div>
+        </div>
+
+        <div class="status-pills" data-testid="project-status-counts">
+          <span class="pill">To Do: <strong>{{ report.projectProgress.toDoCount }}</strong></span>
+          <span class="pill pill-info">In Progress: <strong>{{ report.projectProgress.inProgressCount }}</strong></span>
+          <span class="pill pill-success">Done: <strong>{{ report.projectProgress.doneCount }}</strong></span>
+          <span class="pill">Epics: <strong>{{ report.projectProgress.epicCount }}</strong></span>
+          <span class="pill">Stories: <strong>{{ report.projectProgress.storyCount }}</strong></span>
+          <span class="pill">Tasks: <strong>{{ report.projectProgress.taskCount }}</strong></span>
+          <span class="pill">Bugs: <strong>{{ report.projectProgress.bugCount }}</strong></span>
+          <span class="pill">Subtasks: <strong>{{ report.projectProgress.subtaskCount }}</strong></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Sprint Progress -->
+    <section aria-labelledby="sprints-heading" class="report-section">
+      <div class="section-header">
+        <h2 id="sprints-heading">Sprint Progress ({{ report.sprints.length }})</h2>
+        <span class="muted small">Completed sprints preserve historical scope</span>
+      </div>
+
+      @if (report.sprints.length === 0) {
+        <div class="surface-card empty-card" data-testid="empty-sprints-state">
+          <p class="muted">No sprints have been created for this project yet.</p>
+        </div>
+      } @else {
+        <div class="sprint-grid" data-testid="sprint-progress-grid">
+          @for (sprint of report.sprints; track sprint.sprintId) {
+            <article
+              class="surface-card sprint-card"
+              [class.sprint-focused]="isSprintFocused(sprint)"
+              [attr.data-sprint-id]="sprint.sprintId"
+            >
+              <div class="sprint-card-top">
+                <div>
+                  <div class="sprint-badges">
+                    <span class="badge" [attr.data-sprint-status]="sprint.status">
+                      {{ formatSprintStatus(sprint.status) }}
+                    </span>
+                    @if (sprint.isHistoricalScope) {
+                      <span class="badge badge-muted">Historical Scope</span>
+                    }
+                    @if (sprint.rolledOverIssueCount > 0) {
+                      <span class="badge badge-warn">{{ sprint.rolledOverIssueCount }} rolled over</span>
+                    }
+                  </div>
+                  <h3>{{ sprint.name }}</h3>
+                  @if (sprint.goal) {
+                    <p class="muted small">{{ sprint.goal }}</p>
+                  }
+                </div>
+
+                <button
+                  type="button"
+                  class="btn-secondary btn-sm"
+                  (click)="focusSprint(sprint.sprintId)"
+                >
+                  {{ isSprintFocused(sprint) ? 'Clear Focus' : 'Focus Workload' }}
+                </button>
+              </div>
+
+              <div class="status-pills">
+                <span class="pill">To Do: <strong>{{ sprint.toDoCount }}</strong></span>
+                <span class="pill pill-info">In Progress: <strong>{{ sprint.inProgressCount }}</strong></span>
+                <span class="pill pill-success">Done: <strong>{{ sprint.doneCount }}</strong></span>
+              </div>
+
+              <div class="progress-row">
+                <div class="progress-labels small">
+                  <span>Issues ({{ sprint.completedIssueCount }} / {{ sprint.totalIssueCount }})</span>
+                  <strong>{{ sprint.completionRate }}%</strong>
+                </div>
+                <div class="progress-track">
+                  <div
+                    class="progress-fill fill-success"
+                    [style.width.%]="clampPercentage(sprint.completionRate)"
+                  ></div>
+                </div>
+              </div>
+
+              <div class="progress-row">
+                <div class="progress-labels small">
+                  <span>
+                    @if (sprint.estimatedIssueCount > 0) {
+                      Story Points ({{ sprint.completedStoryPoints }} / {{ sprint.totalStoryPoints }} pts)
+                    } @else {
+                      Story Points (none supplied)
+                    }
+                  </span>
+                  <strong>
+                    @if (sprint.totalStoryPoints > 0) {
+                      {{ sprint.storyPointCompletionRate }}%
+                    } @else {
+                      &mdash;
+                    }
+                  </strong>
+                </div>
+                <div class="progress-track">
+                  <div
+                    class="progress-fill fill-accent"
+                    [style.width.%]="clampPercentage(sprint.storyPointCompletionRate)"
+                  ></div>
+                </div>
+              </div>
+
+              @if (sprint.unestimatedIssueCount > 0) {
+                <p class="muted small">
+                  {{ sprint.unestimatedIssueCount }} issue{{ sprint.unestimatedIssueCount === 1 ? '' : 's' }}
+                  without story-point estimates
+                </p>
+              }
+            </article>
+          }
+        </div>
+      }
+    </section>
+
+    <!-- 3. Member Workload -->
+    <section aria-labelledby="workload-heading" class="report-section">
+      <div class="section-header">
+        <h2 id="workload-heading">
+          Member Workload
+          @if (report.workload.sprintName) {
+            &mdash; {{ report.workload.sprintName }}
+          }
+        </h2>
+        <span class="muted small" data-testid="workload-totals">
+          {{ report.workload.totalOpenIssueCount }} open issue{{ report.workload.totalOpenIssueCount === 1 ? '' : 's' }}
+          &bull; {{ report.workload.totalOpenStoryPoints }} open pts
+          &bull; {{ report.workload.totalUnestimatedOpenIssueCount }} unestimated
+        </span>
+      </div>
+
+      <div class="surface-card table-card">
+        <div class="table-wrap">
+          <table class="workload-table" data-testid="workload-table">
+            <thead>
+              <tr>
+                <th scope="col">Assignee</th>
+                <th scope="col">Open Issues</th>
+                <th scope="col">Status Split</th>
+                <th scope="col">Open Story Points</th>
+                <th scope="col">Missing Estimates</th>
+                <th scope="col">Done</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (member of report.workload.members; track member.userId) {
+                <tr [attr.data-member-id]="member.userId">
+                  <td>
+                    <div class="assignee-cell">
+                      <strong>{{ member.displayName || member.email }}</strong>
+                      <span class="badge">{{ member.role }}</span>
+                    </div>
+                    <span class="muted small">{{ member.email }}</span>
+                  </td>
+                  <td>
+                    <strong>{{ member.openIssueCount }}</strong>
+                    <span class="muted small"> ({{ member.openIssueShareRate }}%)</span>
+                  </td>
+                  <td class="small">
+                    To Do: {{ member.toDoCount }} &bull; In Progress: {{ member.inProgressCount }}
+                  </td>
+                  <td>
+                    @if (member.estimatedOpenIssueCount > 0) {
+                      <strong>{{ member.openStoryPoints }} pts</strong>
+                      <span class="muted small"> ({{ member.openStoryPointShareRate }}%)</span>
+                    } @else if (member.openIssueCount > 0) {
+                      <span class="muted">No estimates</span>
+                    } @else {
+                      <span class="muted">0 pts</span>
+                    }
+                  </td>
+                  <td>{{ member.unestimatedOpenIssueCount }}</td>
+                  <td>{{ member.doneIssueCount }}</td>
+                </tr>
+              }
+
+              @if (showUnassignedRow()) {
+                <tr class="unassigned-row" data-testid="unassigned-workload-row">
+                  <td>
+                    <div class="assignee-cell">
+                      <strong>Unassigned</strong>
+                      <span class="badge badge-warn">Needs owner</span>
+                    </div>
+                    <span class="muted small">Issues without an active assignee</span>
+                  </td>
+                  <td>
+                    <strong>{{ report.workload.unassigned.openIssueCount }}</strong>
+                    <span class="muted small"> ({{ report.workload.unassigned.openIssueShareRate }}%)</span>
+                  </td>
+                  <td class="small">
+                    To Do: {{ report.workload.unassigned.toDoCount }} &bull;
+                    In Progress: {{ report.workload.unassigned.inProgressCount }}
+                  </td>
+                  <td>
+                    @if (report.workload.unassigned.estimatedOpenIssueCount > 0) {
+                      <strong>{{ report.workload.unassigned.openStoryPoints }} pts</strong>
+                      <span class="muted small">
+                        ({{ report.workload.unassigned.openStoryPointShareRate }}%)
+                      </span>
+                    } @else if (report.workload.unassigned.openIssueCount > 0) {
+                      <span class="muted">No estimates</span>
+                    } @else {
+                      <span class="muted">0 pts</span>
+                    }
+                  </td>
+                  <td>{{ report.workload.unassigned.unestimatedOpenIssueCount }}</td>
+                  <td>{{ report.workload.unassigned.doneIssueCount }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (report.workload.totalOpenIssueCount === 0) {
+          <p class="muted small empty-workload-note" data-testid="empty-workload-note">
+            No open issues in the selected scope.
+          </p>
+        }
+      </div>
+    </section>
+  }
+</section>

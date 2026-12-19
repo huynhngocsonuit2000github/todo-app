@@ -19,9 +19,17 @@ import { SprintService } from '../../../../core/services/sprint.service';
     <div class="backlog-shell">
       <header class="backlog-header">
         <div>
-          <a [routerLink]="['/projects', projectId(), 'issues']" class="back-link">
-            ← Back to Project Issues
-          </a>
+          <nav class="backlog-nav" aria-label="Project navigation">
+            <a [routerLink]="['/projects', projectId(), 'issues']" class="back-link">
+              ← Issues
+            </a>
+            <a [routerLink]="['/projects', projectId(), 'board']" class="back-link">
+              Board
+            </a>
+            <a [routerLink]="['/projects', projectId(), 'reports']" class="back-link">
+              Dashboard &amp; Reports
+            </a>
+          </nav>
           <h1>Backlog &amp; Sprints</h1>
         </div>
         <button type="button" class="btn-primary" (click)="showCreateSprint.set(!showCreateSprint())">
@@ -212,6 +220,15 @@ import { SprintService } from '../../../../core/services/sprint.service';
         display: flex;
         justify-content: space-between;
         align-items: center;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+      }
+      .backlog-nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin-bottom: 0.25rem;
+        font-size: 0.875rem;
       }
       .sprint-card {
         border: 1px solid var(--border-color, #cbd5e1);
