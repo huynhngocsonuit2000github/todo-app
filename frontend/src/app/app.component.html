@@ -1,7 +1,7 @@
 <div class="app-shell">
   <a class="skip-link" href="#main-content">Skip to main content</a>
 
-  <header class="app-header">
+  <header class="app-header" data-design-region="header">
     <div class="shell-container header-inner">
       <div class="brand-group">
         <a
@@ -18,7 +18,7 @@
       </div>
 
       @if (authService.isAuthenticated()) {
-        <nav class="desktop-nav" aria-label="Primary navigation">
+        <nav class="desktop-nav" data-design-region="navigation" aria-label="Primary navigation">
           @for (item of navItems; track item.route) {
             <a
               class="nav-link"
@@ -31,7 +31,7 @@
           }
         </nav>
       } @else {
-        <nav class="guest-nav" aria-label="Account navigation">
+        <nav class="guest-nav" data-design-region="navigation" aria-label="Account navigation">
           <a
             class="nav-link"
             routerLink="/login"
@@ -113,7 +113,7 @@
     }
   </header>
 
-  <main id="main-content" class="app-main" tabindex="-1">
+  <main id="main-content" class="app-main" data-design-region="content" tabindex="-1">
     <div class="shell-container">
       <router-outlet />
     </div>
@@ -121,7 +121,7 @@
 
   <footer class="app-footer">
     <div class="shell-container footer-inner">
-      <span>TodoApp Angular Shell</span>
+      <span>TodoApp · Personal &amp; Project Workspace</span>
       <span class="footer-meta">Theme: {{ themeService.theme() }}</span>
     </div>
   </footer>

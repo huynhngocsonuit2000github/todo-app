@@ -104,7 +104,7 @@ import { ProjectService } from '../../../../core/services/project.service';
           </div>
         </aside>
 
-        <main class="project-detail">
+        <main class="project-detail" data-design-region="primaryCard">
           @if (selectedProject(); as project) {
             <div class="card">
               <div class="detail-header">
@@ -225,7 +225,22 @@ import { ProjectService } from '../../../../core/services/project.service';
             </div>
           } @else {
             <div class="card empty-state">
-              <p class="muted">Select a project or create a new one to manage settings and members.</p>
+              <h2 style="margin:0;font-size:1.125rem">Project Management Workspace</h2>
+              <p class="muted" style="margin:0">Select a project from the left or create a new project to organize Epics, Stories, Tasks, Bugs, Sprints, and Kanban boards.</p>
+              <div class="workspace-capabilities">
+                <div class="cap-item">
+                  <strong>Issues &amp; Hierarchy</strong>
+                  <span class="muted">Track Epics, Stories, Tasks, Bugs, and Subtasks with comments &amp; dependencies.</span>
+                </div>
+                <div class="cap-item">
+                  <strong>Backlog &amp; Sprints</strong>
+                  <span class="muted">Prioritize backlog items, plan sprints, and roll over unfinished work cleanly.</span>
+                </div>
+                <div class="cap-item">
+                  <strong>Kanban &amp; Reports</strong>
+                  <span class="muted">Filter by assignee, priority, or type and monitor sprint progress in real time.</span>
+                </div>
+              </div>
             </div>
           }
         </main>
@@ -258,13 +273,30 @@ import { ProjectService } from '../../../../core/services/project.service';
       }
     }
     .card {
-      background: var(--surface-card, #ffffff);
-      border: 1px solid var(--border-subtle, #e2e8f0);
-      border-radius: 0.75rem;
-      padding: 1rem;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg, 0.75rem);
+      padding: 1.125rem;
       display: flex;
       flex-direction: column;
       gap: 0.75rem;
+      box-shadow: var(--shadow-sm);
+    }
+    .workspace-capabilities {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 0.75rem;
+      margin-top: 0.35rem;
+    }
+    .cap-item {
+      padding: 0.85rem;
+      border-radius: 0.625rem;
+      border: 1px solid var(--border-color);
+      background: var(--bg-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      font-size: 0.875rem;
     }
     .workspace-links {
       display: flex;
@@ -303,9 +335,9 @@ import { ProjectService } from '../../../../core/services/project.service';
     select {
       padding: 0.5rem 0.65rem;
       border-radius: 0.5rem;
-      border: 1px solid var(--border-subtle, #cbd5e1);
-      background: inherit;
-      color: inherit;
+      border: 1px solid var(--border-strong, var(--border-color));
+      background: var(--bg-surface-elevated, var(--bg-surface));
+      color: var(--text-primary);
     }
     button {
       padding: 0.5rem 0.9rem;

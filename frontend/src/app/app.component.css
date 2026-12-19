@@ -213,7 +213,7 @@
   text-transform: capitalize;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 960px) {
   .shell-container {
     padding-inline: 1.5rem;
   }
@@ -225,6 +225,12 @@
 
   .menu-toggle,
   .mobile-nav {
+    display: none;
+  }
+}
+
+@media (max-width: 959px) {
+  .desktop-nav {
     display: none;
   }
 }

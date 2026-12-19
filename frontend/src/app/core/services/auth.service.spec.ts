@@ -165,6 +165,21 @@ describe('AuthService', () => {
     expect(await service.ensureSessionInitialized()).toBeFalse();
   });
 
+  it('skips /api/auth/refresh in ensureSessionInitialized when no CSRF cookie exists, avoiding guest 401 console errors', async () => {
+    const initialized = await service.ensureSessionInitialized();
+    expect(initialized).toBeFalse();
+    httpMock.expectNone(TODO_API_ROUTES.authRefresh);
+  });
+
+  it('attempts session restore in ensureSessionInitialized when a CSRF session cookie exists', async () => {
+    doc.cookie = `${CSRF_COOKIE_NAME}=csrf-remember-me; path=/`;
+    const promise = service.ensureSessionInitialized();
+    const req = httpMock.expectOne(TODO_API_ROUTES.authRefresh);
+    req.flush(sampleSession);
+    expect(await promise).toBeTrue();
+    expect(service.isAuthenticated()).toBeTrue();
+  });
+
   it('clears per-user workspace state on logout and account switch', () => {
     const workspaceState = TestBed.inject(WorkspaceStateService);
     const resetSpy = jasmine.createSpy('resetSpy');
